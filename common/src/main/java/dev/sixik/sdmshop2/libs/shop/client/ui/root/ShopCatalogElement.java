@@ -10,10 +10,15 @@ import dev.sixik.sdmshop2.libs.shop.client.ui.api.ShopRenderElement;
 import dev.sixik.sdmshop2.libs.shop.client.ui.assets.ShopIcons;
 import dev.sixik.sdmshop2.libs.shop.client.ui.editor.ShopEditorScreen;
 import dev.sixik.sdmshop2.libs.shop.client.ui.editor.ShopEditorState;
+import dev.sixik.sdmshop2.libs.shop.client.ui.theme.ShopStyles;
 import dev.sixik.sdmshop2.libs.shop.client.ui.theme.ShopTheme;
+import dev.sixik.sdmshop2.libs.shop.client.ui.widgets.ShopBadge;
 import dev.sixik.sdmshop2.libs.shop.client.ui.widgets.ShopComponentPanel;
 import dev.sixik.sdmshop2.libs.shop.client.ui.widgets.ShopContentButton;
+import dev.sixik.sdmshop2.libs.shop.client.ui.widgets.ShopRenderWidgets;
+import dev.sixik.sdmshop2.libs.shop.client.ui.widgets.ShopWidgetTooltip;
 import dev.sixik.sdmshop2.libs.shop.components.api.CostComponent;
+import dev.sixik.sdmshop2.libs.shop.limiter.ShopLimiters;
 import dev.sixik.sdmshop2.libs.shop.network.ShopNetworkManager;
 import dev.sixik.unigui.api.event.EventPhase;
 import dev.sixik.unigui.api.event.PointerEnteredEvent;
@@ -39,9 +44,11 @@ import dev.sixik.unigui.widgets.display.Label;
 import dev.sixik.unigui.widgets.display.Separator;
 import dev.sixik.unigui.widgets.feedback.ContextMenu;
 import dev.sixik.unigui.widgets.feedback.OverlayLayer;
+import dev.sixik.unigui.widgets.feedback.Tooltip;
 import dev.sixik.unigui.widgets.interaction.Button;
 
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.resources.language.I18n;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
@@ -52,12 +59,12 @@ import java.util.*;
 import java.util.function.Consumer;
 
 /**
- * Catalog card owning a fresh component widget tree, favorite action and payment-group selection.
- * Component content controls its appearance within a centered horizontal scroll viewport.
+ * Catalog card owning a fresh component widget tree, adaptive multi-item bundle viewport, promo
+ * pricing display, favorite action, and payment-group selection.
  */
 public class ShopCatalogElement extends LinearBox implements ShopOfferView {
-    /** Fixed product viewport height in logical UI pixels, including scrollbar space. */
-    private static final float PRODUCT_VIEWPORT_HEIGHT = 46;
+    /** Fixed product viewport height in logical UI pixels (fits 2 rows of bundle slots cleanly). */
+    public static final float PRODUCT_VIEWPORT_HEIGHT = 60.0f;
 
     private final @Nullable ShopOffer offer;
     private final @Nullable UUID offerUuid;
@@ -67,8 +74,11 @@ public class ShopCatalogElement extends LinearBox implements ShopOfferView {
     private final ShopCatalogItem presentation;
 
     private ShopComponentPanel componentPanel;
+    private VBox separatorRow;
+    private @Nullable Widget dynamicPromoBadge;
     private final List<ShopComponentPanel> costPanels = new ArrayList<>();
     private final List<CostGroup> costGroups;
+    private final Map<String, Map<CostComponent, Double>> serverPricesByGroup = new HashMap<>();
 
     private boolean favorite;
     private boolean selected = false;
@@ -77,8 +87,12 @@ public class ShopCatalogElement extends LinearBox implements ShopOfferView {
     private ImageView favoriteIcon;
     private @Nullable Consumer<ShopCatalogElement> onOpenPurchase;
 
-    /** Actual overlay hosting the component tree's nested item tooltips. */
+    /** Actual overlay hosting the component tree's nested item tooltips and switcher hints. */
     private @Nullable OverlayLayer tooltipOverlay;
+
+    private @Nullable ShopWidgetTooltip paymentTooltip;
+    private final List<ShopComponentPanel> paymentTooltipPanels = new ArrayList<>();
+    private final List<Tooltip> headerTooltips = new ArrayList<>();
 
     private int activeCostGroupIndex = 0;
     private HBox pricesBox;
@@ -190,15 +204,12 @@ public class ShopCatalogElement extends LinearBox implements ShopOfferView {
         this.costGroups = presentation.costGroups;
         this.favorite = favorite;
         this.onOpenPurchase = onOpenPurchase;
-        boxVisualEnabled(true);
-        backgroundVisible(true);
-        background(ShopTheme.color(ShopTheme.BG_CARD));
-        borderVisible(true);
-        border(ShopTheme.color(ShopTheme.BORDER_SUBTLE));
-        borderWidth(ShopTheme.BORDER_WIDTH_THIN);
-        radius(ShopTheme.RADIUS_CARD);
+
+        ShopStyles.surface(
+                this, ShopTheme.BG_CARD, ShopTheme.BORDER_SUBTLE, ShopTheme.RADIUS_CARD);
         spacing(4.0f);
-        layout(style -> style.minHeight(104.0f).flexNone().padding(7.0f, 8.0f));
+        layout(style -> style.minHeight(124.0f).flexNone().padding(7.0f, 8.0f));
+
         on(
                 PointerEnteredEvent.TYPE,
                 event -> {
@@ -221,8 +232,12 @@ public class ShopCatalogElement extends LinearBox implements ShopOfferView {
                     if (!cardPressed) return;
                     cardPressed = false;
                     if (event.isCancelled()) return;
-                    if (ShopEditorState.get().isEditorMode() && offer != null) {
-                        ShopEditorState.get().selectTarget(offer);
+                    if (ShopEditorState.get().isEditorMode()) {
+                        if (offer != null) {
+                            ShopEditorState.get().selectTarget(offer);
+                        }
+                    } else if (onOpenPurchase != null && !isInteractiveControl(event.target())) {
+                        onOpenPurchase.accept(this);
                     }
                 });
         on(
@@ -235,44 +250,80 @@ public class ShopCatalogElement extends LinearBox implements ShopOfferView {
         initChildren();
     }
 
+    private boolean isInteractiveControl(@Nullable Widget target) {
+        Widget cur = target;
+        while (cur != null && cur != this) {
+            if (cur instanceof Button) return true;
+            cur = cur.parent();
+        }
+        return false;
+    }
+
     private void initChildren() {
-        // --- 1. Шапка (Бейдж / Заголовок / Звезда) ---
+        // --- 1. Шапка (Заголовок / Статус-пилюли / Звезда) ---
         HBox header = new HBox();
         header.layout(
                 style ->
-                        style.minHeight(14.0f)
+                        style.minHeight(15.0f)
+                                .gap(4.0f)
                                 .alignItems(Align.CENTER)
                                 .justifyContent(Justify.SPACE_BETWEEN)
                                 .flexNone());
-        VBox separatorRow = new VBox();
+
+        Label titleLabel = new Label(title);
+        titleLabel.color().setArgb(ShopTheme.TEXT_PRIMARY);
+        titleLabel.textAlignment(Alignment.START);
+        titleLabel.layout(style -> style.minWidth(0.0f).flexGrow(1.0f).flexShrink(1.0f));
+        header.addChild(titleLabel);
+
+        HBox headerMeta = new HBox();
+        headerMeta.layout(style -> style.alignItems(Align.CENTER).gap(3.0f).flexNone());
+
+        separatorRow = new VBox();
         separatorRow.layout(
                 style ->
                         style.widthPercent(100)
                                 .minWidth(0)
-                                .minHeight(18.0f)
+                                .minHeight(16.0f)
                                 .gap(3)
-                                .margin(2, 0)
-                                // Высота резервируется всегда: у карточек без бейджей цены
-                                // стоят на одной линии с карточками со скидкой
+                                .margin(1, 0)
                                 .flexNone());
         Separator separator = new Separator();
         separator.orientation(Orientation.HORIZONTAL);
         separator.thickness(1);
-        // Достаточно контрастный и на обычном фоне карточки, и на hover-фоне
         separator.color().setArgb(ShopTheme.BORDER_SLOT);
         separator.layout(
                 style -> style.widthPercent(100).height(1).verticalAlignment(Alignment.CENTER));
+
         componentPanel =
                 new ShopComponentPanel(
                         presentation.getRenderElements(), separatorRow, PRODUCT_VIEWPORT_HEIGHT);
         separatorRow.addChild(separator);
         componentPanel.layout(style -> style.widthPercent(100).minWidth(0));
-        Label titleLabel = new Label(title);
-        titleLabel.color(ShopTheme.color(ShopTheme.TEXT_PRIMARY));
-        titleLabel.textAlignment(Alignment.CENTER);
-        titleLabel.layout(style -> style.expand());
-        header.addChild(titleLabel);
-        // Кнопка избранного: без системного фона и рамок кнопок!
+
+        // Пилюля лимита и кулдауна (если есть)
+        Minecraft mc = Minecraft.getInstance();
+        Player player = mc != null ? mc.player : null;
+        ShopLimiters.LimitSnapshot limitSnap = ShopLimiters.getSnapshot(offer, player);
+        if (limitSnap.isLimited()) {
+            int avail = limitSnap.getAvailable();
+            int cap = limitSnap.getCapacity();
+            int bg = avail <= 0 ? ShopTheme.DANGER_BG : ShopTheme.BG_PILL;
+            int border = avail <= 0 ? ShopTheme.DANGER : ShopTheme.BORDER_SLOT;
+            int fg = avail <= 0 ? ShopTheme.DANGER : ShopTheme.TEXT_SECONDARY;
+            headerMeta.addChild(createHeaderPill(avail + "/" + cap, bg, border, fg));
+        }
+        long cdMs = ShopOfferPresentation.resolveRemainingCooldownMs(offer, player);
+        if (cdMs > 0) {
+            headerMeta.addChild(
+                    createHeaderPill(
+                            ShopOfferPresentation.formatDuration(cdMs),
+                            ShopTheme.SURGE_BG,
+                            ShopTheme.SURGE_BADGE,
+                            ShopTheme.TEXT_GOLD));
+        }
+
+        // Кнопка избранного
         favoriteButton = new Button("");
         favoriteButton.themeEnabled(false);
         favoriteButton.mouseCursor(MouseCursor.POINTER);
@@ -296,35 +347,45 @@ public class ShopCatalogElement extends LinearBox implements ShopOfferView {
                         setFavorite(!this.favorite);
                     }
                 });
-        header.addChild(favoriteButton);
         if (!showFavorite || ShopEditorState.get().isEditorMode()) {
             favoriteButton.visibility(Visibility.HIDDEN);
         }
-        addChild(header);
-        addChild(componentPanel);
-        addChild(separatorRow);
-        // --- 4. Подвал (Цены и золотая кнопка покупки) ---
+        headerMeta.addChild(favoriteButton);
+        header.addChild(headerMeta);
+
+        // --- 2. Витрина наград (утопленная область) ---
+        Box showcaseWell = new Box();
+        ShopStyles.surface(
+                showcaseWell, ShopTheme.BG_SLOT, ShopTheme.BORDER_SEPARATOR, ShopTheme.RADIUS_SLOT);
+        showcaseWell.layout(style -> style.widthPercent(100.0f).minWidth(0.0f).padding(3.0f).flexNone());
+        showcaseWell.addChild(componentPanel);
+        if (componentPanel.getContentCount() == 0) {
+            showcaseWell.visibility(Visibility.COLLAPSED);
+        }
+
+        // --- 4. Подвал (Цены, переключатель оплаты и кнопка покупки) ---
         HBox footer = new HBox();
         footer.layout(
                 style ->
                         style.minHeight(24.0f)
                                 .minWidth(0.0f)
+                                .gap(4.0f)
                                 .alignItems(Align.CENTER)
                                 .justifyContent(Justify.SPACE_BETWEEN)
                                 .flexNone());
+
         pricesBox = new HBox();
-        // minWidth(0): иначе цены не могут сжаться и выталкивают кнопку за карточку
         pricesBox.layout(
                 style -> style.alignItems(Align.CENTER).gap(3.0f).minWidth(0.0f).flexGrow(1.0f));
-        refreshPrices();
-        footer.addChild(pricesBox);
+
         buyBtn = new Button(Component.translatable("shop.ui.offer_element.button.buy").getString());
         buyBtn.themeEnabled(false);
         buyBtn.boxVisualEnabled(true);
         buyBtn.backgroundVisible(true);
         buyBtn.focusRingVisible(false);
-        buyBtn.textPadding(10.0f, 2.0f);
-        buyBtn.layout(style -> style.minHeight(18.0f).minWidth(40.0f).flexNone());
+        buyBtn.mouseCursor(MouseCursor.POINTER);
+        buyBtn.textPadding(9.0f, 2.0f);
+        buyBtn.layout(style -> style.minHeight(19.0f).minWidth(40.0f).flexNone());
         buyBtn.onClick(
                 event -> {
                     if (ShopEditorState.get().isEditorMode()) {
@@ -337,9 +398,32 @@ public class ShopCatalogElement extends LinearBox implements ShopOfferView {
                         onOpenPurchase.accept(this);
                     }
                 });
+
+        // Строгий порядок детей карточки: 0=header, 1=showcaseWell, 2=separatorRow, 3=footer
+        addChild(header);
+        addChild(showcaseWell);
+        addChild(separatorRow);
+        footer.addChild(pricesBox);
         footer.addChild(buyBtn);
-        updateBuyButtonState();
         addChild(footer);
+
+        refreshPrices();
+    }
+
+    private static Box createHeaderPill(String text, int bgArgb, int borderArgb, int textArgb) {
+        Box pill = new Box();
+        ShopStyles.surface(pill, bgArgb, borderArgb, ShopTheme.RADIUS_BADGE);
+        pill.layout(
+                style ->
+                        style.height(13.0f)
+                                .padding(4.0f, 0.0f)
+                                .alignItems(Align.CENTER)
+                                .justifyContent(Justify.CENTER)
+                                .flexNone());
+        Label lbl = new Label(text);
+        lbl.color().setArgb(textArgb);
+        pill.addChild(lbl);
+        return pill;
     }
 
     /** Releases tooltips and the payment menu owned by this card. */
@@ -363,16 +447,16 @@ public class ShopCatalogElement extends LinearBox implements ShopOfferView {
     /** Applies the card surface for the current selected/hovered state. */
     private void applyCardChrome() {
         if (selected) {
-            background(ShopTheme.color(ShopTheme.BG_CARD_HOVER));
-            border(ShopTheme.color(ShopTheme.GOLD_PRIMARY));
+            background().setArgb(ShopTheme.BG_CARD_HOVER);
+            borderColor().setArgb(ShopTheme.GOLD_PRIMARY);
             borderWidth(ShopTheme.BORDER_WIDTH_ACCENT);
         } else if (hovered) {
-            background(ShopTheme.color(ShopTheme.BG_CARD_HOVER));
-            border(ShopTheme.color(ShopTheme.BORDER_CARD_HOVER));
+            background().setArgb(ShopTheme.BG_CARD_HOVER);
+            borderColor().setArgb(ShopTheme.BORDER_CARD_HOVER);
             borderWidth(ShopTheme.BORDER_WIDTH_THIN);
         } else {
-            background(ShopTheme.color(ShopTheme.BG_CARD));
-            border(ShopTheme.color(ShopTheme.BORDER_SUBTLE));
+            background().setArgb(ShopTheme.BG_CARD);
+            borderColor().setArgb(ShopTheme.BORDER_SUBTLE);
             borderWidth(ShopTheme.BORDER_WIDTH_THIN);
         }
     }
@@ -385,11 +469,18 @@ public class ShopCatalogElement extends LinearBox implements ShopOfferView {
         tooltipOverlay = overlayLayer;
         componentPanel.attachTooltips(overlayLayer);
         for (ShopComponentPanel panel : costPanels) panel.attachTooltips(overlayLayer);
+        attachPaymentTooltip();
     }
 
     public void detachTooltips(@Nullable OverlayLayer overlayLayer) {
         componentPanel.attachTooltips(null);
         for (ShopComponentPanel panel : costPanels) panel.attachTooltips(null);
+        detachPaymentTooltip();
+        for (Tooltip tip : headerTooltips) {
+            if (tooltipOverlay != null) tooltipOverlay.removeOverlay(tip);
+            tip.dispose();
+        }
+        headerTooltips.clear();
         detachDropdownTooltips(overlayLayer);
         for (ShopComponentPanel panel : activeDropdownPanels) panel.dispose();
         activeDropdownPanels.clear();
@@ -399,6 +490,139 @@ public class ShopCatalogElement extends LinearBox implements ShopOfferView {
             activeCostDropdown = null;
         }
         tooltipOverlay = null;
+    }
+
+    private void detachPaymentTooltip() {
+        if (paymentTooltip != null) {
+            if (tooltipOverlay != null) {
+                tooltipOverlay.removeOverlay(paymentTooltip);
+                tooltipOverlay.applyQueuedMutations();
+            }
+            paymentTooltip.dispose();
+            paymentTooltip = null;
+        }
+        for (ShopComponentPanel panel : paymentTooltipPanels) panel.dispose();
+        paymentTooltipPanels.clear();
+    }
+
+    private void attachPaymentTooltip() {
+        detachPaymentTooltip();
+        if (tooltipOverlay == null || costGroups.size() <= 1) return;
+        if (pricesBox != null) pricesBox.applyQueuedMutations();
+        Widget switcher =
+                pricesBox != null && pricesBox.children().size() > 1
+                        ? pricesBox.children().get(1)
+                        : null;
+        if (switcher == null) return;
+
+        Minecraft mc = Minecraft.getInstance();
+        Player player = mc != null ? mc.player : null;
+
+        VBox content = new VBox();
+        content.spacing(3.0f);
+        content.layout(style -> style.minWidth(100.0f).flexNone());
+
+        Label titleLbl = new Label(I18n.get("shop.ui.purchase.payment_method"));
+        titleLbl.color().setArgb(ShopTheme.TEXT_GOLD);
+        content.addChild(titleLbl);
+
+        for (int i = 0; i < costGroups.size(); i++) {
+            CostGroup group = costGroups.get(i);
+            boolean isSelected = (i == activeCostGroupIndex);
+            HBox row =
+                    buildPaymentOptionRow(
+                            group, isSelected, player, paymentTooltipPanels, null);
+
+            Box rowCard = new Box();
+            ShopStyles.surface(
+                    rowCard,
+                    isSelected ? ShopTheme.BG_CARD_HOVER : ShopTheme.BG_CARD,
+                    isSelected ? ShopTheme.GOLD_PRIMARY : ShopTheme.BORDER_SLOT,
+                    ShopTheme.RADIUS_SLOT);
+            rowCard.layout(
+                    style ->
+                            style.minHeight(20.0f)
+                                    .widthPercent(100.0f)
+                                    .padding(6.0f, 3.0f)
+                                    .flexNone());
+            rowCard.addChild(row);
+            content.addChild(rowCard);
+        }
+        content.applyQueuedMutations();
+
+        paymentTooltip =
+                new ShopWidgetTooltip(
+                        switcher,
+                        content,
+                        () -> {
+                            for (ShopComponentPanel panel : paymentTooltipPanels) panel.dispose();
+                            paymentTooltipPanels.clear();
+                        });
+        tooltipOverlay.addOverlay(paymentTooltip);
+        tooltipOverlay.applyQueuedMutations();
+    }
+
+    private HBox buildPaymentOptionRow(
+            CostGroup group,
+            boolean isSelected,
+            @Nullable Player player,
+            List<ShopComponentPanel> ownedPanels,
+            @Nullable OverlayLayer tooltipTarget) {
+        Map<CostComponent, Double> groupPrices = getEffectiveUnitPrices(group.groupId());
+        boolean canAfford =
+                player == null || ShopPurchasePolicy.canAffordGroup(group, player, groupPrices, 1);
+
+        HBox row = new HBox();
+        row.layout(
+                style ->
+                        style.alignItems(Align.CENTER)
+                                .justifyContent(Justify.SPACE_BETWEEN)
+                                .widthPercent(100.0f)
+                                .gap(6.0f));
+
+        HBox left = new HBox();
+        left.layout(style -> style.alignItems(Align.CENTER).gap(3.0f).flexNone());
+
+        Box checkContainer = new Box();
+        checkContainer.layout(
+                style ->
+                        style.fixed(12.0f, 12.0f)
+                                .alignItems(Align.CENTER)
+                                .justifyContent(Justify.CENTER)
+                                .flexNone());
+        if (isSelected) {
+            Label checkLabel = new Label("✔");
+            checkLabel.color().setArgb(ShopTheme.GOLD_PRIMARY);
+            checkContainer.addChild(checkLabel);
+        }
+        left.addChild(checkContainer);
+
+        List<CostEntry> costs = group.costs();
+        for (int j = 0; j < costs.size(); j++) {
+            if (j > 0) {
+                Label plusLabel = new Label("+");
+                plusLabel.color().setArgb(ShopTheme.TEXT_MUTED);
+                plusLabel.layout(s -> s.alignSelf(Align.CENTER).margin(0.0f, 1.0f));
+                left.addChild(plusLabel);
+            }
+            CostEntry cost = costs.get(j);
+            ShopComponentPanel costView = buildCostWidget(cost, groupPrices);
+            if (tooltipTarget != null) {
+                costView.attachTooltips(tooltipTarget);
+            }
+            costView.layout(style -> style.flexNone());
+            ownedPanels.add(costView);
+            left.addChild(costView);
+        }
+        row.addChild(left);
+
+        if (player != null) {
+            Label statusLbl = new Label(canAfford ? "✓" : "✗");
+            statusLbl.color().setArgb(canAfford ? ShopTheme.SUCCESS : ShopTheme.DANGER);
+            row.addChild(statusLbl);
+        }
+        row.applyQueuedMutations();
+        return row;
     }
 
     public void setFavorite(boolean favorite) {
@@ -432,9 +656,6 @@ public class ShopCatalogElement extends LinearBox implements ShopOfferView {
         return title;
     }
 
-    /**
-     * @return component factories used by this card; each view mounts fresh widgets.
-     */
     @Override
     public List<ShopRenderElement> getRenderElements() {
         return presentation.getRenderElements();
@@ -466,6 +687,35 @@ public class ShopCatalogElement extends LinearBox implements ShopOfferView {
         return pricesBox;
     }
 
+    /**
+     * Applies server-authoritative unit prices for one payment group and refreshes the card if
+     * currently displayed.
+     */
+    public void applyServerPrices(String groupId, Map<CostComponent, Double> prices) {
+        String key = groupId == null ? "" : groupId;
+        serverPricesByGroup.put(key, Map.copyOf(prices));
+        if (!costGroups.isEmpty()) {
+            int currentIdx = Math.min(Math.max(0, activeCostGroupIndex), costGroups.size() - 1);
+            if (costGroups.get(currentIdx).groupId().equals(key)) {
+                refreshPrices();
+            } else {
+                attachPaymentTooltip();
+            }
+        }
+    }
+
+    /**
+     * @return current unit prices for the supplied payment group, combining server overrides and
+     *     safe client promo evaluation.
+     */
+    public Map<CostComponent, Double> getEffectiveUnitPrices(String groupId) {
+        String key = groupId == null ? "" : groupId;
+        Minecraft mc = Minecraft.getInstance();
+        Player player = mc != null ? mc.player : null;
+        return ShopOfferPresentation.resolveUnitPrices(
+                offer, player, key, serverPricesByGroup.get(key));
+    }
+
     public void setActiveCostGroupIndex(int activeCostGroupIndex) {
         this.activeCostGroupIndex =
                 Math.max(0, Math.min(activeCostGroupIndex, costGroups.size() - 1));
@@ -474,55 +724,55 @@ public class ShopCatalogElement extends LinearBox implements ShopOfferView {
 
     public void refreshPrices() {
         if (pricesBox == null) return;
+        detachPaymentTooltip();
         for (ShopComponentPanel panel : costPanels) panel.dispose();
         costPanels.clear();
         pricesBox.clearChildren();
+
         if (costGroups.isEmpty()) {
+            syncDynamicPromoBadge(null);
+            updateBuyButtonState();
             return;
         }
+
         int currentGroupIdx = Math.min(Math.max(0, activeCostGroupIndex), costGroups.size() - 1);
         CostGroup currentGroup = costGroups.get(currentGroupIdx);
+        Map<CostComponent, Double> unitPrices = getEffectiveUnitPrices(currentGroup.groupId());
+        ShopOfferPresentation.GroupPriceSummary priceSummary =
+                ShopOfferPresentation.summarizeGroupPrices(currentGroup, unitPrices);
+
+        syncDynamicPromoBadge(priceSummary);
+
         List<CostEntry> costs = currentGroup.costs();
-        // 1. Одна общая панель для всех компонентов стоимости текущего способа оплаты
         HBox pricePanel = new HBox();
-        pricePanel.themeEnabled(false);
-        pricePanel.boxVisualEnabled(true);
-        pricePanel.backgroundVisible(true);
-        pricePanel.background(ShopTheme.color(ShopTheme.BG_SLOT));
-        pricePanel.borderVisible(true);
-        pricePanel.border(ShopTheme.color(ShopTheme.BORDER_SLOT));
-        pricePanel.borderWidth(ShopTheme.BORDER_WIDTH_THIN);
-        pricePanel.radius(ShopTheme.RADIUS_SLOT);
+        ShopStyles.surface(
+                pricePanel, ShopTheme.BG_SLOT, ShopTheme.BORDER_SLOT, ShopTheme.RADIUS_SLOT);
         pricePanel.layout(
                 style ->
-                        style.minHeight(18.0f)
+                        style.minHeight(19.0f)
                                 .alignItems(Align.CENTER)
-                                .padding(4.0f, 1.0f)
+                                .padding(5.0f, 1.0f)
                                 .gap(3.0f)
                                 .flexNone());
-        int displayCount = costs.size();
-        for (int i = 0; i < displayCount; i++) {
+
+        for (int i = 0; i < costs.size(); i++) {
             if (i > 0) {
                 Label plusLabel = new Label("+");
-                plusLabel.color(ShopTheme.color(ShopTheme.TEXT_MUTED));
+                plusLabel.color().setArgb(ShopTheme.TEXT_MUTED);
                 plusLabel.layout(s -> s.alignSelf(Align.CENTER).margin(0.0f, 1.0f));
                 pricePanel.addChild(plusLabel);
             }
             CostEntry cost = costs.get(i);
-            ShopComponentPanel costView = new ShopComponentPanel(List.of(cost::createRender));
+            ShopComponentPanel costView = buildCostWidget(cost, unitPrices);
             costView.layout(style -> style.flexNone());
             costView.attachTooltips(tooltipOverlay);
             costPanels.add(costView);
             pricePanel.addChild(costView);
         }
-        // Много валют не помещаются в карточку: панель цен прокручивается по горизонтали,
-        // а кнопка переключения и «Buy» всегда остаются на месте
+
         ScrollView priceViewport =
-                new ScrollView(pricePanel)
-                        .overlayScrollBars(false)
-                        .scrollbarSize(3)
-                        .scrollbarGap(1)
-                        .scrollStep(16);
+                ShopStyles.scrollView(
+                        new ScrollView(pricePanel).scrollStep(16), 3.0f);
         priceViewport.layout(
                 style ->
                         style.flexInitial()
@@ -531,23 +781,10 @@ public class ShopCatalogElement extends LinearBox implements ShopOfferView {
                                 .overflowX(Overflow.AUTO)
                                 .overflowY(Overflow.HIDDEN));
         pricesBox.addChild(priceViewport);
-        // 2. Переключение способов оплаты:
-        // Если ровно 2 способа оплаты — кнопка быстрого переключения ⇄ 1/2
-        // Если больше 2 способов оплаты — выпадающий список с выбором
+
         if (costGroups.size() == 2) {
             Button switchBtn = new Button("⇄ " + (currentGroupIdx + 1) + "/2");
-            switchBtn.backgroundVisible(true);
-            switchBtn.background(ShopTheme.color(ShopTheme.BG_SLOT));
-            switchBtn.hoverBackground(ShopTheme.color(ShopTheme.BG_CARD_HOVER));
-            switchBtn.pressedBackground(ShopTheme.color(ShopTheme.BG_CARD));
-            switchBtn.borderVisible(true);
-            switchBtn.border(ShopTheme.color(ShopTheme.BORDER_SLOT));
-            switchBtn.borderWidth(ShopTheme.BORDER_WIDTH_THIN);
-            switchBtn.radius(ShopTheme.RADIUS_SLOT);
-            switchBtn.textColor(ShopTheme.color(ShopTheme.TEXT_GOLD));
-            switchBtn.focusRingVisible(false);
-            switchBtn.textPadding(4.0f, 1.0f);
-            switchBtn.layout(s -> s.height(18.0f).flexNone().margin(0.0f, 1.0f));
+            stylePaymentSwitchButton(switchBtn, currentGroupIdx);
             switchBtn.onClick(
                     e -> {
                         activeCostGroupIndex = (activeCostGroupIndex == 0) ? 1 : 0;
@@ -557,18 +794,7 @@ public class ShopCatalogElement extends LinearBox implements ShopOfferView {
         } else if (costGroups.size() > 2) {
             Button dropdownBtn =
                     new Button("⇄ " + (currentGroupIdx + 1) + "/" + costGroups.size() + " ▾");
-            dropdownBtn.backgroundVisible(true);
-            dropdownBtn.background(ShopTheme.color(ShopTheme.BG_SLOT));
-            dropdownBtn.hoverBackground(ShopTheme.color(ShopTheme.BG_CARD_HOVER));
-            dropdownBtn.pressedBackground(ShopTheme.color(ShopTheme.BG_CARD));
-            dropdownBtn.borderVisible(true);
-            dropdownBtn.border(ShopTheme.color(ShopTheme.BORDER_SLOT));
-            dropdownBtn.borderWidth(ShopTheme.BORDER_WIDTH_THIN);
-            dropdownBtn.radius(ShopTheme.RADIUS_SLOT);
-            dropdownBtn.textColor(ShopTheme.color(ShopTheme.TEXT_GOLD));
-            dropdownBtn.focusRingVisible(false);
-            dropdownBtn.textPadding(4.0f, 1.0f);
-            dropdownBtn.layout(s -> s.height(18.0f).flexNone().margin(0.0f, 1.0f));
+            stylePaymentSwitchButton(dropdownBtn, currentGroupIdx);
             dropdownBtn.on(
                     PointerPressedEvent.TYPE,
                     e -> {
@@ -578,13 +804,105 @@ public class ShopCatalogElement extends LinearBox implements ShopOfferView {
             dropdownBtn.onClick(e -> openCostGroupsDropdown(dropdownBtn));
             pricesBox.addChild(dropdownBtn);
         }
-        updateBuyButtonState();
+
         pricesBox.applyQueuedMutations();
+        attachPaymentTooltip();
+        updateBuyButtonState();
+    }
+
+    private ShopComponentPanel buildCostWidget(
+            CostEntry cost, Map<CostComponent, Double> unitPrices) {
+        CostComponent comp = cost.component();
+        if (comp != null && ShopOfferPresentation.isStandardCostComponent(comp)) {
+            double base = comp.getBaseAmount();
+            double actual = unitPrices.getOrDefault(comp, base);
+            if (Math.abs(actual - base) > 1e-6) {
+                boolean discounted = actual < base;
+                boolean free = actual <= 1e-6;
+                return new ShopComponentPanel(
+                        List.of(
+                                () ->
+                                        ShopRenderWidgets.discountedCost(
+                                                comp.getRenderIcon(),
+                                                formatAmount(base),
+                                                formatAmount(actual),
+                                                discounted,
+                                                free)));
+            }
+        }
+        return new ShopComponentPanel(List.of(cost::createRender));
+    }
+
+    private void syncDynamicPromoBadge(
+            @Nullable ShopOfferPresentation.GroupPriceSummary summary) {
+        if (separatorRow == null) return;
+        if (dynamicPromoBadge != null) {
+            separatorRow.removeChild(dynamicPromoBadge);
+            dynamicPromoBadge.dispose();
+            dynamicPromoBadge = null;
+        }
+        if (summary == null || (!summary.hasDiscount() && !summary.hasSurcharge())) {
+            return;
+        }
+        // Не дублируем бейдж, если компонент скидки уже сам создал ShopBadge
+        if (hasBadgeInHost(separatorRow)) {
+            return;
+        }
+        String text =
+                (summary.hasDiscount() ? "-" : "+")
+                        + formatAmount(summary.changePercent())
+                        + "%";
+        int bg = summary.hasDiscount() ? ShopTheme.DISCOUNT_BADGE : ShopTheme.SURGE_BADGE;
+        Widget badge = ShopRenderWidgets.badge(text, bg, 0);
+        dynamicPromoBadge = badge;
+        // Вставляем перед Separator (последний ребёнок separatorRow)
+        int insertIndex = Math.max(0, separatorRow.children().size() - 1);
+        separatorRow.insertChild(insertIndex, badge);
+    }
+
+    private static boolean hasBadgeInHost(Widget host) {
+        if (host instanceof ShopBadge) return true;
+        for (Widget child : host.children()) {
+            if (hasBadgeInHost(child)) return true;
+        }
+        return false;
+    }
+
+    private void stylePaymentSwitchButton(Button btn, int currentGroupIdx) {
+        Minecraft mc = Minecraft.getInstance();
+        Player player = mc != null ? mc.player : null;
+        boolean currentAffordable =
+                player == null
+                        || ShopPurchasePolicy.canAffordGroup(
+                                costGroups.get(currentGroupIdx),
+                                player,
+                                getEffectiveUnitPrices(costGroups.get(currentGroupIdx).groupId()),
+                                1);
+        boolean anotherAffordable = false;
+        if (!currentAffordable && player != null) {
+            for (int i = 0; i < costGroups.size(); i++) {
+                if (i == currentGroupIdx) continue;
+                CostGroup alt = costGroups.get(i);
+                if (ShopPurchasePolicy.canAffordGroup(
+                        alt, player, getEffectiveUnitPrices(alt.groupId()), 1)) {
+                    anotherAffordable = true;
+                    break;
+                }
+            }
+        }
+        int border = anotherAffordable ? ShopTheme.SUCCESS : ShopTheme.BORDER_SLOT;
+        int textCol = anotherAffordable ? ShopTheme.SUCCESS : ShopTheme.TEXT_GOLD;
+        ShopStyles.surface(btn, ShopTheme.BG_SLOT, border, ShopTheme.RADIUS_SLOT);
+        btn.hoverBackground().setArgb(ShopTheme.BG_CARD_HOVER);
+        btn.pressedBackground().setArgb(ShopTheme.BG_CARD);
+        btn.textColor().setArgb(textCol);
+        btn.focusRingVisible(false);
+        btn.mouseCursor(MouseCursor.POINTER);
+        btn.textPadding(4.0f, 1.0f);
+        btn.layout(s -> s.height(19.0f).flexNone().margin(0.0f, 1.0f));
     }
 
     private @Nullable ContextMenu activeCostDropdown = null;
-
-    /** Component trees owned by the payment menu. */
     private final List<ShopComponentPanel> activeDropdownPanels = new ArrayList<>();
 
     private void detachDropdownTooltips(@Nullable OverlayLayer layer) {
@@ -593,11 +911,6 @@ public class ShopCatalogElement extends LinearBox implements ShopOfferView {
 
     /** Payment row with decorative content and one pointer target. */
     public static class CostOptionButton extends ShopContentButton {
-        /**
-         * Creates a payment option button.
-         *
-         * @param content decorative icons, amounts and selection indicator.
-         */
         public CostOptionButton(Widget content) {
             super(content);
         }
@@ -620,82 +933,47 @@ public class ShopCatalogElement extends LinearBox implements ShopOfferView {
         }
         for (ShopComponentPanel panel : activeDropdownPanels) panel.dispose();
         activeDropdownPanels.clear();
+
         ContextMenu menu = new ContextMenu();
-        menu.themeEnabled(false);
-        menu.boxVisualEnabled(true);
-        menu.backgroundVisible(true);
-        menu.background(ShopTheme.color(ShopTheme.BG_MODAL));
-        menu.borderVisible(true);
-        menu.border(ShopTheme.color(ShopTheme.BORDER_SUBTLE));
-        menu.borderWidth(ShopTheme.BORDER_WIDTH_THIN);
-        menu.radius(ShopTheme.RADIUS_MODAL);
+        ShopStyles.surface(menu, ShopTheme.BG_MODAL, ShopTheme.BORDER_SUBTLE, ShopTheme.RADIUS_MODAL);
         menu.closeOnOutsideClick(true);
+
+        Minecraft mc = Minecraft.getInstance();
+        Player player = mc != null ? mc.player : null;
+
         for (int i = 0; i < costGroups.size(); i++) {
             final int idx = i;
             CostGroup group = costGroups.get(i);
             boolean isSelected = (i == activeCostGroupIndex);
-            HBox row = new HBox();
-            row.layout(style -> style.alignItems(Align.CENTER).gap(3.0f));
-            // Индикатор выбора: фиксированный контейнер 12x12 с галочкой для идеального
-            // выравнивания строк
-            Box checkContainer = new Box();
-            checkContainer.layout(
-                    style ->
-                            style.fixed(12.0f, 12.0f)
-                                    .alignItems(Align.CENTER)
-                                    .justifyContent(Justify.CENTER)
-                                    .flexNone());
-            if (isSelected) {
-                Label checkLabel = new Label("✔");
-                checkLabel.color(ShopTheme.color(ShopTheme.GOLD_PRIMARY));
-                checkContainer.addChild(checkLabel);
-            }
-            row.addChild(checkContainer);
-            // Визуальный предпросмотр компонентов стоимости (строго БЕЗ нумерации)
-            List<CostEntry> costs = group.costs();
-            for (int j = 0; j < costs.size(); j++) {
-                if (j > 0) {
-                    Label plusLabel = new Label("+");
-                    plusLabel.color(ShopTheme.color(ShopTheme.TEXT_MUTED));
-                    plusLabel.layout(s -> s.alignSelf(Align.CENTER).margin(0.0f, 1.0f));
-                    row.addChild(plusLabel);
-                }
-                CostEntry cost = costs.get(j);
-                ShopComponentPanel costView = new ShopComponentPanel(List.of(cost::createRender));
-                costView.layout(style -> style.flexNone());
-                activeDropdownPanels.add(costView);
-                row.addChild(costView);
-            }
-            row.applyQueuedMutations();
+            HBox row =
+                    buildPaymentOptionRow(
+                            group, isSelected, player, activeDropdownPanels, null);
+
             CostOptionButton btn = new CostOptionButton(row);
-            btn.themeEnabled(false);
-            btn.boxVisualEnabled(true);
-            btn.backgroundVisible(true);
-            btn.background(
-                    ShopTheme.color(isSelected ? ShopTheme.BG_CARD_HOVER : ShopTheme.BG_CARD));
-            btn.hoverBackground(ShopTheme.color(ShopTheme.BG_CARD_HOVER));
-            btn.pressedBackground(ShopTheme.color(ShopTheme.BG_CARD));
-            btn.borderVisible(true);
-            btn.border(
-                    ShopTheme.color(isSelected ? ShopTheme.GOLD_PRIMARY : ShopTheme.BORDER_SLOT));
-            btn.borderWidth(ShopTheme.BORDER_WIDTH_THIN);
-            btn.radius(ShopTheme.RADIUS_SLOT);
+            ShopStyles.surface(
+                    btn,
+                    isSelected ? ShopTheme.BG_CARD_HOVER : ShopTheme.BG_CARD,
+                    isSelected ? ShopTheme.GOLD_PRIMARY : ShopTheme.BORDER_SLOT,
+                    ShopTheme.RADIUS_SLOT);
+            btn.hoverBackground().setArgb(ShopTheme.BG_CARD_HOVER);
+            btn.pressedBackground().setArgb(ShopTheme.BG_CARD);
             btn.focusRingVisible(false);
             btn.textPadding(6.0f, 2.0f);
             menu.item(btn);
             btn.onClick(
                     e -> {
-                        activeCostGroupIndex = idx;
-                        refreshPrices();
                         detachDropdownTooltips(layer);
                         for (ShopComponentPanel panel : activeDropdownPanels) panel.dispose();
                         activeDropdownPanels.clear();
                         menu.close();
                         layer.removeOverlay(menu);
                         activeCostDropdown = null;
+                        activeCostGroupIndex = idx;
+                        refreshPrices();
                     });
-            btn.layout(s -> s.minHeight(20.0f).minWidth(80.0f).flexNone().margin(1.0f, 0.0f));
+            btn.layout(s -> s.minHeight(20.0f).minWidth(100.0f).flexNone().margin(1.0f, 0.0f));
         }
+
         float openX = lastClickRootX >= 0.0f ? lastClickRootX : getWidgetScreenX(triggerBtn);
         float openY =
                 lastClickRootY >= 0.0f
@@ -752,75 +1030,30 @@ public class ShopCatalogElement extends LinearBox implements ShopOfferView {
         return y;
     }
 
-    /**
-     * Delegates to the shared offer presentation API.
-     *
-     * @param group group used by this operation.
-     * @param index index used by this operation.
-     * @return the operation result; absent objects may be null.
-     */
     public static String formatCostGroupTitle(CostGroup group, int index) {
         return ShopOfferPresentation.formatCostGroupTitle(group, index);
     }
 
-    // --- Хелперы для парсинга сущности ShopOffer ---
-
-    /**
-     * Delegates to the shared offer presentation API.
-     *
-     * @param offer offer used by this operation.
-     * @return the operation result; absent objects may be null.
-     */
     public static String resolveTitle(ShopOffer offer) {
         return ShopOfferPresentation.resolveTitle(offer);
     }
 
-    /**
-     * Delegates to the shared offer presentation API.
-     *
-     * @param offer offer used by this operation.
-     * @return the operation result; absent objects may be null.
-     */
     public static List<ItemStack> resolveRewardItems(ShopOffer offer) {
         return ShopOfferPresentation.resolveRewardItems(offer);
     }
 
-    /**
-     * Delegates to the shared offer presentation API.
-     *
-     * @param offer offer used by this operation.
-     * @return the operation result; absent objects may be null.
-     */
     public static List<CostGroup> resolveCostGroups(ShopOffer offer) {
         return ShopOfferPresentation.resolveCostGroups(offer);
     }
 
-    /**
-     * Delegates to the shared offer presentation API.
-     *
-     * @param cost cost used by this operation.
-     * @return the operation result; absent objects may be null.
-     */
     public static CostEntry resolveCostEntry(CostComponent cost) {
         return ShopOfferPresentation.resolveCostEntry(cost);
     }
 
-    /**
-     * Delegates to the shared offer presentation API.
-     *
-     * @param offer offer used by this operation.
-     * @return the operation result; absent objects may be null.
-     */
     public static double resolveDiscount(ShopOffer offer) {
         return ShopOfferPresentation.resolveDiscount(offer);
     }
 
-    /**
-     * Delegates to the shared offer presentation API.
-     *
-     * @param amount amount used by this operation.
-     * @return the operation result; absent objects may be null.
-     */
     public static String formatAmount(double amount) {
         return ShopOfferPresentation.formatAmount(amount);
     }
@@ -829,63 +1062,45 @@ public class ShopCatalogElement extends LinearBox implements ShopOfferView {
         if (buyBtn == null) return;
         Minecraft mc = Minecraft.getInstance();
         Player player = mc != null ? mc.player : null;
-        // В режиме редактора (при предварительном просмотре в инспекторе) кнопка активна для выбора
         if (ShopEditorState.get().isEditorMode() && onOpenPurchase == null) {
             buyBtn.enabled(true);
             applyBuyBtnVisual(true);
             return;
         }
         boolean canBuy = canPlayerPurchase(player);
-        buyBtn.enabled(canBuy);
+        // Кнопка всегда остаётся кликабельной для открытия модалки деталей/сравнения вариантов,
+        // но визуально чётко сигнализирует, доступна ли покупка прямо сейчас
+        buyBtn.enabled(true);
         applyBuyBtnVisual(canBuy);
     }
 
-    private void applyBuyBtnVisual(boolean enabled) {
+    private void applyBuyBtnVisual(boolean affordable) {
         if (buyBtn == null) return;
-        // Активная кнопка — тёплый золотой акцент; неактивная — явно приглушена
-        buyBtn.background(
-                ShopTheme.color(enabled ? ShopTheme.BUY_BG : ShopTheme.BUY_BG_DISABLED));
-        buyBtn.hoverBackground(
-                ShopTheme.color(enabled ? ShopTheme.BUY_BG_HOVER : ShopTheme.BUY_BG_DISABLED));
-        buyBtn.pressedBackground(
-                ShopTheme.color(enabled ? ShopTheme.BUY_BG_PRESSED : ShopTheme.BUY_BG_DISABLED));
+        buyBtn.background().setArgb(affordable ? ShopTheme.BUY_BG : ShopTheme.BUY_BG_DISABLED);
+        buyBtn.hoverBackground()
+                .setArgb(affordable ? ShopTheme.BUY_BG_HOVER : ShopTheme.BG_CARD_HOVER);
+        buyBtn.pressedBackground()
+                .setArgb(affordable ? ShopTheme.BUY_BG_PRESSED : ShopTheme.BG_INPUT);
         buyBtn.borderVisible(true);
-        buyBtn.border(
-                ShopTheme.color(enabled ? ShopTheme.GOLD_PRIMARY : ShopTheme.BORDER_SEPARATOR));
+        buyBtn.borderColor()
+                .setArgb(affordable ? ShopTheme.GOLD_PRIMARY : ShopTheme.BORDER_SLOT);
         buyBtn.borderWidth(ShopTheme.BORDER_WIDTH_THIN);
         buyBtn.radius(ShopTheme.RADIUS_BUTTON);
-        buyBtn.textColor(
-                ShopTheme.color(enabled ? ShopTheme.TEXT_GOLD : ShopTheme.TEXT_DISABLED));
+        buyBtn.textColor().setArgb(affordable ? ShopTheme.TEXT_GOLD : ShopTheme.TEXT_SECONDARY);
     }
 
-    /**
-     * Delegates to the shared purchase policy.
-     *
-     * @param player player used by this operation.
-     * @return the operation result; absent objects may be null.
-     */
     public boolean canPlayerPurchase(@Nullable Player player) {
-        return ShopPurchasePolicy.canPurchase(offer, costGroups, activeCostGroupIndex, player);
+        String groupId =
+                costGroups.isEmpty()
+                        ? ""
+                        : costGroups
+                                .get(Math.min(Math.max(0, activeCostGroupIndex), costGroups.size() - 1))
+                                .groupId();
+        return ShopPurchasePolicy.canPurchase(
+                offer, costGroups, activeCostGroupIndex, player, getEffectiveUnitPrices(groupId));
     }
 
-    /**
-     * Delegates to the shared purchase policy.
-     *
-     * @param cost cost used by this operation.
-     * @param player player used by this operation.
-     * @return the operation result; absent objects may be null.
-     */
     public static double checkCostBalance(CostEntry cost, @Nullable Player player) {
         return ShopPurchasePolicy.checkCostBalance(cost, player);
-    }
-
-    /**
-     * Delegates to the shared purchase policy.
-     *
-     * @param str str used by this operation.
-     * @return the operation result; absent objects may be null.
-     */
-    private static double parseAmount(String str) {
-        return ShopPurchasePolicy.parseAmount(str);
     }
 }

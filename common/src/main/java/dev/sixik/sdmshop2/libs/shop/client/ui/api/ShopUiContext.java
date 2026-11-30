@@ -11,4 +11,22 @@ public interface ShopUiContext extends ShopModalHost {
 
     /** Toggles stable favorite-first ordering. */
     void toggleFavorites();
+
+    /**
+     * Toggles filtering for offers with active discounts/promotions.
+     *
+     * @return new active state.
+     */
+    default boolean toggleDiscountsOnly() {
+        return false;
+    }
+
+    /**
+     * Toggles filtering for offers the player can currently afford.
+     *
+     * @return new active state.
+     */
+    default boolean toggleAffordableOnly() {
+        return false;
+    }
 }

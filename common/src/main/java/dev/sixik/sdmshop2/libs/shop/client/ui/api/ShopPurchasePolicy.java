@@ -8,6 +8,7 @@ import dev.sixik.sdmshop2.libs.shop.client.ui.api.ShopOfferView.CostGroup;
 import dev.sixik.sdmshop2.libs.shop.components.ItemCostComponent;
 import dev.sixik.sdmshop2.libs.shop.components.ItemTagCostComponent;
 import dev.sixik.sdmshop2.libs.shop.components.api.ConditionComponent;
+import dev.sixik.sdmshop2.libs.shop.components.api.CostComponent;
 import dev.sixik.sdmshop2.libs.shop.components.money.MoneyCostComponent;
 import dev.sixik.sdmshop2.libs.shop.limiter.ShopLimiters;
 import dev.sixik.sdmshop2.utils.ShopItemHelper;
@@ -25,7 +26,7 @@ public final class ShopPurchasePolicy {
     private ShopPurchasePolicy() {}
 
     /**
-     * Checks the player, limiter, client conditions and selected payment group.
+     * Checks the player, limiter, client conditions and selected payment group using base amounts.
      *
      * @param offer draft offer to inspect or change; null makes editing commands a no-op.
      * @param costGroups alternative payment groups in display order.
@@ -38,12 +39,77 @@ public final class ShopPurchasePolicy {
             List<CostGroup> costGroups,
             int activeCostGroupIndex,
             @Nullable Player player) {
+        return canPurchase(offer, costGroups, activeCostGroupIndex, player, null);
+    }
+
+    /**
+     * Checks the player, limiter, client conditions and selected payment group with optional
+     * discounted/server unit prices.
+     *
+     * @param offer draft offer to inspect; may be null for previews.
+     * @param costGroups alternative payment groups in display order.
+     * @param activeCostGroupIndex selected group index, clamped to the available groups.
+     * @param player local player; null yields no balance and prevents purchase.
+     * @param actualUnitPrices optional unit prices per component; null uses component base amounts.
+     * @return true when the player meets limiter, conditions, and payment requirements.
+     */
+    public static boolean canPurchase(
+            @Nullable ShopOffer offer,
+            List<CostGroup> costGroups,
+            int activeCostGroupIndex,
+            @Nullable Player player,
+            @Nullable Map<CostComponent, Double> actualUnitPrices) {
         if (player == null) return false;
-        // 1. Проверка лимитера
-        if (offer != null && !ShopLimiters.canPurchase(offer, player, 1)) {
+        if (!passesLimiterAndConditions(offer, player, 1)) {
             return false;
         }
-        // 2. Проверка условий (conditions)
+        if (costGroups.isEmpty()) {
+            return true;
+        }
+        int currentGroupIdx = Math.min(Math.max(0, activeCostGroupIndex), costGroups.size() - 1);
+        return canAffordGroup(costGroups.get(currentGroupIdx), player, actualUnitPrices, 1);
+    }
+
+    /**
+     * Checks whether the player can purchase using at least one available payment group.
+     *
+     * @param offer source offer, or null for previews.
+     * @param costGroups payment groups.
+     * @param player local player.
+     * @param actualUnitPrices optional price overrides across groups.
+     * @return true if limiter/conditions pass and at least one payment group is affordable.
+     */
+    public static boolean canPurchaseAnyGroup(
+            @Nullable ShopOffer offer,
+            List<CostGroup> costGroups,
+            @Nullable Player player,
+            @Nullable Map<CostComponent, Double> actualUnitPrices) {
+        if (player == null || !passesLimiterAndConditions(offer, player, 1)) {
+            return false;
+        }
+        if (costGroups.isEmpty()) return true;
+        for (CostGroup group : costGroups) {
+            if (canAffordGroup(group, player, actualUnitPrices, 1)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /**
+     * Checks limiter and client-side conditions without inspecting payment balances.
+     *
+     * @param offer source offer.
+     * @param player local player.
+     * @param quantity requested purchase count.
+     * @return true when limiter and all client-verifiable conditions succeed.
+     */
+    public static boolean passesLimiterAndConditions(
+            @Nullable ShopOffer offer, @Nullable Player player, int quantity) {
+        if (player == null || quantity <= 0) return false;
+        if (offer != null && !ShopLimiters.canPurchase(offer, player, quantity)) {
+            return false;
+        }
         if (offer != null) {
             for (ConditionComponent condition : offer.getComponents(ConditionComponent.class)) {
                 if (condition.verifiedOnClient() && !condition.isChecked(player)) {
@@ -51,25 +117,56 @@ public final class ShopPurchasePolicy {
                 }
             }
         }
-        // 3. Проверка стоимости текущего способа оплаты
-        if (costGroups.isEmpty()) {
-            return true;
-        }
-        int currentGroupIdx = Math.min(Math.max(0, activeCostGroupIndex), costGroups.size() - 1);
-        CostGroup currentGroup = costGroups.get(currentGroupIdx);
-        for (CostEntry cost : currentGroup.costs()) {
+        return true;
+    }
+
+    /**
+     * Checks whether the player has sufficient balance/items for every cost in a group.
+     *
+     * @param group payment group.
+     * @param player local player.
+     * @param actualUnitPrices optional unit prices; null falls back to component base amounts.
+     * @param quantity purchase quantity multiplier.
+     * @return true if all costs in the group can be paid.
+     */
+    public static boolean canAffordGroup(
+            CostGroup group,
+            @Nullable Player player,
+            @Nullable Map<CostComponent, Double> actualUnitPrices,
+            int quantity) {
+        if (player == null || quantity <= 0) return false;
+        for (CostEntry cost : group.costs()) {
+            double unitAmount = resolveUnitAmount(cost, actualUnitPrices);
+            double totalAmount = unitAmount * quantity;
             if (cost.component() != null) {
-                if (!cost.component().canPay(player, cost.component().getBaseAmount()))
+                if (!cost.component().canPay(player, totalAmount)) {
                     return false;
+                }
                 continue;
             }
-            double needed = parseAmount(cost.amount());
-            double balance = checkCostBalance(cost, player);
-            if (balance < needed) {
+            if (checkCostBalance(cost, player) < totalAmount) {
                 return false;
             }
         }
         return true;
+    }
+
+    /**
+     * Resolves the effective unit cost for a {@link CostEntry}.
+     *
+     * @param cost payment entry.
+     * @param actualUnitPrices optional price overrides.
+     * @return non-negative unit amount.
+     */
+    public static double resolveUnitAmount(
+            CostEntry cost, @Nullable Map<CostComponent, Double> actualUnitPrices) {
+        if (cost.component() != null) {
+            if (actualUnitPrices != null && actualUnitPrices.containsKey(cost.component())) {
+                return Math.max(0.0, actualUnitPrices.get(cost.component()));
+            }
+            return Math.max(0.0, cost.component().getBaseAmount());
+        }
+        return Math.max(0.0, parseAmount(cost.amount()));
     }
 
     /**

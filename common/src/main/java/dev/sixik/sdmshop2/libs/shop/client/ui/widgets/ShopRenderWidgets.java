@@ -9,7 +9,10 @@ import dev.sixik.unigui.widgets.containers.HBox;
 import dev.sixik.unigui.widgets.display.ImageView;
 import dev.sixik.unigui.widgets.display.Label;
 
+import net.minecraft.client.resources.language.I18n;
 import net.minecraft.world.item.ItemStack;
+
+import org.jetbrains.annotations.Nullable;
 
 /** Optional building blocks for built-in components and add-ons; cards do not select these. */
 public final class ShopRenderWidgets {
@@ -45,7 +48,19 @@ public final class ShopRenderWidgets {
      * @return fresh badge containing a readable foreground label.
      */
     public static Widget badge(String text) {
-        ShopBadge badge = new ShopBadge();
+        return badge(text, ShopTheme.DISCOUNT_BADGE, 0);
+    }
+
+    /**
+     * Creates a rounded badge with custom surface colors.
+     *
+     * @param text badge text.
+     * @param backgroundArgb ARGB background fill color.
+     * @param borderArgb ARGB border color, or zero for borderless.
+     * @return fresh badge.
+     */
+    public static Widget badge(String text, int backgroundArgb, int borderArgb) {
+        ShopBadge badge = new ShopBadge(backgroundArgb, borderArgb);
         badge.addChild(text(text));
         return badge;
     }
@@ -57,11 +72,41 @@ public final class ShopRenderWidgets {
      * @param amount displayed amount.
      * @return fresh row.
      */
-    public static Widget cost(Widget icon, String amount) {
+    public static Widget cost(@Nullable Widget icon, String amount) {
         HBox row = new HBox();
         row.layout(style -> style.alignItems(Align.CENTER).gap(3).flexNone());
         if (icon != null) row.addChild(icon);
         row.addChild(text(amount));
+        return row;
+    }
+
+    /**
+     * Creates a payment row displaying both a crossed-out base price and the active promo price.
+     *
+     * @param icon arbitrary fresh icon widget, or null for text-only payment.
+     * @param baseAmount formatted base price before promo modifiers.
+     * @param actualAmount formatted final price after promo modifiers.
+     * @param discounted true if the final price is lower than base; false if increased.
+     * @param free true if the final price is zero.
+     * @return fresh row.
+     */
+    public static Widget discountedCost(
+            @Nullable Widget icon,
+            String baseAmount,
+            String actualAmount,
+            boolean discounted,
+            boolean free) {
+        HBox row = new HBox();
+        row.layout(style -> style.alignItems(Align.CENTER).gap(3).flexNone());
+        if (icon != null) row.addChild(icon);
+        row.addChild(new ShopStrikethroughLabel(baseAmount));
+        String displayActual =
+                free && I18n.exists("shop.ui.purchase.free")
+                        ? I18n.get("shop.ui.purchase.free")
+                        : actualAmount;
+        Label finalLbl = new Label(displayActual);
+        finalLbl.color().setArgb(discounted ? ShopTheme.SUCCESS : ShopTheme.SURGE_BADGE);
+        row.addChild(finalLbl);
         return row;
     }
 
@@ -72,18 +117,28 @@ public final class ShopRenderWidgets {
      * @return fresh payment row.
      */
     public static Widget legacyCost(CostEntry entry) {
-        Widget icon = null;
+        return cost(legacyCostIcon(entry), entry.amount());
+    }
+
+    /**
+     * Creates just the icon widget for a legacy preview {@link CostEntry}.
+     *
+     * @param entry legacy preview data.
+     * @return fresh icon widget, or null if none.
+     */
+    public static @Nullable Widget legacyCostIcon(CostEntry entry) {
         if (entry.itemIcon() != null && !entry.itemIcon().isEmpty()) {
-            icon = new ShopItemWidget(entry.itemIcon(), 12);
-            ((ShopItemWidget) icon).layout(style -> style.fixed(12, 12).flexNone());
+            ShopItemWidget icon = new ShopItemWidget(entry.itemIcon(), 12);
+            icon.layout(style -> style.fixed(12, 12).flexNone());
+            return icon;
         } else if (entry.textureIcon() != null) {
             String texture = entry.textureIcon().toString();
             ImageView image = new ImageView(new SimpleTextureHandle(texture, 12, 12, texture));
             image.layout(style -> style.fixed(12, 12).flexNone());
-            icon = image;
+            return image;
         } else if (entry.textIcon() != null) {
-            icon = text(entry.textIcon());
+            return text(entry.textIcon());
         }
-        return cost(icon, entry.amount());
+        return null;
     }
 }

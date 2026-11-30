@@ -2,6 +2,7 @@ package dev.sixik.sdmshop2.libs.shop.client.ui.widgets;
 
 import dev.sixik.unigui.api.input.MouseCursor;
 import dev.sixik.unigui.api.layout.LayoutContext;
+import dev.sixik.unigui.api.layout.Overflow;
 import dev.sixik.unigui.api.math.MutableRect;
 import dev.sixik.unigui.api.math.RectView;
 import dev.sixik.unigui.api.widget.Widget;
@@ -35,6 +36,7 @@ public class ShopContentButton extends Button {
             contentHost.enabled(false);
             contentHost.themeEnabled(false);
             contentHost.boxVisualEnabled(false);
+            contentHost.layout(style -> style.overflow(Overflow.HIDDEN));
             contentHost.addChild(content);
             addChild(contentHost);
         }
@@ -56,7 +58,15 @@ public class ShopContentButton extends Button {
     public void measure(LayoutContext context) {
         super.measure(context);
         if (content == null) return;
-        content.measure(context);
+        float innerWidth =
+                Float.isFinite(context.availableWidth())
+                        ? Math.max(0.0f, context.availableWidth() - textPaddingX() * 2)
+                        : context.availableWidth();
+        float innerHeight =
+                Float.isFinite(context.availableHeight())
+                        ? Math.max(0.0f, context.availableHeight() - textPaddingY() * 2)
+                        : context.availableHeight();
+        content.measure(new LayoutContext(innerWidth, innerHeight));
         float width = content.desiredSize().width() + textPaddingX() * 2;
         float height =
                 Math.max(

@@ -4,6 +4,8 @@ import dev.sixik.sdmshop2.libs.shop.client.ui.api.ShopScreenElement;
 import dev.sixik.sdmshop2.libs.shop.client.ui.api.ShopUiContext;
 import dev.sixik.sdmshop2.libs.shop.client.ui.root.ShopRootPanel;
 import dev.sixik.sdmshop2.libs.shop.client.ui.root.ShopToolPanel;
+import dev.sixik.sdmshop2.libs.shop.client.ui.theme.ShopStyles;
+import dev.sixik.sdmshop2.libs.shop.client.ui.theme.ShopTheme;
 import dev.sixik.unigui.api.screen.UniScreen;
 import dev.sixik.unigui.widgets.containers.VBox;
 import dev.sixik.unigui.widgets.feedback.OverlayLayer;
@@ -85,11 +87,25 @@ public final class ShopScreen implements ShopUiContext, AutoCloseable {
     public UniScreen createScreen() {
         if (disposed) throw new IllegalStateException("Shop screen has been disposed");
         if (screen == null) {
-            VBox layout = new VBox();
-            layout.layout(style -> style.fill().padding(4.0f).gap(4.0f));
-            overlay = new OverlayLayer(layout);
+            VBox backdrop = new VBox();
+            backdrop.themeEnabled(false);
+            backdrop.boxVisualEnabled(true);
+            backdrop.backgroundVisible(true);
+            backdrop.background().setArgb(ShopTheme.BG_SCREEN);
+            backdrop.borderVisible(false);
+            backdrop.layout(style -> style.fill().padding(8.0f));
+
+            VBox shell = new VBox();
+            ShopStyles.surface(
+                    shell, ShopTheme.BG_SHELL, ShopTheme.BORDER_SUBTLE, ShopTheme.RADIUS_MODAL);
+            shell.layout(style -> style.fill().padding(6.0f).gap(6.0f));
+            backdrop.addChild(shell);
+
+            overlay = new OverlayLayer(backdrop);
+            overlay.modalScrimColor().setArgb(0xB805070B);
             try {
-                for (ShopScreenElement element : elements) element.initWidget(layout, this);
+                for (ShopScreenElement element : elements) element.initWidget(shell, this);
+                toolPanel.updateOfferCount(rootPanel.getFilteredOfferCount(), rootPanel.getTotalOfferCount());
                 screen = new UniScreen(overlay).onClose(this::close);
             } catch (RuntimeException | Error failure) {
                 try {
@@ -118,12 +134,37 @@ public final class ShopScreen implements ShopUiContext, AutoCloseable {
     @Override
     public void search(String query) {
         rootPanel.setSearchQuery(query);
+        toolPanel.updateOfferCount(rootPanel.getFilteredOfferCount(), rootPanel.getTotalOfferCount());
     }
 
     /** {@inheritDoc} */
     @Override
     public void toggleFavorites() {
         toolPanel.setFavoritesActive(rootPanel.toggleFavoritesFirst());
+        toolPanel.updateOfferCount(rootPanel.getFilteredOfferCount(), rootPanel.getTotalOfferCount());
+    }
+
+    /** {@inheritDoc} */
+    @Override
+    public boolean toggleDiscountsOnly() {
+        boolean active = rootPanel.toggleDiscountsOnly();
+        toolPanel.setDiscountsActive(active);
+        toolPanel.updateOfferCount(rootPanel.getFilteredOfferCount(), rootPanel.getTotalOfferCount());
+        return active;
+    }
+
+    /** {@inheritDoc} */
+    @Override
+    public boolean toggleAffordableOnly() {
+        boolean active = rootPanel.toggleAffordableOnly();
+        toolPanel.setAffordableActive(active);
+        toolPanel.updateOfferCount(rootPanel.getFilteredOfferCount(), rootPanel.getTotalOfferCount());
+        return active;
+    }
+
+    /** Synchronizes the toolbar offer count after external catalog refreshes. */
+    public void syncOfferCount() {
+        toolPanel.updateOfferCount(rootPanel.getFilteredOfferCount(), rootPanel.getTotalOfferCount());
     }
 
     /** Releases this tree once; invoked when the backend closes its GUI. */
