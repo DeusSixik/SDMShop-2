@@ -2,6 +2,7 @@ package dev.sixik.sdmshop2.libs.shop.client.ui.editor;
 
 import dev.sixik.sdmshop2.libs.shop.base.ShopOffer;
 import dev.sixik.sdmshop2.libs.shop.components.misc.CatalogComponent;
+import dev.sixik.sdmshop2.libs.shop.components.misc.ShopCategoriesContainerComponent;
 
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.item.Items;
@@ -29,12 +30,12 @@ public final class ShopCategoryEditor {
             return null;
         }
 
-        String catId = "cat_" + System.currentTimeMillis() % 10000;
+        String catId = uniqueCategoryId("category");
         CatalogComponent cat = new CatalogComponent(catId);
         cat.setIconType(CatalogComponent.IconType.ITEM);
         cat.setIconItem(Items.CHEST.getDefaultInstance());
 
-        state.editableShop().getCategories().addCategory(cat);
+        cat = state.editableShop().getCategories().addCategory(cat);
         state.getSession()
                 .recordHistory(
                         "category.create",
@@ -117,14 +118,9 @@ public final class ShopCategoryEditor {
         CatalogComponent copy = CatalogComponent.copyOf(cat);
         copy.setUuid(UUID.randomUUID());
         String baseId = cat.getId() != null ? cat.getId() : "cat";
-        String copyId = baseId + "_copy";
-        int suffix = 2;
-        while (isCategoryIdTaken(copyId)) {
-            copyId = baseId + "_copy_" + suffix++;
-        }
-        copy.setId(copyId);
+        copy.setId(uniqueCategoryId(baseId + "_copy"));
 
-        state.editableShop().getCategories().addCategory(copy);
+        copy = state.editableShop().getCategories().addCategory(copy);
         state.getSession()
                 .recordHistory(
                         "category.duplicate",
@@ -139,21 +135,20 @@ public final class ShopCategoryEditor {
     }
 
     /**
-     * Checks category identifiers without case sensitivity.
+     * Returns {@code baseId} or {@code baseId_N} (N starting at 2), whichever is first unused
+     * in the draft shop. Comparison is case-insensitive.
      *
-     * @param id currency or category identifier to inspect.
-     * @return true when the requested operation or check succeeds.
+     * @param baseId preferred category identifier.
+     * @return identifier not used by any existing category.
      */
-    private boolean isCategoryIdTaken(String id) {
-        if (id == null
-                || state.editableShop() == null
-                || state.editableShop().getCategories() == null) return false;
-        for (CatalogComponent c : state.editableShop().getCategories().getCatalogsComponents()) {
-            if (id.equalsIgnoreCase(c.getId())) {
-                return true;
-            }
+    private String uniqueCategoryId(String baseId) {
+        ShopCategoriesContainerComponent categories = state.editableShop().getCategories();
+        String id = baseId;
+        int suffix = 2;
+        while (categories.hasCategoryId(id)) {
+            id = baseId + "_" + suffix++;
         }
-        return false;
+        return id;
     }
 
     /**

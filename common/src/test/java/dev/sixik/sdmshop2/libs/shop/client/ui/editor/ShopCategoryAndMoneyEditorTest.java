@@ -147,6 +147,44 @@ public class ShopCategoryAndMoneyEditorTest {
     }
 
     @Test
+    void testCreatedCategoriesAreDistinctAndSurviveDraftCopy() {
+        CatalogComponent first = ShopEditorState.get().createNewCategory();
+        CatalogComponent second = ShopEditorState.get().createNewCategory();
+        assertNotNull(first);
+        assertNotNull(second);
+        assertNotEquals(first.getId(), second.getId());
+        assertEquals(5, shop.getCategories().getCatalogsComponents().size());
+
+        // Categories without offers must survive the JSON round-trip used for drafts and saves.
+        ShopInstance copy = ShopEditSession.copyShop(shop);
+        List<String> ids =
+                copy.getCategories().getCatalogsComponents().stream()
+                        .map(CatalogComponent::getId)
+                        .toList();
+        assertEquals(List.of("cat_1", "cat_2", "cat_3", first.getId(), second.getId()), ids);
+        assertEquals(
+                first.getUuid(), copy.getCategories().getCatalogsComponents().get(3).getUuid());
+    }
+
+    @Test
+    void testEmptyCategoriesSurviveNetworkRoundTrip() {
+        io.netty.buffer.ByteBuf raw = io.netty.buffer.Unpooled.buffer();
+        try {
+            net.minecraft.network.FriendlyByteBuf buf =
+                    new net.minecraft.network.FriendlyByteBuf(raw);
+            shop.serializeNetwork(buf);
+            ShopInstance received = ShopInstance.fromNetwork(buf);
+            List<String> ids =
+                    received.getCategories().getCatalogsComponents().stream()
+                            .map(CatalogComponent::getId)
+                            .toList();
+            assertEquals(List.of("cat_1", "cat_2", "cat_3"), ids);
+        } finally {
+            raw.release();
+        }
+    }
+
+    @Test
     void testDefaultCurrencyCannotBeDeleted() {
         ResourceLocation coinId = new ResourceLocation("sdm", "coin");
         assertTrue(ShopEditorState.get().isDefaultCurrency(coinId));

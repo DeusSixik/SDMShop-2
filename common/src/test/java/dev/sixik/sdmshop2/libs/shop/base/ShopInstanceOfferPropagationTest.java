@@ -26,17 +26,21 @@ class ShopInstanceOfferPropagationTest {
         ShopOffer offer = ShopOffer.create(UUID.randomUUID(), true);
         CatalogComponent catalog = offer.getComponent(CatalogComponent.class).orElseThrow();
         UUID oldCatalogId = catalog.getUuid();
-        UUID newCatalogId = UUID.randomUUID();
+        CatalogComponent target = shop.getCategories().addCategory(new CatalogComponent("target_category"));
+        UUID newCatalogId = target.getUuid();
 
         shop.getEntries().addEntry(offer);
 
         assertSame(shop, offer.getParentShop());
         assertTrue(shop.getCategories().getCatalogsEntry(oldCatalogId).contains(offer));
 
-        catalog.setUuid(newCatalogId);
+        // The editor moves an offer by changing the id of its catalog link.
+        catalog.setId("target_category");
         catalog.invokeUpdate();
 
         assertFalse(shop.getCategories().getCatalogsEntry(oldCatalogId).contains(offer));
         assertTrue(shop.getCategories().getCatalogsEntry(newCatalogId).contains(offer));
+        assertEquals(newCatalogId, catalog.getUuid());
+        assertNotSame(target, catalog);
     }
 }
