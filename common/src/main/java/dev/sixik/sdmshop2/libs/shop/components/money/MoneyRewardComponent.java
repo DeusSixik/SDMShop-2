@@ -24,7 +24,6 @@ import net.minecraft.server.level.ServerPlayer;
 import org.jetbrains.annotations.Nullable;
 
 import java.math.BigDecimal;
-import java.util.Map;
 
 public class MoneyRewardComponent extends RewardComponent {
 
@@ -45,18 +44,28 @@ public class MoneyRewardComponent extends RewardComponent {
     }
 
     public MoneyRewardComponent(ResourceLocation moneyId, double amount) {
-        this.moneyId = moneyId;
+        this.moneyId = moneyId == null ? EMPTY : moneyId;
         this.amount = amount;
     }
 
     @Override
     public void reward(ServerPlayer player, int inAmount) {
-        final BigDecimal value = BigDecimal.valueOf(amount * inAmount);
-        Map<ResourceLocation, IExternalCurrency> currencies =
-                SDMEconomyCurrencyRegistry.getCurrenciesMap();
+        /*
+           Умножаем в BigDecimal: amount * inAmount в double давал шум
+           (0.1 * 3 = 0.30000000000000004), который попадал на баланс.
+        */
+        final BigDecimal unit = MoneyCostComponent.toPrice(amount);
+        if (player == null || unit == null || inAmount <= 0) {
+            return;
+        }
+        final BigDecimal value = unit.multiply(BigDecimal.valueOf(inAmount));
+        if (value.signum() == 0) {
+            return;
+        }
 
-        if (currencies.containsKey(moneyId)) {
-            currencies.get(moneyId).deposit(player, value);
+        final IExternalCurrency external = SDMEconomyCurrencyRegistry.getCurrency(moneyId);
+        if (external != null) {
+            external.deposit(player, value);
             return;
         }
 
@@ -86,7 +95,7 @@ public class MoneyRewardComponent extends RewardComponent {
                                 "money_id",
                                 FieldCodecs.RESOURCE_LOCATION,
                                 MoneyRewardComponent::getMoneyId,
-                                (component, value) -> component.moneyId = value)
+                                (component, value) -> component.moneyId = value == null ? EMPTY : value)
                         .addRequired(
                                 "amount",
                                 FieldCodecs.DOUBLE,

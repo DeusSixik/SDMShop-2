@@ -1,5 +1,6 @@
 package dev.sixik.sdmshop2.libs.sdmeconomy;
 
+import dev.sixik.sdmshop2.libs.platform.utils.repository.Repository;
 import dev.sixik.sdmshop2.libs.platform.utils.repository.RepositoryStorage;
 import dev.sixik.sdmshop2.libs.platform.utils.repositoryManager.RepoDefinition;
 import dev.sixik.sdmshop2.libs.platform.utils.repositoryManager.RepositoryManager;
@@ -39,6 +40,7 @@ public class SDMEconomyService {
     }
 
     protected RepositoryStorage<UUID, BankAccount> accountRepository;
+    protected Repository<UUID, BankAccount> accountBackend;
     protected final ExecutorService ioExecutor = Executors.newSingleThreadExecutor();
     protected RepositoryManager repositoryManager;
 
@@ -59,7 +61,7 @@ public class SDMEconomyService {
         } catch (IOException e) {
             throw new RuntimeException("Can't create economy accounts folder: " + dataFolder, e);
         }
-        this.accountRepository = new RepositoryStorage<>(manager.createRepository(
+        this.accountBackend = manager.createRepository(
                 dataFolder,
                 SDMEconomyPlatform.getDataStorageConfig().mongodb.accountsCollection,
                 new RepoDefinition<>(
@@ -73,7 +75,44 @@ public class SDMEconomyService {
                             return obj;
                         }
                 )
-        ), Object2ObjectOpenHashMap::new, ioExecutor);
+        );
+        this.accountRepository = new RepositoryStorage<>(accountBackend, Object2ObjectOpenHashMap::new, ioExecutor);
+        // Заменяем стандартные колбэки RepositoryStorage: он подменял объект аккаунта в кэше новым,
+        // и ссылки, уже полученные игровым кодом, переставали сохраняться. Клиенту изменения не отправлялись.
+        accountBackend.setSyncCallbacks(this::onRemoteAccountUpdate, this::onRemoteAccountDelete);
+    }
+
+    /**
+     * Аккаунт изменён другим сервером (MongoDB change stream): обновляем кэшированный объект
+     * на месте и синхронизируем баланс с клиентом, если игрок онлайн.
+     */
+    protected void onRemoteAccountUpdate(UUID gameProfileId) {
+        BankAccount cached = accountRepository.getCachedValue(gameProfileId);
+        if (cached == null) {
+            return; // не в памяти — загрузится из базы при следующем обращении
+        }
+
+        BankAccount remote = accountBackend.load(gameProfileId);
+        if (remote == null) {
+            onRemoteAccountDelete(gameProfileId);
+            return;
+        }
+
+        cached.replaceBalancesFrom(remote);
+        SDMEconomyPlatform.syncPlayerAccount(gameProfileId);
+    }
+
+    /**
+     * Аккаунт удалён в базе другим сервером: обнуляем балансы кэшированного объекта.
+     */
+    protected void onRemoteAccountDelete(UUID gameProfileId) {
+        BankAccount cached = accountRepository.getCachedValue(gameProfileId);
+        if (cached == null) {
+            return;
+        }
+
+        cached.replaceBalancesFrom(new BankAccount(gameProfileId));
+        SDMEconomyPlatform.syncPlayerAccount(gameProfileId);
     }
 
     /**

@@ -36,6 +36,9 @@ public class ExternalItemCurrency implements IExternalCurrency {
 
     public ExternalItemCurrency(ResourceLocation id, ItemStack itemType) {
         Objects.requireNonNull(id, "Id cannot be null!");
+        Objects.requireNonNull(itemType, "itemType");
+        // Защитная копия: внешний код не должен менять предмет валюты через исходный стек.
+        itemType = itemType.copyWithCount(1);
         this.id = id;
 //        this.displayName = Component.translatable(id.toString().replace(":", "_"));
         this.displayName = Component.empty().append(itemType.getHoverName()).withStyle(itemType.getRarity().color);
@@ -95,7 +98,7 @@ public class ExternalItemCurrency implements IExternalCurrency {
 
     @Override
     public String format(BigDecimal decimal) {
-        return decimal.toString();
+        return decimal == null ? "0" : decimal.toPlainString();
     }
 
     @Override

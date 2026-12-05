@@ -195,12 +195,12 @@ public class SDMEconomyCommands {
         BankAccount sourceAccount = service.getAccount(sourcePlayer.getGameProfile().getId());
         BankAccount targetAccount = service.getAccount(targetPlayer.getGameProfile().getId());
 
-        if (sourceAccount.getBalance(currency).compareTo(amount) < 0) {
+        // Проверка и списание атомарны: нельзя уйти в минус двумя одновременными переводами.
+        if (!sourceAccount.tryWithdraw(currency, amount)) {
             context.getSource().sendFailure(Component.literal("Insufficient funds!"));
             return 0;
         }
 
-        sourceAccount.modify(currency, amount.negate());
         targetAccount.modify(currency, amount);
         SDMEconomyPlatform.syncPlayerAccount(sourcePlayer);
         SDMEconomyPlatform.syncPlayerAccount(targetPlayer);

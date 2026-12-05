@@ -24,6 +24,7 @@ import net.minecraft.world.level.storage.LevelResource;
 import org.jetbrains.annotations.Nullable;
 
 import java.nio.file.Path;
+import java.util.UUID;
 import java.util.concurrent.atomic.AtomicBoolean;
 
 public class SDMEconomyPlatform {
@@ -173,12 +174,19 @@ public class SDMEconomyPlatform {
     }
 
     public static void broadcastCurrencies() {
-        if (server == null) return;
+        final MinecraftServer current = server;
+        if (current == null) return;
+
+        // Вызов может прийти из потока MongoDB change stream: список игроков читаем только в серверном потоке.
+        if (!current.isSameThread()) {
+            current.execute(SDMEconomyPlatform::broadcastCurrencies);
+            return;
+        }
 
         final CompoundTag nbt = SDMEconomyCurrencyRegistry.serializeCurrencies();
         final SendDynamicCurrencyS2C packet = new SendDynamicCurrencyS2C(nbt);
 
-        for (ServerPlayer player : server.getPlayerList().getPlayers()) {
+        for (ServerPlayer player : current.getPlayerList().getPlayers()) {
             packet.sendTo(player);
         }
     }
@@ -186,6 +194,18 @@ public class SDMEconomyPlatform {
     public static void onPlayerJoin(ServerPlayer player) {
         new SendDynamicCurrencyS2C().sendTo(player);
         new SendPlayerAccountS2C(player).sendTo(player);
+    }
+
+    /**
+     * Отправляет игроку актуальный аккаунт, если он онлайн. Безопасно вызывать из любого потока.
+     */
+    public static void syncPlayerAccount(UUID gameProfileId) {
+        final MinecraftServer current = server;
+        if (current == null || gameProfileId == null) {
+            return;
+        }
+
+        current.execute(() -> syncPlayerAccount(current.getPlayerList().getPlayer(gameProfileId)));
     }
 
     public static void syncPlayerAccount(ServerPlayer player) {

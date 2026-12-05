@@ -55,7 +55,7 @@ final class SDMEconomyFTBQuestCurrencySupport {
         ICurrency currency = getCurrency(currencyId);
         if (currency instanceof IStoredCurrency storedCurrency) {
             BankAccount account = SDMEconomyService.getInstance().getAccount(player.getGameProfile().getId());
-            account.setBalance(storedCurrency, account.getBalance(storedCurrency).add(amount));
+            account.modify(storedCurrency, amount);
             SDMEconomyPlatform.syncPlayerAccount(player);
             return true;
         }
@@ -76,12 +76,10 @@ final class SDMEconomyFTBQuestCurrencySupport {
         ICurrency currency = getCurrency(currencyId);
         if (currency instanceof IStoredCurrency storedCurrency) {
             BankAccount account = SDMEconomyService.getInstance().getAccount(player.getGameProfile().getId());
-            BigDecimal balance = account.getBalance(storedCurrency);
-            if (balance.compareTo(amount) < 0) {
+            if (!account.tryWithdraw(storedCurrency, amount)) {
                 return false;
             }
 
-            account.setBalance(storedCurrency, balance.subtract(amount));
             SDMEconomyPlatform.syncPlayerAccount(player);
             return true;
         }

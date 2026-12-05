@@ -144,6 +144,14 @@ public record CurrencyDraft(
 
     public static List<CurrencyDraft> readList(FriendlyByteBuf buf) {
         int size = buf.readVarInt();
+        if (size < 0) {
+            throw new IllegalArgumentException("Negative currency draft count: " + size);
+        }
+        // Размер приходит из сети: не доверяем ему при выделении памяти.
+        // Каждый черновик занимает хотя бы один байт, поэтому больше readableBytes их быть не может.
+        if (size > buf.readableBytes()) {
+            throw new IllegalArgumentException("Currency draft count " + size + " exceeds remaining " + buf.readableBytes() + " bytes");
+        }
         List<CurrencyDraft> drafts = new ArrayList<>(size);
         for (int i = 0; i < size; i++) {
             drafts.add(readNetwork(buf));

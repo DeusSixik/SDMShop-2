@@ -132,6 +132,16 @@ public final class RepositoryStorage<K, V> {
         }
     }
 
+    /**
+     * Возвращает значение только из кэша, без обращения к хранилищу.
+     */
+    @Nullable
+    public V getCachedValue(K key) {
+        synchronized (writeLock) {
+            return storage.get(key);
+        }
+    }
+
     @Nullable
     public V getValue(K key) {
         synchronized (writeLock) {
