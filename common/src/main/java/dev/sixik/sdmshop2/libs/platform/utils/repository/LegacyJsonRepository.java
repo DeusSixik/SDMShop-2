@@ -4,7 +4,8 @@ import com.google.gson.Gson;
 import com.google.gson.GsonBuilder;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
-import org.jetbrains.annotations.Nullable;
+import dev.sixik.sdmal.api.repository.Repository;
+import dev.sixik.sdmal.api.repository.RepositoryDefinition;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -17,21 +18,40 @@ import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
 import java.util.Comparator;
 import java.util.Map;
+import java.util.Optional;
 import java.util.concurrent.ConcurrentHashMap;
-import java.util.function.Function;
 import java.util.stream.Stream;
 
-public class JsonGenericRepository<K, V> implements Repository<K, V> {
+/**
+ * Файловый {@link Repository} SDMAL в формате, который мод использовал всегда.
+ *
+ * <p>Встроенный JSON-бэкенд SDMAL ({@code Repositories.json}) хранит записи как {@code <sha256(key)>.json}
+ * с обёрткой {@code {"key":..,"value":..}}, поэтому уже сохранённые магазины, валюты, аккаунты и лимиты
+ * он прочитать не может, а редактировать их вручную становится невозможно. Здесь сохраняется прежняя
+ * раскладка:</p>
+ * <ul>
+ *     <li>файл {@code <path>.json} для ключа {@code sdm:<path>} и {@code <namespace>/<path>.json} для
+ *     остальных; ключ без namespace — как есть (слэши дают вложенные папки);</li>
+ *     <li>чтение по старому пути {@code sdm/<path>.json}, если нового файла нет;</li>
+ *     <li>JSON сущности с отступами, без обёртки; {@link #findAll()} обходит папку рекурсивно и пропускает
+ *     битые файлы, а не падает целиком.</li>
+ * </ul>
+ *
+ * @param <K> тип ключа
+ * @param <V> тип значения
+ */
+public class LegacyJsonRepository<K, V> implements Repository<K, V> {
 
-    private static final Logger LOGGER = LoggerFactory.getLogger(JsonGenericRepository.class);
-    private final Gson gson = new GsonBuilder().setPrettyPrinting().create();
+    private static final Logger LOGGER = LoggerFactory.getLogger(LegacyJsonRepository.class);
+    private static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();
 
     /**
      * Блокировки записи по хешу пути. Одну сущность сохраняют и поток сервера (выгрузка игрока), и
      * {@code ioExecutor} (асинхронное сохранение после изменения), а временный файл у них общий:
      * без блокировки один поток переносит чужой {@code .tmp}, второй падает на переносе, а на диске
      * может остаться более старое состояние. Под блокировкой второй писатель сериализует уже
-     * актуальную сущность.
+     * актуальную сущность. Блокировки общие для всех экземпляров: одну папку могут открыть несколько
+     * репозиториев.
      */
     private static final Object[] WRITE_LOCKS = new Object[64];
 
@@ -42,24 +62,11 @@ public class JsonGenericRepository<K, V> implements Repository<K, V> {
     }
 
     private final Path collectionDirectory;
+    private final RepositoryDefinition<K, V> definition;
 
-    private final Function<K, String> keyToString;
-    private final Function<V, K> keyExtractor;
-    private final Function<V, JsonObject> serializer;
-    private final Function<JsonObject, V> deserializer;
-
-    public JsonGenericRepository(
-            Path collectionDirectory,
-            Function<K, String> keyToString,
-            Function<V, K> keyExtractor,
-            Function<V, JsonObject> serializer,
-            Function<JsonObject, V> deserializer
-    ) {
+    public LegacyJsonRepository(Path collectionDirectory, RepositoryDefinition<K, V> definition) {
         this.collectionDirectory = collectionDirectory;
-        this.keyToString = keyToString;
-        this.keyExtractor = keyExtractor;
-        this.serializer = serializer;
-        this.deserializer = deserializer;
+        this.definition = definition;
 
         try {
             if (!Files.exists(this.collectionDirectory)) {
@@ -71,18 +78,25 @@ public class JsonGenericRepository<K, V> implements Repository<K, V> {
     }
 
     /**
-     * Вычисляет точный путь к файлу.
-     * Поддерживает вложенные папки, если keyToString возвращает строку со слэшами.
+     * @return папка коллекции
      */
+    public Path directory() {
+        return collectionDirectory;
+    }
+
+    private String rawKey(K id) {
+        return definition.keyEncoder().apply(id);
+    }
+
     private Path getFilePath(K id) {
-        return collectionDirectory.resolve(toStoragePath(keyToString.apply(id)) + ".json");
+        return collectionDirectory.resolve(toStoragePath(rawKey(id)) + ".json");
     }
 
     private Path getLegacyFilePath(K id) {
-        return collectionDirectory.resolve(toNamespacedStoragePath(keyToString.apply(id)) + ".json");
+        return collectionDirectory.resolve(toNamespacedStoragePath(rawKey(id)) + ".json");
     }
 
-    private String toStoragePath(String rawKey) {
+    private static String toStoragePath(String rawKey) {
         final String normalized = rawKey == null ? "null" : rawKey.replace('\\', '/');
         final int namespaceSeparator = normalized.indexOf(':');
         final String path = namespaceSeparator >= 0
@@ -91,13 +105,13 @@ public class JsonGenericRepository<K, V> implements Repository<K, V> {
         return sanitizeStoragePath(path);
     }
 
-    private String defaultNamespaceStoragePath(String normalized, int namespaceSeparator) {
+    private static String defaultNamespaceStoragePath(String normalized, int namespaceSeparator) {
         String namespace = normalized.substring(0, namespaceSeparator);
         String path = normalized.substring(namespaceSeparator + 1);
         return "sdm".equals(namespace) ? path : namespace + "/" + path;
     }
 
-    private String toNamespacedStoragePath(String rawKey) {
+    private static String toNamespacedStoragePath(String rawKey) {
         final String normalized = rawKey == null ? "null" : rawKey.replace('\\', '/');
         final int namespaceSeparator = normalized.indexOf(':');
         final String path = namespaceSeparator >= 0
@@ -106,7 +120,7 @@ public class JsonGenericRepository<K, V> implements Repository<K, V> {
         return sanitizeStoragePath(path);
     }
 
-    private String sanitizeStoragePath(String path) {
+    private static String sanitizeStoragePath(String path) {
         final String[] segments = path.split("/");
         final StringBuilder builder = new StringBuilder();
 
@@ -126,8 +140,11 @@ public class JsonGenericRepository<K, V> implements Repository<K, V> {
         return builder.isEmpty() ? "_" : builder.toString();
     }
 
+    /**
+     * Ошибки записи логируются и не пробрасываются (как и раньше): сохранение идёт из фоновых задач.
+     */
     @Override
-    public void save(K id, V entity) {
+    public void upsert(K id, V entity) {
         Path path = getFilePath(id);
         final Path tmpPath = path.resolveSibling(path.getFileName() + ".tmp");
         synchronized (WRITE_LOCKS[Math.floorMod(path.toAbsolutePath().normalize().hashCode(), WRITE_LOCKS.length)]) {
@@ -137,7 +154,7 @@ public class JsonGenericRepository<K, V> implements Repository<K, V> {
                 }
 
                 try (Writer writer = Files.newBufferedWriter(tmpPath)) {
-                    gson.toJson(serializer.apply(entity), writer);
+                    GSON.toJson(JsonObjectCodec.toJsonObject(definition.codec(), entity), writer);
                 }
                 try {
                     Files.move(tmpPath, path, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
@@ -155,28 +172,31 @@ public class JsonGenericRepository<K, V> implements Repository<K, V> {
     }
 
     @Override
-    public @Nullable V load(K id) {
+    public Optional<V> find(K id) {
         Path path = getFilePath(id);
 
         if (!Files.isRegularFile(path)) {
             path = getLegacyFilePath(id);
             if (!Files.isRegularFile(path)) {
-                return null;
+                return Optional.empty();
             }
         }
 
         try (Reader reader = Files.newBufferedReader(path)) {
             JsonObject json = JsonParser.parseReader(reader).getAsJsonObject();
-            return deserializer.apply(json);
+            return Optional.ofNullable(JsonObjectCodec.fromJsonObject(definition.codec(), json));
         } catch (Exception e) {
             LOGGER.error("Failed to load entity from JSON: {}", path, e);
-            return null;
+            return Optional.empty();
         }
     }
 
     @Override
-    public Map<K, V> loadAll() {
+    public Map<K, V> findAll() {
         Map<K, V> map = new ConcurrentHashMap<>();
+        if (!Files.isDirectory(collectionDirectory)) {
+            return map;
+        }
 
         try (Stream<Path> paths = Files.walk(collectionDirectory)) {
             paths.filter(Files::isRegularFile)
@@ -188,11 +208,10 @@ public class JsonGenericRepository<K, V> implements Repository<K, V> {
                     .forEach(path -> {
                         try (Reader reader = Files.newBufferedReader(path)) {
                             JsonObject json = JsonParser.parseReader(reader).getAsJsonObject();
-                            V entity = deserializer.apply(json);
+                            V entity = JsonObjectCodec.fromJsonObject(definition.codec(), json);
 
                             if (entity != null) {
-                                K key = keyExtractor.apply(entity);
-                                map.put(key, entity);
+                                map.put(definition.keyExtractor().apply(entity), entity);
                             }
                         } catch (Exception e) {
                             LOGGER.error("Failed to parse file: {}", path, e);
@@ -205,12 +224,14 @@ public class JsonGenericRepository<K, V> implements Repository<K, V> {
     }
 
     @Override
-    public void delete(K id) {
+    public boolean delete(K id) {
         try {
-            Files.deleteIfExists(getFilePath(id));
-            Files.deleteIfExists(getLegacyFilePath(id));
+            boolean removed = Files.deleteIfExists(getFilePath(id));
+            removed |= Files.deleteIfExists(getLegacyFilePath(id));
+            return removed;
         } catch (IOException e) {
             LOGGER.error("Failed to delete file for entity: {}", id, e);
+            return false;
         }
     }
 }

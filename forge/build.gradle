@@ -54,7 +54,10 @@ dependencies {
     if (stonecutter.eval(mc, '>=26.1')) {
         annotationProcessor 'net.minecraftforge:eventbus-validator:7.0.6'
     }
+    // SDMAL вкладывается в JAR мода (jar-in-jar): отдельно ставить её не нужно. Если рядом стоит
+    // более новая отдельная SDMAL, лоадер возьмёт её.
     implementation "com.github.DeusSixik.SDM-Advanced-Library:sdmal-forge-${mc}:${sdmal_version}"
+    jarJar "com.github.DeusSixik.SDM-Advanced-Library:sdmal-forge-${mc}:${sdmal_version}"
     implementation "com.github.DeusSixik.UniGui:unigui-forge-${mc}:v${unigui_version}"
     ["com.github.ben-manes.caffeine:caffeine:${caffeine_version}",
      "org.mongodb:mongodb-driver-sync:${mongodb_version}",

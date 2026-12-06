@@ -3,6 +3,7 @@ package dev.sixik.sdmshop2.utils;
 import dev.sixik.sdmshop2.SDMShop2;
 import dev.sixik.sdmshop2.libs.shop.base.ShopOffer;
 import dev.sixik.sdmshop2.libs.shop.components.api.ShopComponent;
+import it.unimi.dsi.fastutil.objects.Object2ObjectOpenHashMap;
 import net.minecraft.network.FriendlyByteBuf;
 
 import java.util.Collection;
@@ -32,7 +33,7 @@ public class NetworkExtern {
     ) {
         // Тот же формат, что FriendlyByteBuf.readMap: VarInt размер, затем пары ключ/значение.
         int size = buf.readVarInt();
-        Map<ComponentType, ValueType> map = new HashMap<>(Math.max(16, (int) (size / 0.75F) + 1));
+        Map<ComponentType, ValueType> map = new Object2ObjectOpenHashMap<>(Math.max(16, (int) (size / 0.75F) + 1));
         for (int i = 0; i < size; i++) {
             int index = buf.readVarInt();
             ComponentType key = null;

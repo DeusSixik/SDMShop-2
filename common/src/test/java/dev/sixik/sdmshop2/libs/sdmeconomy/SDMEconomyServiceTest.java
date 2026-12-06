@@ -1,6 +1,6 @@
 package dev.sixik.sdmshop2.libs.sdmeconomy;
 
-import dev.sixik.sdmshop2.libs.platform.utils.repositoryManager.JsonRepositoryManager;
+import dev.sixik.sdmshop2.libs.platform.utils.repository.LegacyJsonRepositoryManager;
 import dev.sixik.sdmshop2.libs.sdmeconomy.EconomyTestSupport.RegistrySnapshot;
 import dev.sixik.sdmshop2.libs.sdmeconomy.EconomyTestSupport.TestStoredCurrency;
 import dev.sixik.sdmshop2.libs.sdmeconomy.custom_currency.ExternalItemCurrency;
@@ -30,7 +30,7 @@ import static dev.sixik.sdmshop2.libs.sdmeconomy.EconomyTestSupport.id;
 import static org.junit.jupiter.api.Assertions.*;
 
 /**
- * Серверный сервис аккаунтов поверх {@link JsonRepositoryManager} во временной папке.
+ * Серверный сервис аккаунтов поверх {@link LegacyJsonRepositoryManager} во временной папке.
  * Пути и конфиг платформы подменяются через {@link EconomyTestSupport#mockPlatform}.
  */
 class SDMEconomyServiceTest {
@@ -68,7 +68,7 @@ class SDMEconomyServiceTest {
     }
 
     private SDMEconomyService newService() {
-        SDMEconomyService service = new SDMEconomyService(null, new JsonRepositoryManager(tempDir.resolve("unused")));
+        SDMEconomyService service = new SDMEconomyService(null, new LegacyJsonRepositoryManager(tempDir.resolve("unused")));
         services.add(service);
         return service;
     }

@@ -41,7 +41,12 @@ dependencies {
     // (у UniGui его нет, в аннотациях прописаны SRG-имена). Непустой refmap включает ремаппинг
     // MDG SRG -> mojmap, без него клиентские миксины UniGui не находят цели. В JAR не попадает.
     additionalRuntimeClasspath files(rootProject.file('forge/dev-runtime'))
+    // SDMAL вкладывается в JAR мода (jar-in-jar): отдельно ставить её не нужно. Если рядом стоит
+    // более новая отдельная SDMAL, лоадер возьмёт её.
     modImplementation "com.github.DeusSixik.SDM-Advanced-Library:sdmal-forge-${mc}:${sdmal_version}"
+    jarJar("com.github.DeusSixik.SDM-Advanced-Library:sdmal-forge-${mc}") {
+        version { strictly "[${sdmal_version},)"; prefer sdmal_version }
+    }
     modImplementation("com.github.DeusSixik.UniGui:unigui-forge-${mc}:v${unigui_version}") { transitive = false }
 
     def common = rootProject.project(":common:${mc}")

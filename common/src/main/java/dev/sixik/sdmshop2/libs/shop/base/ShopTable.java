@@ -5,9 +5,10 @@ import dev.sixik.sdmshop2.libs.platform.loader.PlatformHooks;
 import dev.sixik.sdmshop2.SDMShop2;
 import dev.sixik.sdmshop2.libs.platform.SDMPlatform;
 import dev.sixik.sdmshop2.libs.platform.ServerOperation;
-import dev.sixik.sdmshop2.libs.platform.utils.repository.RepositoryStorage;
-import dev.sixik.sdmshop2.libs.platform.utils.repositoryManager.RepoDefinition;
-import dev.sixik.sdmshop2.libs.platform.utils.repositoryManager.RepositoryManager;
+import dev.sixik.sdmshop2.libs.platform.utils.repository.AsyncRepositoryStorage;
+import dev.sixik.sdmshop2.libs.platform.utils.repository.JsonObjectCodec;
+import dev.sixik.sdmshop2.libs.platform.utils.repository.ModRepositories;
+import dev.sixik.sdmal.api.repository.RepositoryManager;
 import dev.sixik.sdmshop2.libs.shop.events.ShopServerEvents;
 import dev.sixik.sdmshop2.libs.shop.generator.DefaultShopGenerator;
 import dev.sixik.sdmshop2.libs.shop.scripting.events.ShopScriptEvents;
@@ -41,7 +42,7 @@ public final class ShopTable {
     public static volatile ShopTable Instance;
 
     private final ExecutorService ioExecutor;
-    private RepositoryStorage<ResourceLocation, ShopInstance> shopsRepository;
+    private AsyncRepositoryStorage<ResourceLocation, ShopInstance> shopsRepository;
 
     /**
      * Путь к директории магазинов в папке сохранения мира.
@@ -79,12 +80,11 @@ public final class ShopTable {
         this.shopDirConfig = SDMPlatform.resolveSdmDir(PlatformHooks.get().configDir(), "shop");
         this.shopsDir = SDMPlatform.resolveSdmDir(PlatformHooks.get().configDir(), "shop/shops");
         this.manager = manager;
-        this.manager.init();
 
-        shopsRepository = new RepositoryStorage<>(manager.createRepository(
+        shopsRepository = new AsyncRepositoryStorage<>(ModRepositories.open(manager, 
             shopsDir,
             SDMShop2.getConfig().mongodb.shopsCollection,
-            new RepoDefinition<>(
+            JsonObjectCodec.definition(
                     ResourceLocation::toString,
                     Ids::parse,
                     ShopInstance::getId,

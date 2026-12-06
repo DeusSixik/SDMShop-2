@@ -7,10 +7,8 @@ import dev.sixik.sdmshop2.libs.platform.loader.PlatformHooks;
 import dev.sixik.sdmshop2.libs.platform.SDMPlatform;
 import dev.sixik.sdmshop2.utils.RegistryContext;
 import dev.sixik.sdmshop2.libs.platform.ServerOperation;
-import dev.sixik.sdmshop2.libs.platform.utils.repositoryManager.JsonRepositoryManager;
-import dev.sixik.sdmshop2.libs.platform.utils.repositoryManager.MongoRepositoryManager;
-import dev.sixik.sdmshop2.libs.platform.utils.repositoryManager.RepositoryManager;
-import dev.sixik.sdmshop2.libs.platform.utils.repositoryManager.RepositoryManagerRegistry;
+import dev.sixik.sdmal.api.repository.RepositoryManager;
+import dev.sixik.sdmshop2.libs.platform.utils.repository.ModRepositories;
 import dev.sixik.sdmshop2.libs.sdmeconomy.SDMEconomyPlatform;
 import dev.sixik.sdmshop2.libs.shop.base.ShopTable;
 import dev.sixik.sdmshop2.libs.shop.base.limiter.ShopLimiterTableServer;
@@ -41,15 +39,12 @@ public final class SDMShop2 {
     public static RepositoryManager getRepositoryManager(MinecraftServer server) {
         if(instance == null) {
             final ShopConfig config = SDMShop2.getConfig();
-            instance = switch (config.storageType) {
-                case JSON -> new JsonRepositoryManager(SDMPlatform.resolveSdmDir(PlatformHooks.get().configDir(), "shop"));
-                case MONGODB -> new MongoRepositoryManager(config.mongodb.uri, config.mongodb.database, config.mongodb.serverName);
-                case CUSTOM -> RepositoryManagerRegistry.createOrDefault(
-                        "sdm_shop",
-                        server,
-                        () -> new JsonRepositoryManager(SDMPlatform.resolveSdmDir(PlatformHooks.get().configDir(), "shop"))
-                );
-            };
+            instance = ModRepositories.createManager(
+                    config.storageType,
+                    SDMPlatform.resolveSdmDir(PlatformHooks.get().configDir(), "shop"),
+                    config.mongodb.uri, config.mongodb.database, config.mongodb.serverName,
+                    "sdm_shop"
+            );
         }
 
         return instance;

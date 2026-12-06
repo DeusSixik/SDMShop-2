@@ -7,9 +7,9 @@ import com.mongodb.MongoClientSettings;
 import com.mongodb.client.MongoClient;
 import com.mongodb.client.MongoClients;
 import com.mongodb.client.model.Filters;
-import dev.sixik.sdmshop2.libs.platform.utils.repository.Repository;
-import dev.sixik.sdmshop2.libs.platform.utils.repositoryManager.MongoRepositoryManager;
-import dev.sixik.sdmshop2.libs.platform.utils.repositoryManager.RepoDefinition;
+import dev.sixik.sdmal.api.repository.Repository;
+import dev.sixik.sdmshop2.libs.platform.utils.repository.JsonObjectCodec;
+import dev.sixik.sdmshop2.libs.platform.utils.repository.LegacyMongoRepositoryManager;
 import dev.sixik.sdmshop2.libs.sdmeconomy.EconomyTestSupport.RegistrySnapshot;
 import dev.sixik.sdmshop2.libs.sdmeconomy.EconomyTestSupport.TestStoredCurrency;
 import dev.sixik.sdmshop2.libs.sdmeconomy.custom_currency.ExternalItemCurrency;
@@ -41,7 +41,7 @@ import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
 /**
  * Экономика поверх настоящей MongoDB: "сервер A" — реестр/сервис этого теста,
- * "сервер B" — второй {@link MongoRepositoryManager} с другим именем сервера в той же базе.
+ * "сервер B" — второй {@link LegacyMongoRepositoryManager} с другим именем сервера в той же базе.
  *
  * <p>Нужен replica set (change streams). URI задаётся системным свойством
  * {@code sdmshop2.test.mongodb.uri}; без доступной MongoDB тесты пропускаются.</p>
@@ -61,7 +61,7 @@ class SDMEconomyMongoIntegrationTest {
     private String database;
     private RegistrySnapshot snapshot;
     private MockedStatic<SDMEconomyPlatform> platform;
-    private final List<MongoRepositoryManager> managers = new ArrayList<>();
+    private final List<LegacyMongoRepositoryManager> managers = new ArrayList<>();
     private final List<SDMEconomyService> services = new ArrayList<>();
     private Path currenciesDir;
 
@@ -97,7 +97,7 @@ class SDMEconomyMongoIntegrationTest {
             service.shutdown();
         }
         SDMEconomyCurrencyRegistry.shutdownRepository();
-        for (MongoRepositoryManager manager : managers) {
+        for (LegacyMongoRepositoryManager manager : managers) {
             manager.close();
         }
         platform.close();
@@ -107,8 +107,8 @@ class SDMEconomyMongoIntegrationTest {
         }
     }
 
-    private MongoRepositoryManager manager(String serverName) {
-        MongoRepositoryManager manager = new MongoRepositoryManager(URI, database, serverName);
+    private LegacyMongoRepositoryManager manager(String serverName) {
+        LegacyMongoRepositoryManager manager = new LegacyMongoRepositoryManager(URI, database, serverName);
         manager.init();
         managers.add(manager);
         // поток change stream стартует асинхронно; события до открытия курсора не доставляются
@@ -121,14 +121,14 @@ class SDMEconomyMongoIntegrationTest {
     }
 
     /** Сырые документы "сервера B" в коллекции валют. */
-    private Repository<String, JsonObject> rawCurrencies(MongoRepositoryManager manager) {
-        return manager.createRepository(null, "currencies", new RepoDefinition<>(
+    private Repository<String, JsonObject> rawCurrencies(LegacyMongoRepositoryManager manager) {
+        return manager.open("currencies", JsonObjectCodec.definition(
                 key -> key, key -> key, json -> json.get("id").getAsString(), json -> json, json -> json));
     }
 
     @Test
     void currenciesAreSharedThroughMongo() throws Exception {
-        MongoRepositoryManager serverA = manager("server-a");
+        LegacyMongoRepositoryManager serverA = manager("server-a");
         SDMEconomyCurrencyRegistry.initRepository(serverA);
 
         assertTrue(SDMEconomyCurrencyRegistry.registerAndSaveStoredCurrency(new SimpleTextCurrency(id("tokens"), "Жетоны", "Ж")));
@@ -144,14 +144,14 @@ class SDMEconomyMongoIntegrationTest {
         assertFalse(Files.exists(currenciesDir.resolve("sdm_test").resolve("tokens.json")));
 
         // "сервер B" добавляет текстовую валюту
-        MongoRepositoryManager serverB = manager("server-b");
+        LegacyMongoRepositoryManager serverB = manager("server-b");
         Repository<String, JsonObject> remote = rawCurrencies(serverB);
         JsonObject remoteText = new JsonObject();
         remoteText.addProperty("type", "sdm:text");
         remoteText.addProperty("id", "sdm_test:remote");
         remoteText.addProperty("display_name", "Remote");
         remoteText.addProperty("icon_text", "R");
-        remote.save("sdm_test:remote", remoteText);
+        remote.upsert("sdm_test:remote", remoteText);
 
         assertEventually(() -> SDMEconomyCurrencyRegistry.getStoredCurrency(id("remote")) != null,
                 "сервер A не получил новую текстовую валюту");
@@ -161,7 +161,7 @@ class SDMEconomyMongoIntegrationTest {
         switched.addProperty("type", "minecraft:item");
         switched.addProperty("id", "sdm_test:tokens");
         switched.addProperty("item", "minecraft:emerald");
-        remote.save("sdm_test:tokens", switched);
+        remote.upsert("sdm_test:tokens", switched);
 
         assertEventually(() -> SDMEconomyCurrencyRegistry.getCurrency(id("tokens")) instanceof ExternalItemCurrency
                         && SDMEconomyCurrencyRegistry.getStoredCurrency(id("tokens")) == null,

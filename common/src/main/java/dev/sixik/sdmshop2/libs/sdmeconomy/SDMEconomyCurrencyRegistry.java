@@ -6,10 +6,13 @@ import com.google.gson.Gson;
 import com.google.gson.GsonBuilder;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
-import dev.sixik.sdmshop2.libs.platform.utils.repository.JsonGenericRepository;
-import dev.sixik.sdmshop2.libs.platform.utils.repository.Repository;
-import dev.sixik.sdmshop2.libs.platform.utils.repositoryManager.RepoDefinition;
-import dev.sixik.sdmshop2.libs.platform.utils.repositoryManager.RepositoryManager;
+import dev.sixik.sdmal.api.repository.ChangeAwareRepository;
+import dev.sixik.sdmal.api.repository.Repository;
+import dev.sixik.sdmal.api.repository.RepositoryChange;
+import dev.sixik.sdmal.api.repository.RepositoryManager;
+import dev.sixik.sdmal.api.repository.RepositorySubscription;
+import dev.sixik.sdmshop2.libs.platform.utils.repository.JsonObjectCodec;
+import dev.sixik.sdmshop2.libs.platform.utils.repository.ModRepositories;
 import dev.sixik.sdmshop2.libs.sdmeconomy.custom_currency.SimpleTextCurrency;
 import it.unimi.dsi.fastutil.objects.Object2ObjectOpenHashMap;
 import net.minecraft.nbt.CompoundTag;
@@ -63,6 +66,8 @@ public class SDMEconomyCurrencyRegistry {
     @Nullable
     private static volatile Repository<ResourceLocation, ICurrency> repository;
     private static volatile boolean repositoryFileBacked;
+    @Nullable
+    private static volatile RepositorySubscription repositorySubscription;
 
     private static final String MIGRATED_SUFFIX = ".migrated";
 
@@ -82,12 +87,13 @@ public class SDMEconomyCurrencyRegistry {
 
     public static void initRepository(RepositoryManager manager) {
         Objects.requireNonNull(manager, "manager");
-        manager.init();
+        shutdownRepository();
 
-        repository = manager.createRepository(
+        Repository<ResourceLocation, ICurrency> repo = ModRepositories.open(
+                manager,
                 SDMEconomyPlatform.getCurrenciesDir(),
                 currenciesCollectionName(),
-                new RepoDefinition<>(
+                JsonObjectCodec.definition(
                         SDMEconomyCurrencyRegistry::currencyStorageKey,
                         SDMEconomyCurrencyRegistry::currencyStorageId,
                         ICurrency::getId,
@@ -96,17 +102,22 @@ public class SDMEconomyCurrencyRegistry {
                 )
         );
         // JSON-репозиторий пишет в ту же папку, что и старые файлы валют: их не нужно переносить.
-        repositoryFileBacked = repository instanceof JsonGenericRepository;
+        repository = repo;
+        repositoryFileBacked = ModRepositories.isFileBacked(repo);
 
-        repository.setSyncCallbacks(
-                SDMEconomyCurrencyRegistry::reloadRemoteCurrency,
-                SDMEconomyCurrencyRegistry::deleteRemoteCurrency
-        );
+        if (repo instanceof ChangeAwareRepository<ResourceLocation, ICurrency> changeAware) {
+            repositorySubscription = changeAware.subscribe(SDMEconomyCurrencyRegistry::onRemoteCurrencyChange);
+        }
 
         reload();
     }
 
     public static void shutdownRepository() {
+        RepositorySubscription subscription = repositorySubscription;
+        repositorySubscription = null;
+        if (subscription != null) {
+            subscription.close();
+        }
         repository = null;
         repositoryFileBacked = false;
     }
@@ -138,7 +149,7 @@ public class SDMEconomyCurrencyRegistry {
             // поэтому смена вида валюты (текст -> предмет) не оставляет старых данных.
             Repository<ResourceLocation, ICurrency> repo = repository;
             if (repo != null) {
-                repo.save(id, currency);
+                repo.upsert(id, currency);
             } else {
                 saveCurrencyToFile(currency, type);
             }
@@ -163,7 +174,7 @@ public class SDMEconomyCurrencyRegistry {
             // Текстовые валюты хранятся там же, где внешние: при MongoDB они общие для всех серверов.
             Repository<ResourceLocation, ICurrency> repo = repository;
             if (repo != null) {
-                repo.save(id, textCurrency);
+                repo.upsert(id, textCurrency);
             } else {
                 saveStoredCurrencyToFile(textCurrency);
             }
@@ -287,7 +298,7 @@ public class SDMEconomyCurrencyRegistry {
         CUSTOM_STORED_CURRENCIES.clear();
 
         if (repo != null) {
-            repo.loadAll().values().forEach(SDMEconomyCurrencyRegistry::putLoaded);
+            repo.findAll().values().forEach(SDMEconomyCurrencyRegistry::putLoaded);
             migrateCurrencyFiles(repo);
         } else {
             readCurrencyFiles(SDMEconomyPlatform.getCurrenciesDir(), false)
@@ -319,6 +330,14 @@ public class SDMEconomyCurrencyRegistry {
         }
     }
 
+    private static void onRemoteCurrencyChange(RepositoryChange<ResourceLocation> change) {
+        if (change.kind() == RepositoryChange.Kind.DELETE) {
+            deleteRemoteCurrency(change.key());
+        } else {
+            reloadRemoteCurrency(change.key());
+        }
+    }
+
     /**
      * Вызывается при изменении валюты другим сервером (MongoDB change stream).
      */
@@ -326,7 +345,7 @@ public class SDMEconomyCurrencyRegistry {
         Repository<ResourceLocation, ICurrency> repo = repository;
         if (repo == null || id == null) return;
 
-        ICurrency currency = repo.load(id);
+        ICurrency currency = repo.find(id).orElse(null);
         if (currency == null) {
             CURRENCIES.remove(id);
             CUSTOM_STORED_CURRENCIES.remove(id);
@@ -364,7 +383,7 @@ public class SDMEconomyCurrencyRegistry {
             boolean known = CURRENCIES.containsKey(id) || CUSTOM_STORED_CURRENCIES.containsKey(id);
             try {
                 if (!known) {
-                    repo.save(id, file.currency());
+                    repo.upsert(id, file.currency());
                     putLoaded(file.currency());
                     LOGGER.info("Migrated currency '{}' from file {} to repository", id, file.path());
                 }

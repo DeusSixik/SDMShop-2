@@ -1,9 +1,13 @@
 package dev.sixik.sdmshop2.libs.sdmeconomy;
 
-import dev.sixik.sdmshop2.libs.platform.utils.repository.Repository;
-import dev.sixik.sdmshop2.libs.platform.utils.repository.RepositoryStorage;
-import dev.sixik.sdmshop2.libs.platform.utils.repositoryManager.RepoDefinition;
-import dev.sixik.sdmshop2.libs.platform.utils.repositoryManager.RepositoryManager;
+import dev.sixik.sdmal.api.repository.ChangeAwareRepository;
+import dev.sixik.sdmal.api.repository.Repository;
+import dev.sixik.sdmal.api.repository.RepositoryChange;
+import dev.sixik.sdmal.api.repository.RepositoryManager;
+import dev.sixik.sdmal.api.repository.RepositorySubscription;
+import dev.sixik.sdmshop2.libs.platform.utils.repository.AsyncRepositoryStorage;
+import dev.sixik.sdmshop2.libs.platform.utils.repository.JsonObjectCodec;
+import dev.sixik.sdmshop2.libs.platform.utils.repository.ModRepositories;
 import it.unimi.dsi.fastutil.objects.Object2ObjectOpenHashMap;
 import lombok.Getter;
 import net.minecraft.server.MinecraftServer;
@@ -39,8 +43,9 @@ public class SDMEconomyService {
         return service;
     }
 
-    protected RepositoryStorage<UUID, BankAccount> accountRepository;
+    protected AsyncRepositoryStorage<UUID, BankAccount> accountRepository;
     protected Repository<UUID, BankAccount> accountBackend;
+    protected RepositorySubscription remoteAccountSubscription;
     protected final ExecutorService ioExecutor = Executors.newSingleThreadExecutor();
     protected RepositoryManager repositoryManager;
 
@@ -54,17 +59,17 @@ public class SDMEconomyService {
     public SDMEconomyService(MinecraftServer server, RepositoryManager manager) {
         if(manager == null) return;
         this.repositoryManager = manager;
-        manager.init();
         this.dataFolder = SDMEconomyPlatform.getPlayersDataDir().resolve("accounts");
         try {
             Files.createDirectories(dataFolder);
         } catch (IOException e) {
             throw new RuntimeException("Can't create economy accounts folder: " + dataFolder, e);
         }
-        this.accountBackend = manager.createRepository(
+        this.accountBackend = ModRepositories.open(
+                manager,
                 dataFolder,
                 SDMEconomyPlatform.getDataStorageConfig().mongodb.accountsCollection,
-                new RepoDefinition<>(
+                JsonObjectCodec.definition(
                         UUID::toString,
                         UUID::fromString,
                         BankAccount::getGameProfileOwnerId,
@@ -76,10 +81,20 @@ public class SDMEconomyService {
                         }
                 )
         );
-        this.accountRepository = new RepositoryStorage<>(accountBackend, Object2ObjectOpenHashMap::new, ioExecutor);
-        // Заменяем стандартные колбэки RepositoryStorage: он подменял объект аккаунта в кэше новым,
-        // и ссылки, уже полученные игровым кодом, переставали сохраняться. Клиенту изменения не отправлялись.
-        accountBackend.setSyncCallbacks(this::onRemoteAccountUpdate, this::onRemoteAccountDelete);
+        // Кэш не подписываем на удалённые изменения: он подменял бы объект аккаунта в кэше новым,
+        // и ссылки, уже полученные игровым кодом, переставали бы сохраняться. Клиенту изменения не отправлялись.
+        this.accountRepository = new AsyncRepositoryStorage<>(accountBackend, Object2ObjectOpenHashMap::new, ioExecutor, false);
+        if (accountBackend instanceof ChangeAwareRepository<UUID, BankAccount> changeAware) {
+            this.remoteAccountSubscription = changeAware.subscribe(this::onRemoteAccountChange);
+        }
+    }
+
+    private void onRemoteAccountChange(RepositoryChange<UUID> change) {
+        if (change.kind() == RepositoryChange.Kind.DELETE) {
+            onRemoteAccountDelete(change.key());
+        } else {
+            onRemoteAccountUpdate(change.key());
+        }
     }
 
     /**
@@ -92,7 +107,7 @@ public class SDMEconomyService {
             return; // не в памяти — загрузится из базы при следующем обращении
         }
 
-        BankAccount remote = accountBackend.load(gameProfileId);
+        BankAccount remote = accountBackend.find(gameProfileId).orElse(null);
         if (remote == null) {
             onRemoteAccountDelete(gameProfileId);
             return;
@@ -172,6 +187,11 @@ public class SDMEconomyService {
         } catch (InterruptedException e) {
             ioExecutor.shutdownNow();
             Thread.currentThread().interrupt();
+        }
+
+        if (remoteAccountSubscription != null) {
+            remoteAccountSubscription.close();
+            remoteAccountSubscription = null;
         }
 
         if (repositoryManager != null) {

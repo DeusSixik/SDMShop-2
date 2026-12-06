@@ -3,9 +3,13 @@ package dev.sixik.sdmshop2.libs.sdmeconomy;
 import dev.sixik.sdmshop2.utils.Ids;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
-import dev.sixik.sdmshop2.libs.platform.utils.repository.Repository;
-import dev.sixik.sdmshop2.libs.platform.utils.repositoryManager.RepoDefinition;
-import dev.sixik.sdmshop2.libs.platform.utils.repositoryManager.RepositoryManager;
+import dev.sixik.sdmal.api.repository.ChangeAwareRepository;
+import dev.sixik.sdmal.api.repository.RepositoryChange;
+import dev.sixik.sdmal.api.repository.RepositoryDefinition;
+import dev.sixik.sdmal.api.repository.RepositoryManager;
+import dev.sixik.sdmal.api.repository.RepositorySubscription;
+import dev.sixik.sdmshop2.libs.platform.utils.repository.JsonObjectCodec;
+import dev.sixik.sdmshop2.libs.platform.utils.repository.LegacyJsonRepositoryManager;
 import dev.sixik.sdmshop2.libs.sdmeconomy.EconomyTestSupport.RegistrySnapshot;
 import dev.sixik.sdmshop2.libs.sdmeconomy.EconomyTestSupport.TestStoredCurrency;
 import dev.sixik.sdmshop2.libs.sdmeconomy.custom_currency.BasicCoinCurrency;
@@ -30,6 +34,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.HashMap;
 import java.util.Map;
+import java.util.Optional;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.Consumer;
 
@@ -480,7 +485,7 @@ class SDMEconomyCurrencyRegistryTest {
         Files.writeString(currenciesDir.resolve("legacy.json"), "{\"type\":\"minecraft:item\",\"item\":\"minecraft:gold_ingot\"}");
         try (MockedStatic<SDMEconomyPlatform> platform = EconomyTestSupport.mockPlatform(currenciesDir, tempDir.resolve("players"))) {
             SDMEconomyCurrencyRegistry.initRepository(
-                    new dev.sixik.sdmshop2.libs.platform.utils.repositoryManager.JsonRepositoryManager(tempDir.resolve("unused")));
+                    new LegacyJsonRepositoryManager(tempDir.resolve("unused")));
 
             assertTrue(SDMEconomyCurrencyRegistry.registerAndSaveStoredCurrency(new SimpleTextCurrency(id("tokens"), "Жетоны", "Ж")));
             Path tokens = currenciesDir.resolve("sdm_test").resolve("tokens.json");
@@ -500,14 +505,10 @@ class SDMEconomyCurrencyRegistryTest {
     /**
      * Репозиторий в памяти, ведёт себя как MongoDB: ничего не пишет в папку валют.
      */
-    private static final class InMemoryRepositoryManager extends RepositoryManager {
+    private static final class InMemoryRepositoryManager implements RepositoryManager {
         InMemoryRepository<ResourceLocation, ICurrency> repo;
         final Map<ResourceLocation, ICurrency> preload = new HashMap<>();
         String lastCollection;
-
-        @Override
-        public void init() {
-        }
 
         @Override
         public void close() {
@@ -515,7 +516,7 @@ class SDMEconomyCurrencyRegistryTest {
 
         @Override
         @SuppressWarnings("unchecked")
-        public <K, V> Repository<K, V> createRepository(@Nullable Path custom, String name, RepoDefinition<K, V> def) {
+        public <K, V> ChangeAwareRepository<K, V> open(String name, RepositoryDefinition<K, V> def) {
             lastCollection = name;
             InMemoryRepository<K, V> created = new InMemoryRepository<>(def);
             repo = (InMemoryRepository<ResourceLocation, ICurrency>) created;
@@ -524,43 +525,44 @@ class SDMEconomyCurrencyRegistryTest {
         }
     }
 
-    private static final class InMemoryRepository<K, V> implements Repository<K, V> {
+    private static final class InMemoryRepository<K, V> implements ChangeAwareRepository<K, V> {
         final Map<K, V> data = new ConcurrentHashMap<>();
-        final RepoDefinition<K, V> def;
-        Consumer<K> onReload = k -> {};
-        Consumer<K> onDelete = k -> {};
+        final RepositoryDefinition<K, V> def;
+        Consumer<RepositoryChange<K>> listener = change -> {};
+        final Consumer<K> onReload = key -> listener.accept(new RepositoryChange<>(RepositoryChange.Kind.UPSERT, key));
+        final Consumer<K> onDelete = key -> listener.accept(new RepositoryChange<>(RepositoryChange.Kind.DELETE, key));
 
-        InMemoryRepository(RepoDefinition<K, V> def) {
+        InMemoryRepository(RepositoryDefinition<K, V> def) {
             this.def = def;
         }
 
         @Override
-        public void save(K id, V entity) {
+        public void upsert(K id, V entity) {
             // как настоящий репозиторий: через сериализацию
-            JsonObject json = def.serializer().apply(entity);
-            V restored = def.deserializer().apply(JsonParser.parseString(json.toString()).getAsJsonObject());
+            JsonObject json = JsonObjectCodec.toJsonObject(def.codec(), entity);
+            V restored = JsonObjectCodec.fromJsonObject(def.codec(), JsonParser.parseString(json.toString()).getAsJsonObject());
             data.put(id, restored);
         }
 
         @Override
-        public @Nullable V load(K id) {
-            return data.get(id);
+        public Optional<V> find(K id) {
+            return Optional.ofNullable(data.get(id));
         }
 
         @Override
-        public Map<K, V> loadAll() {
+        public Map<K, V> findAll() {
             return new HashMap<>(data);
         }
 
         @Override
-        public void delete(K id) {
-            data.remove(id);
+        public boolean delete(K id) {
+            return data.remove(id) != null;
         }
 
         @Override
-        public void setSyncCallbacks(Consumer<K> onReload, Consumer<K> onDelete) {
-            this.onReload = onReload;
-            this.onDelete = onDelete;
+        public RepositorySubscription subscribe(Consumer<RepositoryChange<K>> listener, Consumer<Throwable> onFailure) {
+            this.listener = listener;
+            return () -> this.listener = change -> {};
         }
     }
 }

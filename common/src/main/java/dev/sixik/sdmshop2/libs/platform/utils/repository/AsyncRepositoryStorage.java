@@ -1,5 +1,9 @@
 package dev.sixik.sdmshop2.libs.platform.utils.repository;
 
+import dev.sixik.sdmal.api.repository.ChangeAwareRepository;
+import dev.sixik.sdmal.api.repository.Repository;
+import dev.sixik.sdmal.api.repository.RepositoryChange;
+import dev.sixik.sdmal.api.repository.RepositorySubscription;
 import it.unimi.dsi.fastutil.objects.Object2ObjectOpenHashMap;
 import org.jetbrains.annotations.Nullable;
 import org.slf4j.Logger;
@@ -14,38 +18,70 @@ import java.util.function.Function;
 import java.util.function.Supplier;
 
 /**
- * In-memory cache over a repository backend.
+ * Кэш в памяти над {@link Repository} SDMAL с асинхронной записью.
  *
- * <p>All local cache mutations are synchronized because Mongo change streams,
- * game thread reads and async save callbacks can touch this storage from
- * different threads.</p>
+ * <p>{@code dev.sixik.sdmal.api.repository.RepositoryStorage} выполняет запись в бэкенд синхронно и под тем же
+ * локом, что и чтение кэша: игровой поток ждал бы каждое сохранение (для MongoDB — сетевой запрос). Здесь
+ * кэш обновляется сразу, а запись/удаление уходят в {@code ioExecutor}; лок держится только на время
+ * работы с картой. Также есть {@link #getOrCreate}, {@link #update} и ленивая подгрузка в
+ * {@link #getValue}, на которые рассчитан код магазина и экономики.</p>
+ *
+ * <p>Если {@code observeRemoteChanges} и бэкенд — {@link ChangeAwareRepository}, изменения с других серверов
+ * (MongoDB change stream) перечитывают ключ, а удаления убирают его из кэша.</p>
  */
-public final class RepositoryStorage<K, V> {
+public final class AsyncRepositoryStorage<K, V> {
 
-    private static final Logger LOGGER = LoggerFactory.getLogger(RepositoryStorage.class);
+    private static final Logger LOGGER = LoggerFactory.getLogger(AsyncRepositoryStorage.class);
 
     private final Repository<K, V> repository;
     private final Supplier<Map<K, V>> mapFactory;
     private final ExecutorService ioExecutor;
+    private final RepositorySubscription subscription;
 
     private final Object writeLock = new Object();
 
     private volatile Map<K, V> storage;
 
-    public RepositoryStorage(Repository<K, V> repository, Supplier<Map<K, V>> createMap, ExecutorService ioExecutor) {
+    public AsyncRepositoryStorage(Repository<K, V> repository, Supplier<Map<K, V>> createMap, ExecutorService ioExecutor) {
+        this(repository, createMap, ioExecutor, true);
+    }
+
+    /**
+     * @param repository           бэкенд
+     * @param createMap            фабрика карты кэша
+     * @param ioExecutor           исполнитель записи
+     * @param observeRemoteChanges подписаться на удалённые изменения, если бэкенд их поддерживает
+     */
+    @SuppressWarnings("unchecked")
+    public AsyncRepositoryStorage(Repository<K, V> repository, Supplier<Map<K, V>> createMap, ExecutorService ioExecutor,
+                                  boolean observeRemoteChanges) {
         this.repository = repository;
         this.mapFactory = createMap;
         this.storage = createMap.get();
         this.ioExecutor = ioExecutor;
+        this.subscription = observeRemoteChanges && repository instanceof ChangeAwareRepository<?, ?> changeAware
+                ? ((ChangeAwareRepository<K, V>) changeAware).subscribe(this::onRemoteChange)
+                : () -> {
+        };
+    }
 
-        this.repository.setSyncCallbacks(
-                this::reloadFromRemote,
-                this::removeLocalCache
-        );
+    /**
+     * @return бэкенд кэша
+     */
+    public Repository<K, V> repository() {
+        return repository;
+    }
+
+    private void onRemoteChange(RepositoryChange<K> change) {
+        if (change.kind() == RepositoryChange.Kind.DELETE) {
+            removeLocalCache(change.key());
+        } else {
+            reloadFromRemote(change.key());
+        }
     }
 
     public void load(K key) {
-        final V value = repository.load(key);
+        final V value = repository.find(key).orElse(null);
         if (value == null) return;
 
         synchronized (writeLock) {
@@ -54,11 +90,11 @@ public final class RepositoryStorage<K, V> {
     }
 
     /**
-     * Fully reloads the cache and swaps the map atomically after load completes.
+     * Полностью перечитывает кэш и подменяет карту после загрузки.
      */
     public void loadAll() {
         Map<K, V> newMap = mapFactory.get();
-        newMap.putAll(repository.loadAll());
+        newMap.putAll(repository.findAll());
 
         synchronized (writeLock) {
             this.storage = newMap;
@@ -66,7 +102,7 @@ public final class RepositoryStorage<K, V> {
     }
 
     /**
-     * Updates local cache immediately and persists the value asynchronously.
+     * Сразу обновляет кэш и асинхронно сохраняет значение.
      */
     public void putValue(K key, V value) {
         putValue(key, value, true);
@@ -77,23 +113,18 @@ public final class RepositoryStorage<K, V> {
             storage.put(key, value);
         }
 
-        if (!persist) {
-            return;
+        if (persist) {
+            saveAsync(key, value, "Failed to async save value for key: {}");
         }
-
-        ioExecutor.submit(() -> {
-            try {
-                repository.save(key, value);
-            } catch (Exception e) {
-                LOGGER.error("Failed to async save value for key: {}", key, e);
-            }
-        });
     }
 
     public void putLocalValue(K key, V value) {
         putValue(key, value, false);
     }
 
+    /**
+     * Асинхронно сохраняет закэшированное значение ключа.
+     */
     public void update(K key) {
         final V value;
         synchronized (writeLock) {
@@ -101,21 +132,15 @@ public final class RepositoryStorage<K, V> {
         }
 
         if (value != null) {
-            ioExecutor.submit(() -> {
-                try {
-                    repository.save(key, value);
-                } catch (Exception e) {
-                    LOGGER.error("Failed to async update value for key: {}", key, e);
-                }
-            });
+            saveAsync(key, value, "Failed to async update value for key: {}");
         }
     }
 
     /**
-     * Called by remote sync backends, for example MongoDB change streams.
+     * Перечитывает ключ из бэкенда (вызывается удалённой синхронизацией).
      */
     public void reloadFromRemote(K key) {
-        V updatedValue = repository.load(key);
+        V updatedValue = repository.find(key).orElse(null);
 
         synchronized (writeLock) {
             if (updatedValue != null) {
@@ -142,6 +167,9 @@ public final class RepositoryStorage<K, V> {
         }
     }
 
+    /**
+     * Значение из кэша, при промахе — из бэкенда (с кэшированием).
+     */
     @Nullable
     public V getValue(K key) {
         synchronized (writeLock) {
@@ -151,7 +179,7 @@ public final class RepositoryStorage<K, V> {
             }
         }
 
-        final V loaded = repository.load(key);
+        final V loaded = repository.find(key).orElse(null);
         if (loaded == null) {
             return null;
         }
@@ -182,14 +210,7 @@ public final class RepositoryStorage<K, V> {
             storage.put(key, newEntity);
         }
 
-        ioExecutor.submit(() -> {
-            try {
-                repository.save(key, newEntity);
-            } catch (Exception e) {
-                LOGGER.error("Failed to async save new entity for key: {}", key, e);
-            }
-        });
-
+        saveAsync(key, newEntity, "Failed to async save new entity for key: {}");
         return newEntity;
     }
 
@@ -212,7 +233,7 @@ public final class RepositoryStorage<K, V> {
     }
 
     /**
-     * Removes local cache immediately and deletes the value asynchronously.
+     * Сразу убирает значение из кэша и асинхронно удаляет его из бэкенда; при ошибке значение возвращается.
      */
     public void delete(K key) {
         final V oldData;
@@ -245,6 +266,9 @@ public final class RepositoryStorage<K, V> {
         getMap().forEach(action);
     }
 
+    /**
+     * Синхронно сохраняет значение, только если ключ уже есть в кэше.
+     */
     public void save(K key, V value) {
         synchronized (writeLock) {
             if (!storage.containsKey(key)) {
@@ -255,7 +279,7 @@ public final class RepositoryStorage<K, V> {
         }
 
         try {
-            repository.save(key, value);
+            repository.upsert(key, value);
         } catch (Exception e) {
             LOGGER.error("Failed to save value for key: {}", key, e);
         }
@@ -265,5 +289,22 @@ public final class RepositoryStorage<K, V> {
         synchronized (writeLock) {
             return storage.remove(key) != null;
         }
+    }
+
+    /**
+     * Отписывается от удалённых изменений. Бэкенд не закрывается: им владеет менеджер.
+     */
+    public void close() {
+        subscription.close();
+    }
+
+    private void saveAsync(K key, V value, String errorMessage) {
+        ioExecutor.submit(() -> {
+            try {
+                repository.upsert(key, value);
+            } catch (Exception e) {
+                LOGGER.error(errorMessage, key, e);
+            }
+        });
     }
 }

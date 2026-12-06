@@ -10,7 +10,10 @@ dependencies {
     minecraft "com.mojang:minecraft:${mc}"
     modImplementation "net.fabricmc:fabric-loader:${loader_version}"
     modImplementation "net.fabricmc.fabric-api:fabric-api:${fabric_api_version}"
+    // SDMAL вкладывается в JAR мода (jar-in-jar): отдельно ставить её не нужно. Если рядом стоит
+    // более новая отдельная SDMAL, лоадер возьмёт её.
     modImplementation "com.github.DeusSixik.SDM-Advanced-Library:sdmal-fabric-${mc}:${sdmal_version}"
+    include "com.github.DeusSixik.SDM-Advanced-Library:sdmal-fabric-${mc}:${sdmal_version}"
     modImplementation("com.github.DeusSixik.UniGui:unigui-fabric-${mc}:v${unigui_version}") { transitive = false }
 
     def common = rootProject.project(":common:${mc}")

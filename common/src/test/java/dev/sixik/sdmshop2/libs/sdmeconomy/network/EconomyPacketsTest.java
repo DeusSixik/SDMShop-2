@@ -11,7 +11,7 @@ import dev.sixik.sdmshop2.libs.sdmeconomy.custom_currency.ExternalItemCurrency;
 import dev.sixik.sdmshop2.libs.sdmeconomy.custom_currency.SimpleTextCurrency;
 import dev.sixik.sdmshop2.libs.sdmeconomy.network.packets.SendDynamicCurrencyS2C;
 import dev.sixik.sdmshop2.libs.sdmeconomy.network.packets.SendPlayerAccountS2C;
-import dev.sixik.sdmshop2.libs.platform.utils.network.NbtBytes;
+import dev.sixik.sdmal.core.repository.NbtDocuments;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerPlayer;
@@ -85,7 +85,7 @@ class EconomyPacketsTest {
         SendPlayerAccountS2C incoming = new SendPlayerAccountS2C(transmit(outgoing.accountNbt()));
 
         BankAccount client = new BankAccount(UUID.randomUUID());
-        client.deserializeNbt(NbtBytes.read(incoming.accountNbt()));
+        client.deserializeNbt(NbtDocuments.decode(incoming.accountNbt()));
         assertEquals(new BigDecimal("98765432109876543210.0123456789"), client.getBalance(gold));
     }
 
@@ -96,7 +96,7 @@ class EconomyPacketsTest {
 
         SendDynamicCurrencyS2C outgoing = SendDynamicCurrencyS2C.current();
         SendDynamicCurrencyS2C incoming = new SendDynamicCurrencyS2C(transmit(outgoing.nbt()));
-        CompoundTag nbt = NbtBytes.read(incoming.nbt());
+        CompoundTag nbt = NbtDocuments.decode(incoming.nbt());
 
         assertEquals(Items.DIAMOND, ((ExternalItemCurrency) SDMEconomyCurrencyRegistry.deserializeCurrencies(nbt).get(id("gems"))).getItemType().getItem());
         SimpleTextCurrency tokens = (SimpleTextCurrency) SDMEconomyCurrencyRegistry.deserializeStoredCurrencies(nbt).get(id("tokens"));

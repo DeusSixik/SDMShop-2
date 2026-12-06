@@ -15,6 +15,7 @@ import dev.sixik.sdmshop2.libs.sdmeconomy.SDMEconomyService;
 import dev.sixik.sdmshop2.libs.sdmeconomy.custom_currency.BasicCoinCurrency;
 import dev.sixik.sdmshop2.libs.shop.base.ShopInstance;
 import dev.sixik.sdmshop2.libs.shop.base.ShopTable;
+import dev.sixik.sdmshop2.libs.shop.network.ShopNetworkManager;
 import dev.sixik.sdmshop2.libs.shop.components.misc.CatalogComponent;
 import dev.sixik.sdmshop2.utils.RegistryContext;
 import io.netty.buffer.Unpooled;
@@ -85,6 +86,7 @@ public final class SDMShopGameTests {
         register("currency_files_loaded", SDMShopGameTests::currencyFilesLoaded);
         register("bank_account_operations", SDMShopGameTests::bankAccountOperations);
         register("shop_round_trip", SDMShopGameTests::shopRoundTrip);
+        register("sends_skip_players_without_mod", SDMShopGameTests::sendsSkipPlayersWithoutMod);
     }
 
     private SDMShopGameTests() {
@@ -237,6 +239,26 @@ public final class SDMShopGameTests {
     }
 
     /** Магазин с предметом-иконкой переживает JSON и сетевую сериализацию с реестрами сервера. */
+    /**
+     * Рассылки сервер → клиент не падают на игроке без мода (mock-игрок, ванильный клиент на Fabric):
+     * иначе одно исключение SDMAL обрывает рассылку всем следующим игрокам.
+     */
+    private static void sendsSkipPlayersWithoutMod(GameTestHelper helper) {
+        ServerPlayer player = mockPlayer(helper);
+        try {
+            SDMEconomyPlatform.onPlayerJoin(player);
+            SDMEconomyPlatform.broadcastCurrencies();
+            SDMEconomyPlatform.syncPlayerAccount(player);
+            ShopInstance shop = ShopInstance.createManager(ResourceLocation.tryBuild(NAMESPACE, "network_skip"), true);
+            ShopNetworkManager.sendShopData(shop, player);
+            ShopNetworkManager.sendLimiterData(player);
+        } catch (RuntimeException exception) {
+            SDMShop2.LOGGER.error("Sending to a player without the mod threw", exception);
+            check(helper, false, "Sending to a player without the mod threw " + exception);
+        }
+        helper.succeed();
+    }
+
     private static void shopRoundTrip(GameTestHelper helper) {
         ItemStack icon = new ItemStack(Items.IRON_SWORD);
         icon.setDamageValue(5);

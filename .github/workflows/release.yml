@@ -1,163 +1,312 @@
-name: Build and publish to CurseForge
+name: Build and Release
 
 on:
   push:
   workflow_dispatch:
     inputs:
       publish:
-        description: Publish the current version to CurseForge (main or 1.20.1 only)
+        description: Publish the current mod_version (main only), e.g. to retry a failed publication
         type: boolean
         default: false
 
+
 permissions:
-  contents: read
+  contents: write
+
 
 concurrency:
-  group: curseforge-${{ github.ref }}
-  # Never interrupt a run after one loader may have been published.
-  cancel-in-progress: false
+  group: build-${{ github.ref }}
+  # Never interrupt main: a run there may already be publishing.
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+
 
 jobs:
   build:
     runs-on: ubuntu-latest
     outputs:
-      release: ${{ steps.version.outputs.release }}
       version: ${{ steps.version.outputs.version }}
-      minecraft: ${{ steps.version.outputs.minecraft }}
-      release-type: ${{ steps.version.outputs.release-type }}
+      release: ${{ steps.version.outputs.release }}
+      prerelease: ${{ steps.version.outputs.prerelease }}
+      github-release-created: ${{ steps.github-release.outcome == 'success' }}
     steps:
       - name: Checkout
         uses: actions/checkout@v4
         with:
           fetch-depth: 0
 
+
       - name: Detect release
         id: version
-        shell: python
+        shell: bash
         env:
           EVENT_NAME: ${{ github.event_name }}
           BEFORE: ${{ github.event.before }}
           MANUAL_PUBLISH: ${{ inputs.publish }}
         run: |
-          import os
-          import re
-          import subprocess
-          from pathlib import Path
+          prop() { grep -E "^$1=" "${2:-gradle.properties}" | head -n1 | cut -d= -f2- | tr -d '\r[:space:]'; }
 
-          def properties(text):
-              return dict(line.strip().split("=", 1) for line in text.splitlines()
-                          if "=" in line and not line.lstrip().startswith("#"))
+          NEW=$(prop mod_version)
+          SDMAL=$(prop sdmal_version)
+          if [ -z "$NEW" ] || [ -z "$SDMAL" ]; then
+            echo "mod_version or sdmal_version not found in gradle.properties" >&2
+            exit 1
+          fi
 
-          current = properties(Path("gradle.properties").read_text())
-          version = current["mod_version"].strip()
-          minecraft = current["minecraft_version"].strip()
-          if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._+-]*", version):
-              raise ValueError("Invalid mod_version")
-          if not re.fullmatch(r"[0-9]+(?:\.[0-9]+)+", minecraft):
-              raise ValueError("Invalid minecraft_version")
+          OLD=""
+          if [ -n "$BEFORE" ] && ! [[ "$BEFORE" =~ ^0+$ ]] && git cat-file -e "$BEFORE^{commit}" 2>/dev/null; then
+            OLD=$(git show "$BEFORE:gradle.properties" 2>/dev/null | grep -E '^mod_version=' | head -n1 | cut -d= -f2- | tr -d '\r[:space:]' || true)
+          fi
 
-          previous = ""
-          before = os.environ.get("BEFORE", "")
-          if os.environ["EVENT_NAME"] == "push" and re.fullmatch(r"[0-9a-fA-F]{40,64}", before) and int(before, 16):
-              result = subprocess.run(["git", "show", f"{before}:gradle.properties"],
-                                      capture_output=True, text=True)
-              if result.returncode == 0:
-                  previous = properties(result.stdout).get("mod_version", "").strip()
+          echo "old=$OLD new=$NEW sdmal=$SDMAL ref=$GITHUB_REF event=$EVENT_NAME"
 
-          # Release branches publish version changes. A manual retry can publish the
-          # current version after a failed build or a previously skipped publication.
-          release_branch = os.environ["GITHUB_REF"] in ("refs/heads/main", "refs/heads/1.20.1")
-          version_changed = (os.environ["EVENT_NAME"] == "push"
-                             and bool(previous) and previous != version)
-          manual_publish = (os.environ["EVENT_NAME"] == "workflow_dispatch"
-                            and os.environ.get("MANUAL_PUBLISH", "").lower() == "true")
-          release = release_branch and (version_changed or manual_publish)
-          normalized = version.lower()
-          release_type = ("alpha" if "alpha" in normalized else
-                          "beta" if any(marker in normalized for marker in
-                                        ("beta", "rc", "snapshot", "pre")) else "release")
-          with open(os.environ["GITHUB_OUTPUT"], "a") as output:
-              output.write(f"version={version}\nminecraft={minecraft}\n")
-              output.write(f"release={str(release).lower()}\nrelease-type={release_type}\n")
-          print(f"Version: {previous or '(no baseline)'} -> {version}; publish: {release}")
+          # Release only on main: on a push that changed mod_version, or on a manual run with "publish".
+          RELEASE=false
+          if [ "$GITHUB_REF" = "refs/heads/main" ]; then
+            if [ "$EVENT_NAME" = "push" ] && [ -n "$OLD" ] && [ "$OLD" != "$NEW" ]; then RELEASE=true; fi
+            if [ "$EVENT_NAME" = "workflow_dispatch" ] && [ "$MANUAL_PUBLISH" = "true" ]; then RELEASE=true; fi
+          fi
 
-      - name: Set up JDK 21
+          if [ "$RELEASE" = "true" ] && git ls-remote --exit-code --tags origin "refs/tags/v$NEW" >/dev/null 2>&1; then
+            echo "Tag v$NEW already exists, skipping release"
+            RELEASE=false
+          fi
+
+          PRE=false
+          if [[ "${NEW,,}" =~ (alpha|beta|rc|snapshot|pre) ]]; then PRE=true; fi
+
+          echo "version=$NEW" >> "$GITHUB_OUTPUT"
+          echo "sdmal=$SDMAL" >> "$GITHUB_OUTPUT"
+          echo "release=$RELEASE" >> "$GITHUB_OUTPUT"
+          echo "prerelease=$PRE" >> "$GITHUB_OUTPUT"
+
+
+      # Stonecutter 0.10 runs Gradle on JDK 25; Java 17 and 21 for older Minecraft
+      # versions are fetched by the foojay toolchain resolver.
+      - name: Set up JDK 25
         uses: actions/setup-java@v5
         with:
           distribution: temurin
-          java-version: '21'
+          java-version: 25
+
 
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
 
-      - name: Build and test Fabric and Forge
+
+      # SDM-Advanced-Library publishes no Forge artifacts on JitPack, so build them from the
+      # library's tag into mavenLocal (same as its gradle/jitpack-install.sh does for Forge).
+      - name: Cache SDM-Advanced-Library Forge artifacts
+        id: sdmal-cache
+        uses: actions/cache@v4
+        with:
+          path: ~/.m2/repository/com/github/DeusSixik/SDM-Advanced-Library
+          key: sdmal-forge-${{ steps.version.outputs.sdmal }}-v1
+
+
+      - name: Checkout SDM-Advanced-Library
+        if: steps.sdmal-cache.outputs.cache-hit != 'true'
+        uses: actions/checkout@v4
+        with:
+          repository: DeusSixik/SDM-Advanced-Library
+          ref: ${{ steps.version.outputs.sdmal }}
+          path: .sdmal
+
+
+      - name: Publish SDM-Advanced-Library Forge artifacts to mavenLocal
+        if: steps.sdmal-cache.outputs.cache-hit != 'true'
+        shell: bash
+        working-directory: .sdmal
+        env:
+          SDMAL_VERSION: ${{ steps.version.outputs.sdmal }}
         run: |
           chmod +x gradlew
-          ./gradlew :common:test :fabric:build :forge:build --no-daemon
+          # jitpackVersion is required: the library's own mod_version may differ from the tag.
+          ./gradlew \
+            :forge:1.20.1:publishToMavenLocal \
+            :forge:1.21.1:publishToMavenLocal \
+            :forge:26.1.2:publishToMavenLocal \
+            :forge:26.3:publishToMavenLocal \
+            -PjitpackGroup=com.github.DeusSixik.SDM-Advanced-Library \
+            -PjitpackVersion="$SDMAL_VERSION" \
+            --no-daemon --console=plain
+
+
+      - name: Remove SDM-Advanced-Library checkout
+        if: always()
+        shell: bash
+        run: rm -rf .sdmal
+
+
+      - name: Build
+        shell: bash
+        run: |
+          chmod +x gradlew
+          # buildAll builds every Minecraft version and loader and copies the jars to build/libs/<mod_version>.
+          ./gradlew buildAll --no-daemon --console=plain
+
+
+      - name: Unit tests
+        shell: bash
+        run: |
+          tasks=()
+          for minecraft in 1.20.1 1.21.1 26.1.2 26.3; do
+            tasks+=(":common:$minecraft:test")
+          done
+          # MongoDB integration tests skip themselves when no MongoDB is reachable.
+          ./gradlew "${tasks[@]}" --no-daemon --console=plain
+
+
+      - name: Game tests
+        shell: bash
+        run: ./gradlew gameTestAll --continue --no-daemon --console=plain
+
+
+      - name: Upload test reports
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: test-reports-${{ github.sha }}
+          path: |
+            common/versions/*/build/reports/tests/
+            */versions/*/run/gametest*/logs/latest.log
+            */versions/*/run/gametest*/crash-reports/
+          if-no-files-found: ignore
+          retention-days: 7
+
 
       - name: Collect release jars
         shell: bash
         env:
-          VERSION: ${{ steps.version.outputs.version }}
+          MOD_VERSION: ${{ steps.version.outputs.version }}
         run: |
-          set -euo pipefail
-          for loader in fabric forge; do
-            jar="$loader/build/libs/sdmshop-$loader-$VERSION.jar"
-            if [ ! -f "$jar" ]; then
-              echo "Expected remapped release jar not found: $jar" >&2
+          shopt -s nullglob
+          copy_jar() {
+            local minecraft=$1 loader=$2
+            # Forge 1.21.1+ (ForgeGradle 7) names its jar-in-jar output *-all.jar.
+            local jars=("build/libs/$MOD_VERSION/sdmshop2-$loader-$MOD_VERSION+$minecraft.jar" \
+                        "build/libs/$MOD_VERSION/sdmshop2-$loader-$MOD_VERSION+$minecraft-all.jar")
+            local found=()
+            for jar in "${jars[@]}"; do [ -f "$jar" ] && found+=("$jar"); done
+            if [ "${#found[@]}" -ne 1 ]; then
+              echo "Expected exactly one jar for $loader $minecraft, found: ${found[*]:-none}" >&2
               exit 1
             fi
-            mkdir -p "release-files/$loader"
-            cp "$jar" "release-files/$loader/"
+            local destination="release-files/$loader-$minecraft"
+            mkdir -p "$destination"
+            cp "${found[0]}" "$destination/sdmshop2-$loader-$minecraft-$MOD_VERSION.jar"
+          }
+
+          for minecraft in 1.20.1 1.21.1 26.1.2 26.3; do
+            copy_jar "$minecraft" fabric
+            copy_jar "$minecraft" forge
           done
+          for minecraft in 1.21.1 26.1.2 26.3; do
+            copy_jar "$minecraft" neoforge
+          done
+          find release-files -name '*.jar' | sort
+
 
       - name: Upload build artifacts
         uses: actions/upload-artifact@v4
         with:
-          name: sdmshop-${{ github.sha }}
-          path: release-files/**/*.jar
+          name: sdmshop2-${{ github.sha }}
           if-no-files-found: error
+          path: release-files/
+          overwrite: true
           retention-days: 14
 
+
+      - name: Create tag and GitHub release
+        id: github-release
+        if: steps.version.outputs.release == 'true'
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v${{ steps.version.outputs.version }}
+          target_commitish: ${{ github.sha }}
+          name: SDMShop2 ${{ steps.version.outputs.version }}
+          generate_release_notes: true
+          prerelease: ${{ steps.version.outputs.prerelease == 'true' }}
+          files: release-files/**/*.jar
+          fail_on_unmatched_files: true
+
+
   publish:
-    name: Publish ${{ matrix.loader }} to CurseForge
+    name: Publish ${{ matrix.target.loader }} ${{ matrix.target.minecraft }}
     needs: build
-    if: needs.build.outputs.release == 'true'
+    if: ${{ !cancelled() && needs.build.outputs.github-release-created == 'true' }}
     runs-on: ubuntu-latest
+    permissions:
+      actions: read
     strategy:
       fail-fast: false
       matrix:
-        loader: [fabric, forge]
+        target:
+          - { minecraft: '1.20.1', loader: fabric,   name: Fabric,   java: '17' }
+          - { minecraft: '1.20.1', loader: forge,    name: Forge,    java: '17' }
+          - { minecraft: '1.21.1', loader: fabric,   name: Fabric,   java: '21' }
+          - { minecraft: '1.21.1', loader: forge,    name: Forge,    java: '21' }
+          - { minecraft: '1.21.1', loader: neoforge, name: NeoForge, java: '21' }
+          - { minecraft: '26.1.2', loader: fabric,   name: Fabric,   java: '25' }
+          - { minecraft: '26.1.2', loader: forge,    name: Forge,    java: '25' }
+          - { minecraft: '26.1.2', loader: neoforge, name: NeoForge, java: '25' }
+          - { minecraft: '26.3',   loader: fabric,   name: Fabric,   java: '25' }
+          - { minecraft: '26.3',   loader: forge,    name: Forge,    java: '25' }
+          - { minecraft: '26.3',   loader: neoforge, name: NeoForge, java: '25' }
     steps:
-      - name: Check CurseForge configuration
+      - name: Check publishing configuration
+        id: platforms
         shell: bash
         env:
           CURSEFORGE_PROJECT_ID: ${{ secrets.CURSEFORGE_PROJECT_ID }}
           CURSEFORGE_TOKEN: ${{ secrets.CURSEFORGE_TOKEN }}
+          MODRINTH_PROJECT_ID: ${{ secrets.MODRINTH_PROJECT_ID }}
+          MODRINTH_TOKEN: ${{ secrets.MODRINTH_TOKEN }}
         run: |
-          if [ -z "$CURSEFORGE_PROJECT_ID" ] || [ -z "$CURSEFORGE_TOKEN" ]; then
-            echo "Configure CURSEFORGE_PROJECT_ID and CURSEFORGE_TOKEN repository secrets." >&2
-            exit 1
+          curseforge=false; modrinth=false
+          if [ -n "$CURSEFORGE_PROJECT_ID" ] && [ -n "$CURSEFORGE_TOKEN" ]; then curseforge=true; fi
+          if [ -n "$MODRINTH_PROJECT_ID" ] && [ -n "$MODRINTH_TOKEN" ]; then modrinth=true; fi
+          if [ "$curseforge" = false ] && [ "$modrinth" = false ]; then
+            echo "::warning::No CurseForge or Modrinth secrets configured; only the GitHub release was created."
           fi
+          echo "curseforge=$curseforge" >> "$GITHUB_OUTPUT"
+          echo "modrinth=$modrinth" >> "$GITHUB_OUTPUT"
 
-      - name: Download release jars
+
+      - name: Download build artifacts
         uses: actions/download-artifact@v4
         with:
-          name: sdmshop-${{ github.sha }}
+          name: sdmshop2-${{ github.sha }}
           path: release-files
 
+
       - name: Publish to CurseForge
+        if: steps.platforms.outputs.curseforge == 'true'
         uses: Kir-Antipov/mc-publish@v3.3
         with:
           curseforge-id: ${{ secrets.CURSEFORGE_PROJECT_ID }}
           curseforge-token: ${{ secrets.CURSEFORGE_TOKEN }}
-          # Use the project's default dependencies; do not infer file dependencies from the JAR.
+          # Use the project's default dependencies; do not infer them from the jar metadata.
           curseforge-dependencies: ''
-          files: release-files/${{ matrix.loader }}/*.jar
-          name: SDMShop2 ${{ needs.build.outputs.version }} (${{ matrix.loader }})
-          version: ${{ needs.build.outputs.version }}-${{ matrix.loader }}
-          version-type: ${{ needs.build.outputs.release-type }}
-          loaders: ${{ matrix.loader }}
-          game-versions: ${{ needs.build.outputs.minecraft }}
-          java: '17'
-          changelog: SDMShop2 ${{ needs.build.outputs.version }} for Minecraft ${{ needs.build.outputs.minecraft }} (${{ matrix.loader }}).
+          files: release-files/${{ matrix.target.loader }}-${{ matrix.target.minecraft }}/*.jar
+          name: SDMShop2 ${{ needs.build.outputs.version }} for Minecraft ${{ matrix.target.minecraft }} (${{ matrix.target.name }})
+          version: ${{ needs.build.outputs.version }}-${{ matrix.target.loader }}-${{ matrix.target.minecraft }}
+          version-type: ${{ needs.build.outputs.prerelease == 'true' && 'beta' || 'release' }}
+          loaders: ${{ matrix.target.loader }}
+          game-versions: ${{ matrix.target.minecraft }}
+          java: ${{ matrix.target.java }}
+
+
+      - name: Publish to Modrinth
+        if: steps.platforms.outputs.modrinth == 'true'
+        uses: Kir-Antipov/mc-publish@v3.3
+        with:
+          modrinth-id: ${{ secrets.MODRINTH_PROJECT_ID }}
+          modrinth-token: ${{ secrets.MODRINTH_TOKEN }}
+          modrinth-dependencies: ''
+          files: release-files/${{ matrix.target.loader }}-${{ matrix.target.minecraft }}/*.jar
+          name: SDMShop2 ${{ needs.build.outputs.version }} for Minecraft ${{ matrix.target.minecraft }} (${{ matrix.target.name }})
+          version: ${{ needs.build.outputs.version }}-${{ matrix.target.loader }}-${{ matrix.target.minecraft }}
+          version-type: ${{ needs.build.outputs.prerelease == 'true' && 'beta' || 'release' }}
+          loaders: ${{ matrix.target.loader }}
+          game-versions: ${{ matrix.target.minecraft }}
+          java: ${{ matrix.target.java }}

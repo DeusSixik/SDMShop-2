@@ -120,11 +120,12 @@ return nbt.getString(key);
 | Architectury API | Где использовался | Замена | Статус в SDMAL |
 |---|---|---|---|
 | `SimpleNetworkManager`, `MessageType`, `BaseS2CMessage` | SDMShopNetwork, SDMEconomyNetwork; SendLimiterDataS2C, SendPlayerAccountS2C, SendDynamicCurrencyS2C | `@NetworkPacket(id, side)` record + `Packet.send(...)`; полезная нагрузка — `byte[]` (NBT) | ✅ есть |
-| `NetworkManager.PacketContext` | AsyncBridge, AsyncRequestType, Async*Tasks, пакеты | `PacketContext` (`player()`, `enqueueWork()`) | ✅ есть |
+| `NetworkManager.PacketContext` | Async*Tasks, пакеты и запросы | `PacketContext` (`player()`, `enqueueWork()`) | ✅ есть |
 | `KeyMappingRegistry.register` | SDMShopClientKeybinds | `@RegisterContent` на `OpenShopKeyMapping` + `RegisteredKeyMappings.get` | ✅ есть |
 | `CommandRegistrationEvent` | SDMShop2 | `@RegisterContent` + `CommandContent` (`SDMShopCommandContent`) | ✅ есть |
 | `EventBuses.registerModEventBus` | SDMShop2Forge | не нужен | — |
-| `NetworkManager.registerReceiver(raw buf)`, `sendToServer/sendToPlayer(channel, buf)` | AsyncBridge, BlobTransfer | 4 пакета `@NetworkPacket` с `byte[]`: `AsyncBridgeC2S/S2C`, `BlobTransferC2S/S2C` (`libs/platform/utils/network/async/transport`) | ❌ **MISSING**: raw-каналов нет |
+| `NetworkManager.registerReceiver(raw buf)`, `sendToServer/sendToPlayer(channel, buf)` | свой мост запрос–ответ (AsyncBridge, BlobTransfer) | `@NetworkRequest` + `AsyncRequest` (ответ, таймаут 30 с) и `@NetworkPacket` в `libs/shop/network/requests`; большие данные режет SDMAL (до 32 МиБ). Свой мост удалён | ✅ есть (raw-каналов нет, но они больше не нужны) |
+| Хранилища (свои `Repository`, `RepoDefinition`, `RepositoryManager`, реестр) | ShopTable, лимитеры, экономика, валюты | API SDMAL `dev.sixik.sdmal.api.repository` (`Repository`, `RepositoryDefinition`, `RepositoryManager`, `ChangeAwareRepository`, `RepositoryManagerRegistry`). Бэкенды мода `LegacyJsonRepository`/`LegacyMongoRepositoryManager` и `AsyncRepositoryStorage` в `libs/platform/utils/repository` | ⚠ **частично**: JSON/Mongo-бэкенды SDMAL пишут в другом формате (sha256-имена с обёрткой `{key,value}`; `payload_json`), а `RepositoryStorage` пишет синхронно — поэтому оставлены адаптеры со старым форматом |
 | `Platform.getConfigFolder()` | SDMShop2, ShopTable, ShopClientCache, SDMEconomyPlatform | `PlatformHooks.get().configDir()` | ❌ **MISSING** |
 | `Platform.isModLoaded` | SDMEconomyIntegrations | `PlatformHooks.isModLoaded` | ❌ **MISSING** |
 | `Platform.getEnv()` / `EnvType` | SDMShopNetwork | `PlatformHooks.isPhysicalClient` | ❌ **MISSING** |

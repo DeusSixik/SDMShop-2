@@ -40,7 +40,9 @@ public interface PlatformHooks {
         return Holder.INSTANCE;
     }
 
-    /** Ленивая загрузка реализации. */
+    /**
+     * Ленивая загрузка реализации.
+     */
     final class Holder {
         private static final PlatformHooks INSTANCE = ServiceLoader.load(PlatformHooks.class, PlatformHooks.class.getClassLoader())
                 .findFirst()
@@ -50,7 +52,9 @@ public interface PlatformHooks {
         }
     }
 
-    /** Реализация по умолчанию для окружения без лоадера (юнит-тесты): рабочая папка, сервер, не dev. */
+    /**
+     * Реализация по умолчанию для окружения без лоадера (юнит-тесты): рабочая папка, сервер, не dev.
+     */
     final class Fallback implements PlatformHooks {
         @Override
         public Path configDir() {

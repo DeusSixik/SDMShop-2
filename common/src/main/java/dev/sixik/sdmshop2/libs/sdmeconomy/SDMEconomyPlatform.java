@@ -2,12 +2,11 @@ package dev.sixik.sdmshop2.libs.sdmeconomy;
 
 import dev.sixik.sdmshop2.libs.platform.loader.PlatformEvents;
 import dev.sixik.sdmshop2.libs.platform.loader.PlatformHooks;
+import dev.sixik.sdmshop2.libs.platform.PlatformNetwork;
 import dev.sixik.sdmshop2.libs.platform.SDMPlatform;
 import dev.sixik.sdmshop2.libs.platform.ServerOperation;
-import dev.sixik.sdmshop2.libs.platform.utils.repositoryManager.JsonRepositoryManager;
-import dev.sixik.sdmshop2.libs.platform.utils.repositoryManager.MongoRepositoryManager;
-import dev.sixik.sdmshop2.libs.platform.utils.repositoryManager.RepositoryManager;
-import dev.sixik.sdmshop2.libs.platform.utils.repositoryManager.RepositoryManagerRegistry;
+import dev.sixik.sdmal.api.repository.RepositoryManager;
+import dev.sixik.sdmshop2.libs.platform.utils.repository.ModRepositories;
 import dev.sixik.sdmshop2.libs.sdmeconomy.config.SDMEconomyConfigHolder;
 import dev.sixik.sdmshop2.libs.sdmeconomy.config.SDMEconomyDataStorageConfig;
 import dev.sixik.sdmshop2.libs.sdmeconomy.custom_currency.BasicCoinCurrency;
@@ -44,15 +43,12 @@ public class SDMEconomyPlatform {
     public static RepositoryManager getRepositoryManager(MinecraftServer server) {
         if (instance == null) {
             final var config = SDMEconomyPlatform.getDataStorageConfig();
-            instance = switch (config.storageType) {
-                case JSON -> new JsonRepositoryManager(SDMPlatform.resolveSdmDir(PlatformHooks.get().configDir(), "economy"));
-                case MONGODB -> new MongoRepositoryManager(config.mongodb.uri, config.mongodb.database, config.mongodb.serverName);
-                case CUSTOM -> RepositoryManagerRegistry.createOrDefault(
-                        "sdm_economy",
-                        server,
-                        () -> new JsonRepositoryManager(SDMPlatform.resolveSdmDir(PlatformHooks.get().configDir(), "economy"))
-                );
-            };
+            instance = ModRepositories.createManager(
+                    config.storageType,
+                    SDMPlatform.resolveSdmDir(PlatformHooks.get().configDir(), "economy"),
+                    config.mongodb.uri, config.mongodb.database, config.mongodb.serverName,
+                    "sdm_economy"
+            );
         }
 
         return instance;
@@ -186,12 +182,13 @@ public class SDMEconomyPlatform {
         final CompoundTag nbt = SDMEconomyCurrencyRegistry.serializeCurrencies();
         final SendDynamicCurrencyS2C packet = SendDynamicCurrencyS2C.of(nbt);
 
-        packet.send(current.getPlayerList().getPlayers());
+        PlatformNetwork.trySend(packet, current.getPlayerList().getPlayers());
     }
 
     public static void onPlayerJoin(ServerPlayer player) {
-        SendDynamicCurrencyS2C.current().send(player);
-        SendPlayerAccountS2C.of(player).send(player);
+        // У игрока может не быть мода (на Fabric ванильный клиент может зайти на сервер).
+        if (!PlatformNetwork.trySend(SendDynamicCurrencyS2C.current(), player)) return;
+        PlatformNetwork.trySend(SendPlayerAccountS2C.of(player), player);
     }
 
     /**
@@ -211,6 +208,6 @@ public class SDMEconomyPlatform {
             return;
         }
 
-        SendPlayerAccountS2C.of(player).send(player);
+        PlatformNetwork.trySend(SendPlayerAccountS2C.of(player), player);
     }
 }

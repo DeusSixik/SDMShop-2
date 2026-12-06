@@ -53,7 +53,9 @@ public final class PlatformEvents {
         PLAYER_QUIT.add(listener);
     }
 
-    /** Только для клиентского кода. */
+    /**
+     * Только для клиентского кода.
+     */
     public static void onClientTickEnd(Consumer<Minecraft> listener) {
         CLIENT_TICK_END.add(listener);
     }

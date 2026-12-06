@@ -8,8 +8,8 @@ import com.mongodb.client.MongoClients;
 import com.mongodb.client.MongoCollection;
 import com.mongodb.client.MongoDatabase;
 import com.mongodb.client.model.Filters;
-import dev.sixik.sdmshop2.libs.platform.utils.repositoryManager.MongoRepositoryManager;
-import dev.sixik.sdmshop2.libs.platform.utils.repositoryManager.RepoDefinition;
+import dev.sixik.sdmal.api.repository.Repository;
+import dev.sixik.sdmal.api.repository.RepositoryDefinition;
 import org.bson.Document;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
@@ -72,18 +72,21 @@ class MongoRepositoryIntegrationTest {
     }
 
     @Test
-    void createRepositoryRequiresInitializedManager() {
+    void openInitializesManagerLazily() {
         assumeMongoAvailable();
 
-        MongoRepositoryManager manager = new MongoRepositoryManager(MONGO_URI, newDatabaseName(), "server-a");
+        String databaseName = newDatabaseName();
+        LegacyMongoRepositoryManager manager = new LegacyMongoRepositoryManager(MONGO_URI, databaseName, "server-a");
         try {
-            IllegalStateException error = assertThrows(
-                    IllegalStateException.class,
-                    () -> manager.createRepository(null, "entities", definition())
-            );
-            assertTrue(error.getMessage().contains("init"));
+            Repository<String, TestEntity> repository = manager.open("entities", definition());
+            TestEntity value = new TestEntity("lazy", "Lazy", 1, true, "init");
+            repository.upsert(value.id(), value);
+            assertEquals(value, repository.find(value.id()).orElse(null));
         } finally {
             manager.close();
+            try (MongoClient cleanupClient = MongoClients.create(clientSettings())) {
+                cleanupClient.getDatabase(databaseName).drop();
+            }
         }
     }
 
@@ -92,16 +95,16 @@ class MongoRepositoryIntegrationTest {
         assumeMongoAvailable();
 
         String databaseName = newDatabaseName();
-        MongoRepositoryManager manager = new MongoRepositoryManager(MONGO_URI, databaseName, "server-a");
+        LegacyMongoRepositoryManager manager = new LegacyMongoRepositoryManager(MONGO_URI, databaseName, "server-a");
         try {
             manager.init();
             manager.init();
 
-            Repository<String, TestEntity> repository = manager.createRepository(null, "lifecycle_entities", definition());
+            Repository<String, TestEntity> repository = manager.open("lifecycle_entities", definition());
             TestEntity value = new TestEntity("idempotent", "Idempotent", 5, true, "lifecycle");
 
-            repository.save(value.id(), value);
-            assertEquals(value, repository.load(value.id()));
+            repository.upsert(value.id(), value);
+            assertEquals(value, repository.find(value.id()).orElse(null));
 
             manager.close();
             manager.close();
@@ -123,14 +126,14 @@ class MongoRepositoryIntegrationTest {
             TestEntity alpha = new TestEntity("alpha", "Alpha", 10, true, "deep-value");
             TestEntity beta = new TestEntity("beta", "Beta", 20, false, "other-value");
 
-            repository.save(alpha.id(), alpha);
-            repository.save(beta.id(), beta);
+            repository.upsert(alpha.id(), alpha);
+            repository.upsert(beta.id(), beta);
 
-            assertEquals(alpha, repository.load("alpha"));
-            assertEquals(beta, repository.load("beta"));
-            assertNull(repository.load("missing"));
+            assertEquals(alpha, repository.find("alpha").orElse(null));
+            assertEquals(beta, repository.find("beta").orElse(null));
+            assertNull(repository.find("missing").orElse(null));
 
-            Map<String, TestEntity> loaded = repository.loadAll();
+            Map<String, TestEntity> loaded = repository.findAll();
             assertEquals(2, loaded.size());
             assertEquals(alpha, loaded.get("alpha"));
             assertEquals(beta, loaded.get("beta"));
@@ -141,8 +144,8 @@ class MongoRepositoryIntegrationTest {
             assertNotNull(raw.get("_sdm_meta", Document.class));
 
             repository.delete("alpha");
-            assertNull(repository.load("alpha"));
-            assertEquals(beta, repository.load("beta"));
+            assertNull(repository.find("alpha").orElse(null));
+            assertEquals(beta, repository.find("beta").orElse(null));
         }
     }
 
@@ -153,19 +156,19 @@ class MongoRepositoryIntegrationTest {
         try (MongoTestContext ctx = MongoTestContext.open("server-a")) {
             Repository<String, TestEntity> repository = ctx.repository("bulk_entities");
 
-            repository.saveAll(Map.of(
+            repository.upsertAll(Map.of(
                     "one", new TestEntity("one", "One", 1, true, "n1"),
                     "two", new TestEntity("two", "Two", 2, false, "n2"),
                     "three", new TestEntity("three", "Three", 3, true, "n3")
             ));
 
-            assertEquals(3, repository.loadAll().size());
+            assertEquals(3, repository.findAll().size());
 
             repository.deleteAll(java.util.List.of("one", "three"));
 
-            assertNull(repository.load("one"));
-            assertEquals(new TestEntity("two", "Two", 2, false, "n2"), repository.load("two"));
-            assertNull(repository.load("three"));
+            assertNull(repository.find("one").orElse(null));
+            assertEquals(new TestEntity("two", "Two", 2, false, "n2"), repository.find("two").orElse(null));
+            assertNull(repository.find("three").orElse(null));
         }
     }
 
@@ -181,7 +184,7 @@ class MongoRepositoryIntegrationTest {
         ) {
             ExecutorService executor = Executors.newSingleThreadExecutor();
             try {
-                RepositoryStorage<String, TestEntity> storage = new RepositoryStorage<>(
+                AsyncRepositoryStorage<String, TestEntity> storage = new AsyncRepositoryStorage<>(
                         serverA.repository("synced_entities"),
                         java.util.concurrent.ConcurrentHashMap::new,
                         executor
@@ -192,12 +195,12 @@ class MongoRepositoryIntegrationTest {
                 assertEquals(0, storage.size());
 
                 TestEntity remote = new TestEntity("remote", "Remote", 42, true, "from-server-b");
-                remoteRepository.save(remote.id(), remote);
+                remoteRepository.upsert(remote.id(), remote);
 
                 assertEventually(
                         () -> remote.equals(storage.getMap().get("remote")),
                         Duration.ofSeconds(8),
-                        "RepositoryStorage не получил remote update из Mongo change stream"
+                        "AsyncRepositoryStorage не получил remote update из Mongo change stream"
                 );
 
                 remoteRepository.delete("remote");
@@ -205,7 +208,7 @@ class MongoRepositoryIntegrationTest {
                 assertEventually(
                         () -> !storage.getMap().containsKey("remote"),
                         Duration.ofSeconds(8),
-                        "RepositoryStorage не получил remote delete из Mongo change stream"
+                        "AsyncRepositoryStorage не получил remote delete из Mongo change stream"
                 );
             } finally {
                 executor.shutdownNow();
@@ -226,9 +229,9 @@ class MongoRepositoryIntegrationTest {
             serverA.close();
 
             TestEntity value = new TestEntity("alive", "Still Alive", 7, true, "after-close");
-            repositoryB.save(value.id(), value);
+            repositoryB.upsert(value.id(), value);
 
-            assertEquals(value, repositoryB.load(value.id()));
+            assertEquals(value, repositoryB.find(value.id()).orElse(null));
         } finally {
             serverB.close();
         }
@@ -238,8 +241,8 @@ class MongoRepositoryIntegrationTest {
         assumeTrue(mongoAvailable, mongoSkipReason);
     }
 
-    private static RepoDefinition<String, TestEntity> definition() {
-        return new RepoDefinition<>(
+    private static RepositoryDefinition<String, TestEntity> definition() {
+        return JsonObjectCodec.definition(
                 key -> key,
                 key -> key,
                 TestEntity::id,
@@ -297,12 +300,12 @@ class MongoRepositoryIntegrationTest {
     private static final class MongoTestContext implements AutoCloseable {
 
         private final String databaseName;
-        private final MongoRepositoryManager manager;
+        private final LegacyMongoRepositoryManager manager;
         private final MongoClient cleanupClient;
 
         private MongoTestContext(String databaseName, String serverName) {
             this.databaseName = databaseName;
-            this.manager = new MongoRepositoryManager(MONGO_URI, databaseName, serverName);
+            this.manager = new LegacyMongoRepositoryManager(MONGO_URI, databaseName, serverName);
             this.manager.init();
             this.cleanupClient = MongoClients.create(clientSettings());
         }
@@ -316,7 +319,7 @@ class MongoRepositoryIntegrationTest {
         }
 
         Repository<String, TestEntity> repository(String collectionName) {
-            return manager.createRepository(null, collectionName, definition());
+            return manager.open(collectionName, definition());
         }
 
         MongoCollection<Document> collection(String collectionName) {

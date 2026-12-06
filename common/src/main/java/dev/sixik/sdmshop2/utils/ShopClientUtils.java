@@ -1,8 +1,6 @@
 package dev.sixik.sdmshop2.utils;
 
-import com.mojang.blaze3d.systems.RenderSystem;
 import dev.sixik.unigui.api.screen.UniScreen;
-import net.minecraft.client.resources.language.I18n;
 import net.minecraft.network.chat.Component;
 
 public final class ShopClientUtils {

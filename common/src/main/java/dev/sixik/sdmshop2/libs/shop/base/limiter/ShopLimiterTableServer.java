@@ -3,9 +3,10 @@ package dev.sixik.sdmshop2.libs.shop.base.limiter;
 import dev.sixik.sdmshop2.SDMShop2;
 import dev.sixik.sdmshop2.libs.platform.SDMPlatform;
 import dev.sixik.sdmshop2.libs.platform.ServerOperation;
-import dev.sixik.sdmshop2.libs.platform.utils.repository.RepositoryStorage;
-import dev.sixik.sdmshop2.libs.platform.utils.repositoryManager.RepoDefinition;
-import dev.sixik.sdmshop2.libs.platform.utils.repositoryManager.RepositoryManager;
+import dev.sixik.sdmshop2.libs.platform.utils.repository.AsyncRepositoryStorage;
+import dev.sixik.sdmshop2.libs.platform.utils.repository.JsonObjectCodec;
+import dev.sixik.sdmshop2.libs.platform.utils.repository.ModRepositories;
+import dev.sixik.sdmal.api.repository.RepositoryManager;
 import dev.sixik.sdmshop2.libs.shop.config.ShopConfig;
 import dev.sixik.sdmshop2.utils.exceptions.NotInitializedException;
 import lombok.Getter;
@@ -42,9 +43,9 @@ public final class ShopLimiterTableServer implements ShopLimiterTable {
     private final MinecraftServer server;
     private final ExecutorService ioExecutor;
 
-    private RepositoryStorage<UUID, ShopLimiterOfferData> offersRepository;
-    private RepositoryStorage<UUID, ShopLimiterPlayerData> playersRepository;
-    private RepositoryStorage<String, DailyOfferStats> dailyStatsRepository;
+    private AsyncRepositoryStorage<UUID, ShopLimiterOfferData> offersRepository;
+    private AsyncRepositoryStorage<UUID, ShopLimiterPlayerData> playersRepository;
+    private AsyncRepositoryStorage<String, DailyOfferStats> dailyStatsRepository;
 
     public ShopLimiterTableServer(MinecraftServer server, Path shopDirWorld) {
         this(server, shopDirWorld, false);
@@ -67,10 +68,10 @@ public final class ShopLimiterTableServer implements ShopLimiterTable {
 
         final ShopConfig.MongoConfig config = SDMShop2.getConfig().mongodb;
         final RepositoryManager repositoryManager = SDMShop2.getRepositoryManager(server);
-        offersRepository = new RepositoryStorage<>(repositoryManager.createRepository(
+        offersRepository = new AsyncRepositoryStorage<>(ModRepositories.open(repositoryManager, 
                 shopDirWorld.resolve("limiter").resolve("offers"),
                 config.limiterOffersCollection,
-                new RepoDefinition<>(
+                JsonObjectCodec.definition(
                         UUID::toString,
                         UUID::fromString,
                         ShopLimiterOfferData::getOfferId,
@@ -78,10 +79,10 @@ public final class ShopLimiterTableServer implements ShopLimiterTable {
                         this::readOfferData)
         ), ConcurrentHashMap::new, ioExecutor);
 
-        playersRepository = new RepositoryStorage<>(repositoryManager.createRepository(
+        playersRepository = new AsyncRepositoryStorage<>(ModRepositories.open(repositoryManager, 
                 shopDirWorld.resolve("limiter").resolve("players"),
                 config.limiterPlayersCollection,
-                new RepoDefinition<>(
+                JsonObjectCodec.definition(
                         UUID::toString,
                         UUID::fromString,
                         ShopLimiterPlayerData::getUserId,
@@ -89,10 +90,10 @@ public final class ShopLimiterTableServer implements ShopLimiterTable {
                         this::readPlayerData)
         ), ConcurrentHashMap::new, ioExecutor);
 
-        dailyStatsRepository = new RepositoryStorage<>(repositoryManager.createRepository(
+        dailyStatsRepository = new AsyncRepositoryStorage<>(ModRepositories.open(repositoryManager, 
                 shopDirWorld,
                 config.dailyStatsCollection,
-                new RepoDefinition<>(
+                JsonObjectCodec.definition(
                         s -> s,
                         s -> s,
                         DailyOfferStats::getDate,

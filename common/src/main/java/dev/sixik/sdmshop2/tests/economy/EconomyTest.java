@@ -4,7 +4,6 @@ import com.google.gson.Gson;
 import com.google.gson.GsonBuilder;
 import com.google.gson.JsonElement;
 import dev.sixik.sdmshop2.SDMShop2;
-import dev.sixik.sdmshop2.libs.platform.utils.network.async.AsyncBridge;
 import dev.sixik.sdmshop2.libs.sdmeconomy.BankAccount;
 import dev.sixik.sdmshop2.libs.sdmeconomy.DynamicStoredCurrency;
 import dev.sixik.sdmshop2.libs.sdmeconomy.SDMEconomyPlatform;
@@ -22,7 +21,6 @@ import dev.sixik.sdmshop2.libs.shop.components.promo.conditions.PromoTimeCompone
 import dev.sixik.sdmshop2.libs.shop.components.promo.effects.DiscountComponent;
 import dev.sixik.sdmshop2.libs.shop.generator.DefaultShopGenerator;
 import dev.sixik.sdmshop2.libs.shop.network.ShopNetworkManager;
-import dev.sixik.sdmshop2.libs.shop.network.async.AsyncServerTasks;
 import dev.sixik.sdmshop2.libs.shop.processors.ShopTransactionProcessor;
 import dev.sixik.sdmshop2.libs.shop.scripting.ScriptConditionComponent;
 import dev.sixik.sdmshop2.libs.shop.scripting.ScriptRewardComponent;
@@ -104,10 +102,7 @@ public class EconomyTest {
 
 
 
-        AsyncBridge.askPlayer(SDMEconomyPlatform.server.getPlayerList().getPlayers().get(0), AsyncServerTasks.SEND_SHOP_DATA, buf ->{
-            manager.serializeNetwork(buf);
-            return buf;
-        });
+        ShopNetworkManager.sendShopData(manager, SDMEconomyPlatform.server.getPlayerList().getPlayers().get(0));
     }
 
     public static void save(ShopInstance manager) {
