@@ -1,5 +1,8 @@
 package dev.sixik.sdmshop2.libs.shop.client.ui.modal;
 
+import dev.sixik.unigui.widgets.core.Orientation;
+import dev.sixik.unigui.widgets.containers.LinearBox;
+import dev.sixik.unigui.widgets.feedback.OverlayLayer;
 import dev.sixik.sdmshop2.libs.shop.base.ShopOffer;
 import dev.sixik.sdmshop2.libs.shop.client.SDMShopClient;
 import dev.sixik.sdmshop2.libs.shop.client.ui.ShopScreenController;
@@ -10,7 +13,10 @@ import dev.sixik.sdmshop2.libs.shop.client.ui.api.ShopOfferPresentation.PromoLin
 import dev.sixik.sdmshop2.libs.shop.client.ui.api.ShopPurchasePolicy;
 import dev.sixik.sdmshop2.libs.shop.client.ui.api.ShopRenderElement;
 import dev.sixik.sdmshop2.libs.shop.client.ui.root.ShopCatalogElement;
+import dev.sixik.sdmshop2.libs.shop.client.ui.theme.ShopEffects;
 import dev.sixik.sdmshop2.libs.shop.client.ui.theme.ShopStyles;
+import dev.sixik.sdmshop2.libs.shop.client.ui.widgets.ShopPrimaryButton;
+import dev.sixik.sdmshop2.libs.shop.client.ui.widgets.ShopToasts;
 import dev.sixik.sdmshop2.libs.shop.client.ui.theme.ShopTheme;
 import dev.sixik.sdmshop2.libs.shop.client.ui.widgets.ShopComponentPanel;
 import dev.sixik.sdmshop2.libs.shop.client.ui.widgets.ShopContentButton;
@@ -91,11 +97,11 @@ public class ShopPurchaseModal extends Box implements OverlayHostAware {
     private int maxQuantity = MAX_QUANTITY;
     private boolean syncingQuantity;
 
-    private VBox dialogCard;
+    private LinearBox dialogCard;
     private VBox scrollableContent;
     private VBox totalSummaryBox;
     private NumberField quantityField;
-    private Button buyButton;
+    private ShopPrimaryButton buyButton;
     private Button maxButton;
     private Label limitLabel;
     private Label headerDiscountBadge;
@@ -172,7 +178,19 @@ public class ShopPurchaseModal extends Box implements OverlayHostAware {
     }
 
     private void initDialog() {
-        dialogCard = new VBox();
+        dialogCard =
+                new LinearBox(Orientation.VERTICAL) {
+                    @Override
+                    protected void renderSurface(RenderContext context) {
+                        RectView b = layoutBounds();
+                        DrawScope draw = new DrawScope(context, transform(), b);
+                        ShopEffects.shadow(
+                                draw, b.x(), b.y(), b.width(), b.height(), radius(), 0xB3000000, 8.0f, 3.0f);
+                        super.renderSurface(context);
+                        ShopEffects.topHighlight(
+                                draw, b.x(), b.y(), b.width(), radius(), ShopTheme.HIGHLIGHT_TOP);
+                    }
+                };
         ShopStyles.surface(
                 dialogCard, ShopTheme.BG_MODAL, ShopTheme.BORDER_SUBTLE, ShopTheme.RADIUS_MODAL);
         dialogCard.spacing(7.0f);
@@ -342,9 +360,7 @@ public class ShopPurchaseModal extends Box implements OverlayHostAware {
         quantityRow.addChild(maxButton);
         dialogCard.addChild(quantityRow);
 
-        buyButton = new Button(I18n.get("shop.ui.offer_element.button.buy"));
-        ShopStyles.button(buyButton);
-        buyButton.mouseCursor(MouseCursor.POINTER);
+        buyButton = new ShopPrimaryButton(I18n.get("shop.ui.offer_element.button.buy"));
         buyButton.layout(style -> style.height(26.0f).widthPercent(100.0f).flexNone());
         buyButton.onClick(event -> executePurchase());
         dialogCard.addChild(buyButton);
@@ -738,11 +754,14 @@ public class ShopPurchaseModal extends Box implements OverlayHostAware {
 
         boolean canBuy = player != null && canAffordAll && conditionsMet && limiterOk;
         buyButton.enabled(canBuy);
-        buyButton.background().setArgb(canBuy ? ShopTheme.BUY_BG : ShopTheme.BUY_BG_DISABLED);
-        buyButton.hoverBackground().setArgb(canBuy ? ShopTheme.BUY_BG_HOVER : ShopTheme.BUY_BG_DISABLED);
-        buyButton.pressedBackground().setArgb(canBuy ? ShopTheme.BUY_BG_PRESSED : ShopTheme.BUY_BG_DISABLED);
-        buyButton.borderColor().setArgb(canBuy ? ShopTheme.GOLD_PRIMARY : ShopTheme.BORDER_SUBTLE);
-        buyButton.textColor().setArgb(canBuy ? ShopTheme.TEXT_GOLD : ShopTheme.TEXT_DISABLED);
+        buyButton.primary(canBuy);
+        if (!canBuy) {
+            buyButton.background().setArgb(ShopTheme.BUY_BG_DISABLED);
+            buyButton.hoverBackground().setArgb(ShopTheme.BUY_BG_DISABLED);
+            buyButton.pressedBackground().setArgb(ShopTheme.BUY_BG_DISABLED);
+            buyButton.borderColor().setArgb(ShopTheme.DANGER_SOFT_BORDER);
+            buyButton.textColor().setArgb(ShopTheme.DANGER);
+        }
 
         if (!limiterOk) {
             buyButton.text(I18n.get("shop.ui.purchase.button.limit_reached"));
@@ -862,7 +881,28 @@ public class ShopPurchaseModal extends Box implements OverlayHostAware {
                 groupId =
                         costGroups.get(Math.min(activeGroupIndex, costGroups.size() - 1)).groupId();
             }
-            ShopNetworkManager.purchaseOffer(offer, groupId, quantity);
+            OverlayLayer feedbackLayer = host.overlay();
+            String offerTitle = sourceCard.getTitle();
+            int boughtQuantity = quantity;
+            ShopNetworkManager.purchaseOffer(offer, groupId, quantity)
+                    .whenComplete(
+                            (success, error) -> {
+                                Minecraft mc = Minecraft.getInstance();
+                                if (mc == null) return;
+                                boolean ok = error == null && Boolean.TRUE.equals(success);
+                                mc.execute(
+                                        () ->
+                                                ShopToasts.show(
+                                                        feedbackLayer,
+                                                        ok
+                                                                ? I18n.get(
+                                                                        "shop.ui.purchase.toast.success",
+                                                                        boughtQuantity,
+                                                                        offerTitle)
+                                                                : I18n.get(
+                                                                        "shop.ui.purchase.toast.failed"),
+                                                        ok));
+                            });
         }
         close();
     }

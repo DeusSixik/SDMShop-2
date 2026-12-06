@@ -77,13 +77,13 @@ public final class ShopCurrencyPanel extends LinearBox {
             @Nullable CurrencyDraft draft,
             @Nullable ICurrency currency) {
         HBox row = new HBox();
-        ShopStyles.surface(row, ShopTheme.BG_INPUT, ShopTheme.BORDER_SEPARATOR, ShopTheme.RADIUS_SLOT);
+        ShopStyles.surface(row, ShopTheme.BG_CARD, ShopTheme.BORDER_SEPARATOR, ShopTheme.RADIUS_BUTTON);
         row.layout(
                 style ->
                         style.alignItems(Align.CENTER)
                                 .justifyContent(Justify.SPACE_BETWEEN)
                                 .height(22.0f)
-                                .padding(5.0f, 0.0f)
+                                .padding(6.0f, 0.0f)
                                 .gap(4.0f)
                                 .widthPercent(100.0f)
                                 .minWidth(0.0f)
@@ -203,9 +203,9 @@ public final class ShopCurrencyPanel extends LinearBox {
         return img;
     }
 
-    private Box createTextIconBadge(String symbol) {
-        Box badge = new Box();
-        ShopStyles.surface(badge, ShopTheme.BUY_BG, ShopTheme.GOLD_MUTED, ShopTheme.RADIUS_SLOT);
+    private HBox createTextIconBadge(String symbol) {
+        HBox badge = new HBox();
+        ShopStyles.surface(badge, ShopTheme.GOLD_SUBTLE_BG, ShopTheme.GOLD_SOFT_BORDER, ShopTheme.RADIUS_BADGE);
         badge.layout(
                 s ->
                         s.fixed(14.0f, 14.0f)

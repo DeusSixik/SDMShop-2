@@ -22,6 +22,7 @@ import dev.sixik.sdmshop2.libs.shop.components.misc.CatalogComponent;
 import dev.sixik.sdmshop2.libs.shop.network.ShopNetworkManager;
 import dev.sixik.unigui.api.layout.Align;
 import dev.sixik.unigui.api.layout.AlignContent;
+import dev.sixik.unigui.api.layout.Alignment;
 import dev.sixik.unigui.api.layout.Justify;
 import dev.sixik.unigui.api.layout.Overflow;
 import dev.sixik.unigui.api.render.SimpleTextureHandle;
@@ -44,6 +45,7 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
 
 import org.jetbrains.annotations.Nullable;
 
@@ -142,7 +144,7 @@ public class ShopRootPanel implements ShopScreenElement {
 
         // --- 1. Левая колонка (Категории + Кошелёк) ---
         VBox leftSidebar = new VBox();
-        leftSidebar.layout(style -> style.width(156.0f).flexNone().gap(6.0f).overflow(Overflow.HIDDEN));
+        leftSidebar.layout(style -> style.width(170.0f).flexNone().gap(6.0f).overflow(Overflow.HIDDEN));
 
         // Карточка категорий
         VBox categoriesCard = new VBox();
@@ -150,17 +152,18 @@ public class ShopRootPanel implements ShopScreenElement {
                 categoriesCard,
                 ShopTheme.BG_SURFACE,
                 ShopTheme.BORDER_SUBTLE,
-                ShopTheme.RADIUS_CARD);
+                ShopTheme.RADIUS_PANEL);
         categoriesCard.layout(style -> style.expand().minHeight(0.0f).overflow(Overflow.HIDDEN));
 
-        categoriesCard.addChild(createSectionHeader(I18n.get("shop.ui.tabs.categories_title"), ShopTheme.TEXT_SECONDARY));
-        categoriesCard.addChild(ShopStyles.separator());
+        categoriesCard.addChild(
+                createSectionHeader(
+                        I18n.get("shop.ui.tabs.categories_title"), ShopTheme.GOLD_PRIMARY));
 
         categoriesPanel = new VBox();
         categoriesPanel.layout(
                 style ->
-                        style.padding(4.0f)
-                                .gap(3.0f)
+                        style.padding(4.0f, 2.0f, 4.0f, 4.0f)
+                                .gap(2.0f)
                                 .widthPercent(100.0f)
                                 .minWidth(0.0f)
                                 .overflowX(Overflow.HIDDEN));
@@ -182,18 +185,18 @@ public class ShopRootPanel implements ShopScreenElement {
         // Карточка кошелька игрока
         VBox moneyCard = new VBox();
         ShopStyles.surface(
-                moneyCard, ShopTheme.BG_SURFACE, ShopTheme.BORDER_SUBTLE, ShopTheme.RADIUS_CARD);
+                moneyCard, ShopTheme.BG_SURFACE, ShopTheme.BORDER_SUBTLE, ShopTheme.RADIUS_PANEL);
         moneyCard.layout(
                 style -> style.heightPercent(38.0f).minHeight(0.0f).overflow(Overflow.HIDDEN));
 
-        moneyCard.addChild(createSectionHeader(I18n.get("shop.ui.tabs.money_title"), ShopTheme.TEXT_GOLD));
-        moneyCard.addChild(ShopStyles.separator());
+        moneyCard.addChild(
+                createSectionHeader(I18n.get("shop.ui.tabs.money_title"), ShopTheme.SUCCESS));
 
         moneyPanel = new ShopCurrencyPanel();
         moneyPanel.layout(
                 style ->
-                        style.padding(6.0f, 6.0f)
-                                .gap(4.0f)
+                        style.padding(4.0f, 2.0f, 4.0f, 6.0f)
+                                .gap(3.0f)
                                 .widthPercent(100.0f)
                                 .minWidth(0.0f)
                                 .overflowX(Overflow.HIDDEN));
@@ -221,8 +224,8 @@ public class ShopRootPanel implements ShopScreenElement {
                 catalogPanel,
                 ShopTheme.BG_CATALOG,
                 ShopTheme.BORDER_SUBTLE,
-                ShopTheme.RADIUS_CARD);
-        catalogPanel.layout(style -> style.expand().padding(6.0f).gap(6.0f));
+                ShopTheme.RADIUS_PANEL);
+        catalogPanel.layout(style -> style.expand().padding(4.0f).gap(6.0f));
 
         // Адаптивная сетка: столбцов столько, сколько карточек минимальной ширины влезает в каталог.
         // На узком экране — 1-2 столбца, на широком — сколько поместится (не больше ShopTheme.GRID_MAX_COLUMNS).
@@ -230,12 +233,13 @@ public class ShopRootPanel implements ShopScreenElement {
         itemsGrid.columns(3);
         itemsGrid.minColumnWidth(ShopTheme.GRID_CARD_MIN_WIDTH);
         itemsGrid.maxColumns(ShopTheme.GRID_MAX_COLUMNS);
-        itemsGrid.horizontalSpacing(8.0f);
-        itemsGrid.verticalSpacing(8.0f);
+        itemsGrid.horizontalSpacing(10.0f);
+        itemsGrid.verticalSpacing(10.0f);
         itemsGrid.layout(
                 style ->
                         style.alignContent(AlignContent.START)
-                                .gap(8.0f)
+                                .gap(10.0f)
+                                .padding(6.0f)
                                 .widthPercent(100.0f));
 
         catalogScroll =
@@ -253,23 +257,28 @@ public class ShopRootPanel implements ShopScreenElement {
         return mainContainer;
     }
 
-    private static HBox createSectionHeader(String title, int titleColorArgb) {
+    /**
+     * Creates a quiet section caption: a small colored dot followed by muted text.
+     *
+     * @param title caption text.
+     * @param accentArgb ARGB color of the leading dot.
+     * @return header row.
+     */
+    private static HBox createSectionHeader(String title, int accentArgb) {
         HBox header = new HBox();
-        header.themeEnabled(false);
-        header.boxVisualEnabled(true);
-        header.backgroundVisible(true);
-        header.background().setArgb(ShopTheme.BG_SECTION_HEADER);
-        header.borderVisible(false);
         header.layout(
                 style ->
                         style.height(22.0f)
                                 .widthPercent(100.0f)
-                                .padding(8.0f, 0.0f)
+                                .padding(10.0f, 0.0f)
+                                .gap(6.0f)
                                 .alignItems(Align.CENTER)
                                 .flexNone());
-        Label lbl = new Label(title);
-        lbl.color().setArgb(titleColorArgb);
-        header.addChild(lbl);
+        Box dot = new Box();
+        ShopStyles.surface(dot, accentArgb, ShopTheme.withAlpha(accentArgb, 0.35f), 2.5f);
+        dot.layout(style -> style.fixed(5.0f, 5.0f).flexNone());
+        header.addChild(dot);
+        header.addChild(ShopStyles.caption(title, ShopTheme.TEXT_SECONDARY));
         return header;
     }
 
@@ -445,14 +454,28 @@ public class ShopRootPanel implements ShopScreenElement {
 
         Label label = new Label(entry.displayName());
         label.overflowMode(TextOverflowMode.ELLIPSIS);
-        label.layout(s -> s.alignSelf(Align.CENTER).minWidth(0.0f).flexShrink(1.0f));
+        label.textAlignment(Alignment.START);
+        label.layout(
+                s -> s.minWidth(0.0f).flexGrow(1.0f).flexShrink(1.0f));
         leftPart.addChild(label);
 
         Label countLbl = new Label(String.valueOf(entry.offerCount()));
-        countLbl.layout(s -> s.alignSelf(Align.CENTER).flexNone());
+        HBox countPill = new HBox();
+        ShopStyles.surface(countPill, ShopTheme.BG_PILL, 0x00000000, ShopTheme.RADIUS_PILL);
+        countPill.borderVisible(false);
+        countPill.layout(
+                s ->
+                        s.height(13.0f)
+                                .minWidth(18.0f)
+                                .padding(4.0f, 0.0f)
+                                .alignSelf(Align.CENTER)
+                                .alignItems(Align.CENTER)
+                                .justifyContent(Justify.CENTER)
+                                .flexNone());
+        countPill.addChild(countLbl);
 
         row.addChild(leftPart);
-        row.addChild(countLbl);
+        row.addChild(countPill);
         row.applyQueuedMutations();
 
         CategoryButton btn = new CategoryButton(row, label, accentBar, countLbl);
@@ -463,10 +486,11 @@ public class ShopRootPanel implements ShopScreenElement {
         btn.borderWidth(ShopTheme.BORDER_WIDTH_THIN);
         btn.radius(ShopTheme.RADIUS_BUTTON);
         btn.focusRingVisible(false);
+        btn.mouseCursor(dev.sixik.unigui.api.input.MouseCursor.POINTER);
         btn.textPadding(5.0f, 2.0f);
         btn.layout(
                 style ->
-                        style.height(25.0f)
+                        style.height(24.0f)
                                 .widthPercent(100.0f)
                                 .minWidth(0.0f)
                                 .overflow(Overflow.HIDDEN)
@@ -499,34 +523,32 @@ public class ShopRootPanel implements ShopScreenElement {
     }
 
     private void updateCategoryButtonStyle(Button btn, boolean isSelected) {
-        btn.hoverBackground().setArgb(isSelected ? ShopTheme.BG_CARD_HOVER : ShopTheme.BG_CARD_HOVER);
-        btn.pressedBackground().setArgb(ShopTheme.GOLD_MUTED);
-        if (isSelected) {
-            btn.background().setArgb(ShopTheme.BG_CARD_HOVER);
-            btn.borderColor().setArgb(ShopTheme.GOLD_PRIMARY);
-            btn.textColor().setArgb(ShopTheme.TEXT_GOLD);
-            if (btn instanceof CategoryButton catBtn) {
-                if (catBtn.getLabel() != null) catBtn.getLabel().color().setArgb(ShopTheme.TEXT_GOLD);
-                if (catBtn.getAccentIndicator() != null) {
-                    catBtn.getAccentIndicator().background().setArgb(ShopTheme.GOLD_PRIMARY);
-                }
-                if (catBtn.getCountLabel() != null) {
-                    catBtn.getCountLabel().color().setArgb(ShopTheme.GOLD_PRIMARY);
-                }
+        btn.background().setArgb(isSelected ? ShopTheme.GOLD_SUBTLE_BG : 0x00000000);
+        btn.hoverBackground()
+                .setArgb(isSelected ? ShopTheme.withAlpha(ShopTheme.GOLD_PRIMARY, 0.22f) : ShopTheme.BG_CARD_HOVER);
+        btn.pressedBackground().setArgb(ShopTheme.withAlpha(ShopTheme.GOLD_PRIMARY, 0.3f));
+        btn.borderColor().setArgb(isSelected ? ShopTheme.GOLD_SOFT_BORDER : 0x00000000);
+        btn.textColor().setArgb(isSelected ? ShopTheme.TEXT_GOLD : ShopTheme.TEXT_SECONDARY);
+        if (btn instanceof CategoryButton catBtn) {
+            if (catBtn.getLabel() != null) {
+                catBtn.getLabel()
+                        .color()
+                        .setArgb(isSelected ? ShopTheme.TEXT_GOLD : ShopTheme.TEXT_SECONDARY);
             }
-        } else {
-            btn.background().setArgb(ShopTheme.BG_CARD);
-            btn.borderColor().setArgb(ShopTheme.BORDER_SUBTLE);
-            btn.textColor().setArgb(ShopTheme.TEXT_PRIMARY);
-            if (btn instanceof CategoryButton catBtn) {
-                if (catBtn.getLabel() != null) {
-                    catBtn.getLabel().color().setArgb(ShopTheme.TEXT_PRIMARY);
-                }
-                if (catBtn.getAccentIndicator() != null) {
-                    catBtn.getAccentIndicator().background().setArgb(0x00000000);
-                }
-                if (catBtn.getCountLabel() != null) {
-                    catBtn.getCountLabel().color().setArgb(ShopTheme.TEXT_MUTED);
+            if (catBtn.getAccentIndicator() != null) {
+                catBtn.getAccentIndicator()
+                        .background()
+                        .setArgb(isSelected ? ShopTheme.GOLD_PRIMARY : 0x00000000);
+            }
+            Label count = catBtn.getCountLabel();
+            if (count != null) {
+                count.color().setArgb(isSelected ? ShopTheme.TEXT_GOLD : ShopTheme.TEXT_MUTED);
+                if (count.parent() instanceof Box pill) {
+                    pill.background()
+                            .setArgb(
+                                    isSelected
+                                            ? ShopTheme.withAlpha(ShopTheme.GOLD_PRIMARY, 0.2f)
+                                            : ShopTheme.BG_PILL);
                 }
             }
         }
@@ -627,18 +649,10 @@ public class ShopRootPanel implements ShopScreenElement {
         itemsGrid.columns(filtered.isEmpty() ? 1 : 3);
 
         if (filtered.isEmpty()) {
-            VBox emptyBox = new VBox();
-            emptyBox.layout(
-                    s ->
-                            s.alignSelf(Align.CENTER)
-                                    .alignItems(Align.CENTER)
-                                    .padding(28.0f));
-            Label emptyLbl = new Label(I18n.get("shop.ui.root.empty"));
-            emptyLbl.color().setArgb(ShopTheme.TEXT_MUTED);
-            emptyBox.addChild(emptyLbl);
-            itemsGrid.addChild(emptyBox);
+            itemsGrid.addChild(createEmptyState());
         } else {
             List<ShopOffer> liveOffers = new ArrayList<>();
+            int cardIndex = 0;
             for (CatalogItemModel item : filtered) {
                 ShopCatalogElement card =
                         new ShopCatalogElement(
@@ -646,6 +660,7 @@ public class ShopRootPanel implements ShopScreenElement {
                                 item.isFavorite(),
                                 c -> context().openModal(new ShopPurchaseModal(c, context())));
                 card.attachTooltips(overlay);
+                card.playEnterAnimation(cardIndex++);
                 currentCards.add(card);
                 itemsGrid.addChild(card);
                 if (item.offer != null) liveOffers.add(item.offer);
@@ -655,6 +670,103 @@ public class ShopRootPanel implements ShopScreenElement {
         if (context instanceof ShopScreen shopScreen) {
             shopScreen.syncOfferCount();
         }
+    }
+
+    /**
+     * @return true when a search query or a narrowing filter hides part of the catalog.
+     */
+    public boolean hasActiveFilters() {
+        return !currentSearchQuery.isEmpty() || discountsOnly || affordableOnly;
+    }
+
+    /** Clears the search query and narrowing filters while keeping the selected category. */
+    public void clearFilters() {
+        this.currentSearchQuery = "";
+        this.discountsOnly = false;
+        this.affordableOnly = false;
+        refreshOffers();
+    }
+
+    /**
+     * Builds the empty catalog placeholder: an illustrated icon, a title, a hint and, when filters
+     * hide offers, a reset action.
+     *
+     * @return placeholder spanning the whole grid row.
+     */
+    private Widget createEmptyState() {
+        boolean filtersActive = hasActiveFilters();
+        VBox emptyBox = new VBox();
+        emptyBox.layout(
+                s ->
+                        s.gridColumn(1, 3)
+                                .alignSelf(Align.CENTER)
+                                .alignItems(Align.CENTER)
+                                .justifyContent(Justify.CENTER)
+                                .padding(32.0f, 28.0f)
+                                .gap(6.0f));
+
+        HBox iconHalo = new HBox();
+        ShopStyles.surface(
+                iconHalo, ShopTheme.BG_SURFACE, ShopTheme.BORDER_SUBTLE, 22.0f);
+        iconHalo.layout(
+                s ->
+                        s.fixed(44.0f, 44.0f)
+                                .alignItems(Align.CENTER)
+                                .justifyContent(Justify.CENTER)
+                                .margin(0.0f, 0.0f, 0.0f, 4.0f)
+                                .flexNone());
+        ShopItemWidget icon =
+                new ShopItemWidget(
+                        new ItemStack(filtersActive ? Items.SPYGLASS : Items.CHEST), 24.0f);
+        icon.layout(s -> s.fixed(24.0f, 24.0f).flexNone());
+        iconHalo.addChild(icon);
+        emptyBox.addChild(iconHalo);
+
+        Label title =
+                new Label(
+                        I18n.get(
+                                filtersActive
+                                        ? "shop.ui.root.empty"
+                                        : "shop.ui.root.empty.category_title"));
+        title.color().setArgb(ShopTheme.TEXT_PRIMARY);
+        emptyBox.addChild(title);
+
+        Label hint =
+                new Label(
+                        I18n.get(
+                                filtersActive
+                                        ? "shop.ui.root.empty.hint_filters"
+                                        : "shop.ui.root.empty.hint_category"));
+        hint.color().setArgb(ShopTheme.TEXT_MUTED);
+        emptyBox.addChild(hint);
+
+        if (filtersActive) {
+            Button reset = new Button(I18n.get("shop.ui.root.empty.reset"));
+            ShopStyles.togglePill(reset, true, ShopTheme.GOLD_PRIMARY);
+            reset.textPadding(10.0f, 2.0f);
+            reset.layout(s -> s.height(20.0f).margin(0.0f, 4.0f, 0.0f, 0.0f).flexNone());
+            reset.onClick(
+                    event -> {
+                        // Defer: resetting rebuilds the grid that owns this button.
+                        Minecraft mc = Minecraft.getInstance();
+                        Runnable action =
+                                () -> {
+                                    if (context instanceof ShopScreen shopScreen) {
+                                        shopScreen.resetFilters();
+                                    } else {
+                                        clearFilters();
+                                    }
+                                };
+                        if (mc == null) action.run();
+                        //? if >=26.1 {
+                        /*else mc.schedule(action);
+                        *///?} else {
+                        else mc.tell(action);
+                        //?}
+                    });
+            emptyBox.addChild(reset);
+        }
+        return emptyBox;
     }
 
     private void fetchServerPricesAsync(List<ShopOffer> offers) {

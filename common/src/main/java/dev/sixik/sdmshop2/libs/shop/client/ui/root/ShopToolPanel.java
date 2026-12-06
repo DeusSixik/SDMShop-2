@@ -11,6 +11,7 @@ import dev.sixik.sdmshop2.libs.shop.client.ui.editor.ShopEditorState;
 import dev.sixik.sdmshop2.libs.shop.client.ui.editor.ShopExistingSessionModal;
 import dev.sixik.sdmshop2.libs.shop.client.ui.theme.ShopStyles;
 import dev.sixik.sdmshop2.libs.shop.client.ui.theme.ShopTheme;
+import dev.sixik.sdmshop2.libs.shop.client.ui.widgets.ShopItemWidget;
 import dev.sixik.sdmshop2.utils.ShopUtils;
 import dev.sixik.unigui.api.layout.Align;
 import dev.sixik.unigui.api.layout.FlexDirection;
@@ -19,6 +20,7 @@ import dev.sixik.unigui.api.widget.Widget;
 import dev.sixik.unigui.widgets.containers.Box;
 import dev.sixik.unigui.widgets.containers.HBox;
 import dev.sixik.unigui.widgets.containers.PanelWidget;
+import dev.sixik.unigui.widgets.containers.VBox;
 import dev.sixik.unigui.widgets.display.Label;
 import dev.sixik.unigui.widgets.feedback.OverlayLayer;
 import dev.sixik.unigui.widgets.feedback.Tooltip;
@@ -28,6 +30,8 @@ import dev.sixik.unigui.widgets.interaction.SearchField;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.resources.language.I18n;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
 
 import org.jetbrains.annotations.Nullable;
 
@@ -88,9 +92,9 @@ public class ShopToolPanel implements ShopScreenElement {
                         style.flexDirection(FlexDirection.ROW)
                                 .alignItems(Align.CENTER)
                                 .justifyContent(Justify.SPACE_BETWEEN)
-                                .padding(4.0f, 8.0f)
-                                .gap(8.0f)
-                                .height(34.0f)
+                                .padding(8.0f, 4.0f)
+                                .gap(10.0f)
+                                .height(36.0f)
                                 .flexNone());
 
         // --- Left: Brand title + optional Admin Edit ---
@@ -98,20 +102,32 @@ public class ShopToolPanel implements ShopScreenElement {
         leftGroup.layout(style -> style.alignItems(Align.CENTER).gap(8.0f).flexNone());
 
         HBox brandBadge = new HBox();
-        brandBadge.layout(style -> style.alignItems(Align.CENTER).gap(5.0f).flexNone());
-        Box accentBar = new Box();
-        accentBar.themeEnabled(false);
-        accentBar.boxVisualEnabled(true);
-        accentBar.backgroundVisible(true);
-        accentBar.background().setArgb(ShopTheme.GOLD_PRIMARY);
-        accentBar.borderVisible(false);
-        accentBar.radius(1.5f);
-        accentBar.layout(style -> style.fixed(3.0f, 14.0f).flexNone());
+        brandBadge.layout(style -> style.alignItems(Align.CENTER).gap(7.0f).flexNone());
 
+        // Логотип: золотая плашка с иконкой изумруда
+        HBox logo = new HBox();
+        ShopStyles.surface(logo, ShopTheme.GOLD_SUBTLE_BG, ShopTheme.GOLD_SOFT_BORDER, ShopTheme.RADIUS_BUTTON);
+        logo.layout(
+                style ->
+                        style.fixed(24.0f, 24.0f)
+                                .alignItems(Align.CENTER)
+                                .justifyContent(Justify.CENTER)
+                                .flexNone());
+        ShopItemWidget logoItem = new ShopItemWidget(new ItemStack(Items.EMERALD), 16.0f);
+        logoItem.layout(style -> style.fixed(16.0f, 16.0f).flexNone());
+        logo.addChild(logoItem);
+
+        VBox titleStack = new VBox();
+        titleStack.layout(style -> style.gap(1.0f).minWidth(92.0f).flexNone());
         Label shopTitle = new Label(I18n.get("shop.ui.header.title"));
         shopTitle.color().setArgb(ShopTheme.TEXT_GOLD);
-        brandBadge.addChild(accentBar);
-        brandBadge.addChild(shopTitle);
+        offerCountLabel = new Label(I18n.get("shop.ui.header.offers", "0"));
+        offerCountLabel.color().setArgb(ShopTheme.TEXT_MUTED);
+        titleStack.addChild(shopTitle);
+        titleStack.addChild(offerCountLabel);
+
+        brandBadge.addChild(logo);
+        brandBadge.addChild(titleStack);
         leftGroup.addChild(brandBadge);
 
         Minecraft mc = Minecraft.getInstance();
@@ -132,7 +148,7 @@ public class ShopToolPanel implements ShopScreenElement {
         searchInput.placeholder(I18n.get("shop.ui.tool_panel.search.placeholder"));
         searchInput.searchChangeDebounceSeconds(0.05f);
         searchInput.layout(
-                style -> style.height(22.0f).minWidth(120.0f).maxWidth(260.0f).flexGrow(1.0f));
+                style -> style.height(22.0f).minWidth(120.0f).maxWidth(320.0f).flexGrow(1.0f));
         searchInput.onSearchChanged(e -> uiContext.search(e.newQuery()));
         searchInput.onTextChanged(e -> uiContext.search(e.newText()));
 
@@ -156,23 +172,9 @@ public class ShopToolPanel implements ShopScreenElement {
                 affordableBtn,
                 I18n.get("shop.ui.tool_panel.filter.affordable"));
 
-        Box countPill = new Box();
-        ShopStyles.surface(countPill, ShopTheme.BG_INPUT, ShopTheme.BORDER_SLOT, ShopTheme.RADIUS_BUTTON);
-        countPill.layout(
-                style ->
-                        style.height(22.0f)
-                                .padding(6.0f, 0.0f)
-                                .alignItems(Align.CENTER)
-                                .justifyContent(Justify.CENTER)
-                                .flexNone());
-        offerCountLabel = new Label("0");
-        offerCountLabel.color().setArgb(ShopTheme.TEXT_MUTED);
-        countPill.addChild(offerCountLabel);
-
         rightGroup.addChild(favBtn);
         rightGroup.addChild(discountBtn);
         rightGroup.addChild(affordableBtn);
-        rightGroup.addChild(countPill);
 
         toolbar.addChild(leftGroup);
         toolbar.addChild(searchInput);
@@ -242,9 +244,20 @@ public class ShopToolPanel implements ShopScreenElement {
         if (offerCountLabel == null) return;
         String text =
                 filtered == total
-                        ? String.valueOf(total)
-                        : (filtered + " / " + total);
+                        ? I18n.get("shop.ui.header.offers", String.valueOf(total))
+                        : I18n.get(
+                                "shop.ui.header.offers_filtered",
+                                String.valueOf(filtered),
+                                String.valueOf(total));
         offerCountLabel.text(text);
+        offerCountLabel.color().setArgb(filtered == total ? ShopTheme.TEXT_MUTED : ShopTheme.TEXT_GOLD);
+    }
+
+    /** Clears the search field and switches the narrowing filter pills off. */
+    public void resetFilters() {
+        if (searchInput != null) searchInput.clear();
+        setDiscountsActive(false);
+        setAffordableActive(false);
     }
 
     private Button createToolButton(String text) {
@@ -260,7 +273,7 @@ public class ShopToolPanel implements ShopScreenElement {
         Button btn = new Button(label);
         ShopStyles.togglePill(btn, active, accentArgb);
         btn.textPadding(0.0f, 0.0f);
-        btn.layout(style -> style.fixed(22.0f, 22.0f).flexNone());
+        btn.layout(style -> style.fixed(24.0f, 22.0f).flexNone());
         return btn;
     }
 

@@ -10,16 +10,22 @@ import dev.sixik.sdmshop2.libs.shop.client.ui.api.ShopRenderElement;
 import dev.sixik.sdmshop2.libs.shop.client.ui.assets.ShopIcons;
 import dev.sixik.sdmshop2.libs.shop.client.ui.editor.ShopEditorScreen;
 import dev.sixik.sdmshop2.libs.shop.client.ui.editor.ShopEditorState;
+import dev.sixik.sdmshop2.libs.shop.client.ui.theme.ShopEffects;
 import dev.sixik.sdmshop2.libs.shop.client.ui.theme.ShopStyles;
 import dev.sixik.sdmshop2.libs.shop.client.ui.theme.ShopTheme;
 import dev.sixik.sdmshop2.libs.shop.client.ui.widgets.ShopBadge;
 import dev.sixik.sdmshop2.libs.shop.client.ui.widgets.ShopComponentPanel;
 import dev.sixik.sdmshop2.libs.shop.client.ui.widgets.ShopContentButton;
+import dev.sixik.sdmshop2.libs.shop.client.ui.widgets.ShopPrimaryButton;
 import dev.sixik.sdmshop2.libs.shop.client.ui.widgets.ShopRenderWidgets;
 import dev.sixik.sdmshop2.libs.shop.client.ui.widgets.ShopWidgetTooltip;
 import dev.sixik.sdmshop2.libs.shop.components.api.CostComponent;
 import dev.sixik.sdmshop2.libs.shop.limiter.ShopLimiters;
 import dev.sixik.sdmshop2.libs.shop.network.ShopNetworkManager;
+import dev.sixik.unigui.api.animation.AnimationEasing;
+import dev.sixik.unigui.api.animation.TransitionSpec;
+import dev.sixik.unigui.api.core.FrameContext;
+import dev.sixik.unigui.api.core.InvalidationFlags;
 import dev.sixik.unigui.api.event.EventPhase;
 import dev.sixik.unigui.api.event.PointerEnteredEvent;
 import dev.sixik.unigui.api.event.PointerExitedEvent;
@@ -31,6 +37,9 @@ import dev.sixik.unigui.api.layout.Align;
 import dev.sixik.unigui.api.layout.Alignment;
 import dev.sixik.unigui.api.layout.Justify;
 import dev.sixik.unigui.api.layout.Overflow;
+import dev.sixik.unigui.api.math.RectView;
+import dev.sixik.unigui.api.render.DrawScope;
+import dev.sixik.unigui.api.render.RenderContext;
 import dev.sixik.unigui.api.widget.Visibility;
 import dev.sixik.unigui.api.widget.Widget;
 import dev.sixik.unigui.widgets.containers.Box;
@@ -101,7 +110,13 @@ public class ShopCatalogElement extends LinearBox implements ShopOfferView {
     private float lastClickRootY = -1.0f;
     private boolean cardPressed = false;
     private boolean hovered = false;
-    private Button buyBtn;
+    private ShopPrimaryButton buyBtn;
+
+    /** Price chip of the active payment group; tinted when the player cannot pay. */
+    private @Nullable HBox currentPricePanel;
+
+    /** Animated hover amount in [0, 1] driving shadow depth and the golden glow. */
+    private float hoverAmount = 0.0f;
 
     public ShopCatalogElement(
             ShopOffer offer, @Nullable Consumer<ShopCatalogElement> onOpenPurchase) {
@@ -207,8 +222,9 @@ public class ShopCatalogElement extends LinearBox implements ShopOfferView {
 
         ShopStyles.surface(
                 this, ShopTheme.BG_CARD, ShopTheme.BORDER_SUBTLE, ShopTheme.RADIUS_CARD);
-        spacing(4.0f);
-        layout(style -> style.minHeight(124.0f).flexNone().padding(7.0f, 8.0f));
+        spacing(5.0f);
+        layout(style -> style.minHeight(124.0f).flexNone().padding(8.0f, 8.0f));
+        mouseCursor(MouseCursor.POINTER);
 
         on(
                 PointerEnteredEvent.TYPE,
@@ -291,7 +307,7 @@ public class ShopCatalogElement extends LinearBox implements ShopOfferView {
         Separator separator = new Separator();
         separator.orientation(Orientation.HORIZONTAL);
         separator.thickness(1);
-        separator.color().setArgb(ShopTheme.BORDER_SLOT);
+        separator.color().setArgb(ShopTheme.BORDER_SEPARATOR);
         separator.layout(
                 style -> style.widthPercent(100).height(1).verticalAlignment(Alignment.CENTER));
 
@@ -354,7 +370,7 @@ public class ShopCatalogElement extends LinearBox implements ShopOfferView {
         header.addChild(headerMeta);
 
         // --- 2. Витрина наград (утопленная область) ---
-        Box showcaseWell = new Box();
+        Box showcaseWell = new ShowcaseWell();
         ShopStyles.surface(
                 showcaseWell, ShopTheme.BG_SLOT, ShopTheme.BORDER_SEPARATOR, ShopTheme.RADIUS_SLOT);
         showcaseWell.layout(style -> style.widthPercent(100.0f).minWidth(0.0f).padding(3.0f).flexNone());
@@ -378,14 +394,11 @@ public class ShopCatalogElement extends LinearBox implements ShopOfferView {
         pricesBox.layout(
                 style -> style.alignItems(Align.CENTER).gap(3.0f).minWidth(0.0f).flexGrow(1.0f));
 
-        buyBtn = new Button(Component.translatable("shop.ui.offer_element.button.buy").getString());
-        buyBtn.themeEnabled(false);
-        buyBtn.boxVisualEnabled(true);
-        buyBtn.backgroundVisible(true);
-        buyBtn.focusRingVisible(false);
-        buyBtn.mouseCursor(MouseCursor.POINTER);
-        buyBtn.textPadding(9.0f, 2.0f);
-        buyBtn.layout(style -> style.minHeight(19.0f).minWidth(40.0f).flexNone());
+        buyBtn =
+                new ShopPrimaryButton(
+                        Component.translatable("shop.ui.offer_element.button.buy").getString());
+        buyBtn.textPadding(10.0f, 2.0f);
+        buyBtn.layout(style -> style.minHeight(19.0f).minWidth(44.0f).flexNone());
         buyBtn.onClick(
                 event -> {
                     if (ShopEditorState.get().isEditorMode()) {
@@ -410,13 +423,13 @@ public class ShopCatalogElement extends LinearBox implements ShopOfferView {
         refreshPrices();
     }
 
-    private static Box createHeaderPill(String text, int bgArgb, int borderArgb, int textArgb) {
-        Box pill = new Box();
-        ShopStyles.surface(pill, bgArgb, borderArgb, ShopTheme.RADIUS_BADGE);
+    private static HBox createHeaderPill(String text, int bgArgb, int borderArgb, int textArgb) {
+        HBox pill = new HBox();
+        ShopStyles.surface(pill, bgArgb, borderArgb, ShopTheme.RADIUS_PILL);
         pill.layout(
                 style ->
                         style.height(13.0f)
-                                .padding(4.0f, 0.0f)
+                                .padding(5.0f, 0.0f)
                                 .alignItems(Align.CENTER)
                                 .justifyContent(Justify.CENTER)
                                 .flexNone());
@@ -446,18 +459,96 @@ public class ShopCatalogElement extends LinearBox implements ShopOfferView {
 
     /** Applies the card surface for the current selected/hovered state. */
     private void applyCardChrome() {
+        int bg;
+        int border;
         if (selected) {
-            background().setArgb(ShopTheme.BG_CARD_HOVER);
-            borderColor().setArgb(ShopTheme.GOLD_PRIMARY);
+            bg = ShopTheme.BG_CARD_HOVER;
+            border = ShopTheme.GOLD_PRIMARY;
             borderWidth(ShopTheme.BORDER_WIDTH_ACCENT);
         } else if (hovered) {
-            background().setArgb(ShopTheme.BG_CARD_HOVER);
-            borderColor().setArgb(ShopTheme.BORDER_CARD_HOVER);
+            bg = ShopTheme.BG_CARD_HOVER;
+            border = ShopTheme.BORDER_CARD_HOVER;
             borderWidth(ShopTheme.BORDER_WIDTH_THIN);
         } else {
-            background().setArgb(ShopTheme.BG_CARD);
-            borderColor().setArgb(ShopTheme.BORDER_SUBTLE);
+            bg = ShopTheme.BG_CARD;
+            border = ShopTheme.BORDER_SUBTLE;
             borderWidth(ShopTheme.BORDER_WIDTH_THIN);
+        }
+        TransitionSpec spec = TransitionSpec.of(ShopTheme.ANIM_FAST, AnimationEasing.EASE_OUT);
+        animateBackgroundColor(ShopTheme.color(bg), spec);
+        animateBorderColor(ShopTheme.color(border), spec);
+    }
+
+    /**
+     * Plays the staggered fade-in used when the catalog grid is rebuilt.
+     *
+     * @param index position of the card in the grid; later cards fade in slightly slower.
+     */
+    public void playEnterAnimation(int index) {
+        opacity(0.0f);
+        float duration = ShopTheme.ANIM_FAST + Math.min(index, 12) * 0.018f;
+        animateOpacity(1.0f, TransitionSpec.of(duration, AnimationEasing.EASE_OUT));
+    }
+
+    /** Eases the hover amount towards the pointer state each frame. */
+    @Override
+    public void tick(FrameContext frame) {
+        super.tick(frame);
+        float target = (hovered || selected) ? 1.0f : 0.0f;
+        if (hoverAmount != target) {
+            float dt = frame == null || frame.deltaSeconds() <= 0.0f ? 1.0f / 60.0f : frame.deltaSeconds();
+            float step = dt / ShopTheme.ANIM_NORMAL;
+            hoverAmount =
+                    target > hoverAmount
+                            ? Math.min(target, hoverAmount + step)
+                            : Math.max(target, hoverAmount - step);
+            invalidate(InvalidationFlags.VISUAL);
+        }
+    }
+
+    /** Draws the soft elevation shadow and hover glow beneath the card, then its top highlight. */
+    @Override
+    protected void renderSurface(RenderContext context) {
+        RectView b = layoutBounds();
+        DrawScope draw = new DrawScope(context, transform(), b);
+        float r = radius();
+        float t = hoverAmount;
+        ShopEffects.shadow(
+                draw, b.x(), b.y(), b.width(), b.height(), r, ShopTheme.SHADOW, 3.0f + 2.0f * t, 1.0f + t);
+        if (t > 0.01f) {
+            ShopEffects.shadow(
+                    draw,
+                    b.x(),
+                    b.y(),
+                    b.width(),
+                    b.height(),
+                    r,
+                    ShopTheme.withAlpha(ShopTheme.GOLD_GLOW, t),
+                    3.0f,
+                    0.0f);
+        }
+        super.renderSurface(context);
+        ShopEffects.topHighlight(draw, b.x(), b.y(), b.width(), r, ShopTheme.HIGHLIGHT_TOP);
+    }
+
+    /** Recessed product showcase with a soft golden spotlight behind the rewards. */
+    private static final class ShowcaseWell extends Box {
+        @Override
+        protected void renderSurface(RenderContext context) {
+            super.renderSurface(context);
+            RectView b = layoutBounds();
+            if (b.width() <= 4.0f || b.height() <= 4.0f) return;
+            DrawScope draw = new DrawScope(context, transform(), b);
+            float radius = Math.min(b.width(), b.height()) * 0.5f;
+            ShopEffects.radialGlow(
+                    draw,
+                    b.x() + b.width() * 0.5f,
+                    b.y() + b.height() * 0.5f,
+                    radius,
+                    ShopTheme.SHOWCASE_GLOW,
+                    9);
+            ShopEffects.topHighlight(
+                    draw, b.x(), b.y(), b.width(), ShopTheme.RADIUS_SLOT, 0x0AFFFFFF);
         }
     }
 
@@ -583,7 +674,7 @@ public class ShopCatalogElement extends LinearBox implements ShopOfferView {
         HBox left = new HBox();
         left.layout(style -> style.alignItems(Align.CENTER).gap(3.0f).flexNone());
 
-        Box checkContainer = new Box();
+        HBox checkContainer = new HBox();
         checkContainer.layout(
                 style ->
                         style.fixed(12.0f, 12.0f)
@@ -729,6 +820,7 @@ public class ShopCatalogElement extends LinearBox implements ShopOfferView {
         costPanels.clear();
         pricesBox.clearChildren();
 
+        currentPricePanel = null;
         if (costGroups.isEmpty()) {
             syncDynamicPromoBadge(null);
             updateBuyButtonState();
@@ -746,14 +838,15 @@ public class ShopCatalogElement extends LinearBox implements ShopOfferView {
         List<CostEntry> costs = currentGroup.costs();
         HBox pricePanel = new HBox();
         ShopStyles.surface(
-                pricePanel, ShopTheme.BG_SLOT, ShopTheme.BORDER_SLOT, ShopTheme.RADIUS_SLOT);
+                pricePanel, ShopTheme.BG_SLOT, ShopTheme.BORDER_SLOT, ShopTheme.RADIUS_PILL);
         pricePanel.layout(
                 style ->
                         style.minHeight(19.0f)
                                 .alignItems(Align.CENTER)
-                                .padding(5.0f, 1.0f)
+                                .padding(6.0f, 1.0f)
                                 .gap(3.0f)
                                 .flexNone());
+        currentPricePanel = pricePanel;
 
         for (int i = 0; i < costs.size(); i++) {
             if (i > 0) {
@@ -1076,17 +1169,15 @@ public class ShopCatalogElement extends LinearBox implements ShopOfferView {
 
     private void applyBuyBtnVisual(boolean affordable) {
         if (buyBtn == null) return;
-        buyBtn.background().setArgb(affordable ? ShopTheme.BUY_BG : ShopTheme.BUY_BG_DISABLED);
-        buyBtn.hoverBackground()
-                .setArgb(affordable ? ShopTheme.BUY_BG_HOVER : ShopTheme.BG_CARD_HOVER);
-        buyBtn.pressedBackground()
-                .setArgb(affordable ? ShopTheme.BUY_BG_PRESSED : ShopTheme.BG_INPUT);
-        buyBtn.borderVisible(true);
-        buyBtn.borderColor()
-                .setArgb(affordable ? ShopTheme.GOLD_PRIMARY : ShopTheme.BORDER_SLOT);
-        buyBtn.borderWidth(ShopTheme.BORDER_WIDTH_THIN);
-        buyBtn.radius(ShopTheme.RADIUS_BUTTON);
-        buyBtn.textColor().setArgb(affordable ? ShopTheme.TEXT_GOLD : ShopTheme.TEXT_SECONDARY);
+        buyBtn.primary(affordable);
+        if (currentPricePanel != null) {
+            currentPricePanel
+                    .background()
+                    .setArgb(affordable ? ShopTheme.BG_SLOT : ShopTheme.DANGER_BG);
+            currentPricePanel
+                    .borderColor()
+                    .setArgb(affordable ? ShopTheme.BORDER_SLOT : ShopTheme.DANGER_SOFT_BORDER);
+        }
     }
 
     public boolean canPlayerPurchase(@Nullable Player player) {

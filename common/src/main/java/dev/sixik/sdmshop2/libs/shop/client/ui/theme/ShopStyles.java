@@ -47,7 +47,22 @@ public final class ShopStyles {
         button.pressedBackground().setArgb(ShopTheme.GOLD_MUTED);
         button.textColor().setArgb(ShopTheme.TEXT_PRIMARY);
         button.focusRingVisible(false);
+        button.mouseCursor(dev.sixik.unigui.api.input.MouseCursor.POINTER);
         return button;
+    }
+
+    /**
+     * Creates a muted section caption used above sidebar lists.
+     *
+     * @param text caption text.
+     * @param colorArgb ARGB text color.
+     * @return configured label.
+     */
+    public static dev.sixik.unigui.widgets.display.Label caption(String text, int colorArgb) {
+        dev.sixik.unigui.widgets.display.Label label =
+                new dev.sixik.unigui.widgets.display.Label(text);
+        label.color().setArgb(colorArgb);
+        return label;
     }
 
     /**
@@ -59,14 +74,15 @@ public final class ShopStyles {
      * @return the styled button.
      */
     public static Button togglePill(Button button, boolean active, int accentArgb) {
-        int bg = active ? ShopTheme.BG_CARD_HOVER : ShopTheme.BG_PILL;
-        int hoverBg = active ? ShopTheme.BG_CARD_HOVER : ShopTheme.BG_CARD;
-        int border = active ? accentArgb : ShopTheme.BORDER_SUBTLE;
+        int bg = active ? ShopTheme.withAlpha(accentArgb, 0.18f) : ShopTheme.BG_PILL;
+        int hoverBg = active ? ShopTheme.withAlpha(accentArgb, 0.28f) : ShopTheme.BG_CARD_HOVER;
+        int border = active ? ShopTheme.withAlpha(accentArgb, 0.75f) : ShopTheme.BORDER_SUBTLE;
         int text = active ? accentArgb : ShopTheme.TEXT_SECONDARY;
         surface(button, bg, border, ShopTheme.RADIUS_BUTTON);
         button.hoverBackground().setArgb(hoverBg);
         button.pressedBackground().setArgb(ShopTheme.BG_INPUT);
         button.textColor().setArgb(text);
+        button.mouseCursor(dev.sixik.unigui.api.input.MouseCursor.POINTER);
         button.focusRingVisible(false);
         return button;
     }
@@ -89,6 +105,9 @@ public final class ShopStyles {
         input.radius(ShopTheme.RADIUS_BUTTON);
         input.textColor().setArgb(ShopTheme.TEXT_PRIMARY);
         input.placeholderColor().setArgb(ShopTheme.TEXT_MUTED);
+        input.focusBorderColor().setArgb(ShopTheme.GOLD_PRIMARY);
+        input.hoverBorderColor().setArgb(ShopTheme.BORDER_HOVER);
+        input.caretColor().setArgb(ShopTheme.GOLD_HOVER);
         input.textPaddingX(6.0f);
         return input;
     }

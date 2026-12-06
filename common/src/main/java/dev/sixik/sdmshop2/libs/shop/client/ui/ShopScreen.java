@@ -95,10 +95,10 @@ public final class ShopScreen implements ShopUiContext, AutoCloseable {
             backdrop.borderVisible(false);
             backdrop.layout(style -> style.fill().padding(8.0f));
 
-            VBox shell = new VBox();
+            ShellBox shell = new ShellBox();
             ShopStyles.surface(
                     shell, ShopTheme.BG_SHELL, ShopTheme.BORDER_SUBTLE, ShopTheme.RADIUS_MODAL);
-            shell.layout(style -> style.fill().padding(6.0f).gap(6.0f));
+            shell.layout(style -> style.fill().padding(7.0f).gap(7.0f));
             backdrop.addChild(shell);
 
             overlay = new OverlayLayer(backdrop);
@@ -160,6 +160,35 @@ public final class ShopScreen implements ShopUiContext, AutoCloseable {
         toolPanel.setAffordableActive(active);
         toolPanel.updateOfferCount(rootPanel.getFilteredOfferCount(), rootPanel.getTotalOfferCount());
         return active;
+    }
+
+    /**
+     * Clears the search query and narrowing filters in both the toolbar and the catalog, keeping
+     * the selected category.
+     */
+    public void resetFilters() {
+        toolPanel.resetFilters();
+        rootPanel.clearFilters();
+        toolPanel.updateOfferCount(rootPanel.getFilteredOfferCount(), rootPanel.getTotalOfferCount());
+    }
+
+    /** Window shell with a soft drop shadow separating it from the world behind. */
+    private static final class ShellBox extends dev.sixik.unigui.widgets.containers.LinearBox {
+        ShellBox() {
+            super(dev.sixik.unigui.widgets.core.Orientation.VERTICAL);
+        }
+
+        @Override
+        protected void renderSurface(dev.sixik.unigui.api.render.RenderContext context) {
+            dev.sixik.unigui.api.math.RectView b = layoutBounds();
+            dev.sixik.unigui.api.render.DrawScope draw =
+                    new dev.sixik.unigui.api.render.DrawScope(context, transform(), b);
+            dev.sixik.sdmshop2.libs.shop.client.ui.theme.ShopEffects.shadow(
+                    draw, b.x(), b.y(), b.width(), b.height(), radius(), 0x99000000, 6.0f, 2.0f);
+            super.renderSurface(context);
+            dev.sixik.sdmshop2.libs.shop.client.ui.theme.ShopEffects.topHighlight(
+                    draw, b.x(), b.y(), b.width(), radius(), ShopTheme.HIGHLIGHT_TOP);
+        }
     }
 
     /** Synchronizes the toolbar offer count after external catalog refreshes. */
