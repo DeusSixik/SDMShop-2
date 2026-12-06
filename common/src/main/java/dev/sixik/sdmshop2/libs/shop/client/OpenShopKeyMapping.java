@@ -20,7 +20,7 @@ public final class OpenShopKeyMapping extends KeyMapping {
     public OpenShopKeyMapping() {
         //? if >=26.3 {
         /*super("key.sdmshop2.open_shop", InputConstants.Type.KEYBOARD, InputConstants.KEY_B, CATEGORY);
-        *///?} else {
+         *///?} else {
         super("key.sdmshop2.open_shop", InputConstants.Type.KEYSYM, InputConstants.KEY_B, CATEGORY);
         //?}
     }

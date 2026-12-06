@@ -9,7 +9,6 @@ import dev.sixik.sdmshop2.libs.shop.client.ui.theme.ShopTheme;
 import dev.sixik.unigui.api.screen.UniScreen;
 import dev.sixik.unigui.widgets.containers.VBox;
 import dev.sixik.unigui.widgets.feedback.OverlayLayer;
-
 import org.jetbrains.annotations.Nullable;
 
 import java.util.ArrayList;
@@ -18,27 +17,43 @@ import java.util.List;
 import java.util.Objects;
 import java.util.function.Function;
 
-/** One shop window with its own widgets, filters, overlays and lifecycle. */
+/**
+ * One shop window with its own widgets, filters, overlays and lifecycle.
+ */
 public final class ShopScreen implements ShopUiContext, AutoCloseable {
-    /** Catalog belonging to this window. */
+    /**
+     * Catalog belonging to this window.
+     */
     private final ShopRootPanel rootPanel = new ShopRootPanel(this);
 
-    /** Toolbar belonging to this window. */
+    /**
+     * Toolbar belonging to this window.
+     */
     private final ShopToolPanel toolPanel = new ShopToolPanel(this);
 
-    /** Contributions in mounting order. */
+    /**
+     * Contributions in mounting order.
+     */
     private final List<ShopScreenElement> elements = new ArrayList<>();
 
-    /** Root overlay while mounted. */
+    /**
+     * Root overlay while mounted.
+     */
     private @Nullable OverlayLayer overlay;
 
-    /** Lazily initialized backend screen. */
+    /**
+     * Lazily initialized backend screen.
+     */
     private @Nullable UniScreen screen;
 
-    /** Prevents reusing disposed widgets. */
+    /**
+     * Prevents reusing disposed widgets.
+     */
     private boolean disposed;
 
-    /** Creates a window containing the standard toolbar and catalog. */
+    /**
+     * Creates a window containing the standard toolbar and catalog.
+     */
     public ShopScreen() {
         this(List.of());
     }
@@ -119,32 +134,42 @@ public final class ShopScreen implements ShopUiContext, AutoCloseable {
         return screen;
     }
 
-    /** Opens this window through the installed UniGUI backend. */
+    /**
+     * Opens this window through the installed UniGUI backend.
+     */
     public void open() {
         createScreen().openGui();
     }
 
-    /** {@inheritDoc} */
+    /**
+     * {@inheritDoc}
+     */
     @Override
     public @Nullable OverlayLayer overlay() {
         return overlay;
     }
 
-    /** {@inheritDoc} */
+    /**
+     * {@inheritDoc}
+     */
     @Override
     public void search(String query) {
         rootPanel.setSearchQuery(query);
         toolPanel.updateOfferCount(rootPanel.getFilteredOfferCount(), rootPanel.getTotalOfferCount());
     }
 
-    /** {@inheritDoc} */
+    /**
+     * {@inheritDoc}
+     */
     @Override
     public void toggleFavorites() {
         toolPanel.setFavoritesActive(rootPanel.toggleFavoritesFirst());
         toolPanel.updateOfferCount(rootPanel.getFilteredOfferCount(), rootPanel.getTotalOfferCount());
     }
 
-    /** {@inheritDoc} */
+    /**
+     * {@inheritDoc}
+     */
     @Override
     public boolean toggleDiscountsOnly() {
         boolean active = rootPanel.toggleDiscountsOnly();
@@ -153,7 +178,9 @@ public final class ShopScreen implements ShopUiContext, AutoCloseable {
         return active;
     }
 
-    /** {@inheritDoc} */
+    /**
+     * {@inheritDoc}
+     */
     @Override
     public boolean toggleAffordableOnly() {
         boolean active = rootPanel.toggleAffordableOnly();
@@ -172,31 +199,16 @@ public final class ShopScreen implements ShopUiContext, AutoCloseable {
         toolPanel.updateOfferCount(rootPanel.getFilteredOfferCount(), rootPanel.getTotalOfferCount());
     }
 
-    /** Window shell with a soft drop shadow separating it from the world behind. */
-    private static final class ShellBox extends dev.sixik.unigui.widgets.containers.LinearBox {
-        ShellBox() {
-            super(dev.sixik.unigui.widgets.core.Orientation.VERTICAL);
-        }
-
-        @Override
-        protected void renderSurface(dev.sixik.unigui.api.render.RenderContext context) {
-            dev.sixik.unigui.api.math.RectView b = layoutBounds();
-            dev.sixik.unigui.api.render.DrawScope draw =
-                    new dev.sixik.unigui.api.render.DrawScope(context, transform(), b);
-            dev.sixik.sdmshop2.libs.shop.client.ui.theme.ShopEffects.shadow(
-                    draw, b.x(), b.y(), b.width(), b.height(), radius(), 0x99000000, 6.0f, 2.0f);
-            super.renderSurface(context);
-            dev.sixik.sdmshop2.libs.shop.client.ui.theme.ShopEffects.topHighlight(
-                    draw, b.x(), b.y(), b.width(), radius(), ShopTheme.HIGHLIGHT_TOP);
-        }
-    }
-
-    /** Synchronizes the toolbar offer count after external catalog refreshes. */
+    /**
+     * Synchronizes the toolbar offer count after external catalog refreshes.
+     */
     public void syncOfferCount() {
         toolPanel.updateOfferCount(rootPanel.getFilteredOfferCount(), rootPanel.getTotalOfferCount());
     }
 
-    /** Releases this tree once; invoked when the backend closes its GUI. */
+    /**
+     * Releases this tree once; invoked when the backend closes its GUI.
+     */
     @Override
     public void close() {
         if (disposed) return;
@@ -223,14 +235,42 @@ public final class ShopScreen implements ShopUiContext, AutoCloseable {
         if (failure != null) throw failure;
     }
 
-    /** Reusable configuration that creates independent contributions per window. */
+    /**
+     * Window shell with a soft drop shadow separating it from the world behind.
+     */
+    private static final class ShellBox extends dev.sixik.unigui.widgets.containers.LinearBox {
+        ShellBox() {
+            super(dev.sixik.unigui.widgets.core.Orientation.VERTICAL);
+        }
+
+        @Override
+        protected void renderSurface(dev.sixik.unigui.api.render.RenderContext context) {
+            dev.sixik.unigui.api.math.RectView b = layoutBounds();
+            dev.sixik.unigui.api.render.DrawScope draw =
+                    new dev.sixik.unigui.api.render.DrawScope(context, transform(), b);
+            dev.sixik.sdmshop2.libs.shop.client.ui.theme.ShopEffects.shadow(
+                    draw, b.x(), b.y(), b.width(), b.height(), radius(), 0x99000000, 6.0f, 2.0f);
+            super.renderSurface(context);
+            dev.sixik.sdmshop2.libs.shop.client.ui.theme.ShopEffects.topHighlight(
+                    draw, b.x(), b.y(), b.width(), radius(), ShopTheme.HIGHLIGHT_TOP);
+        }
+    }
+
+    /**
+     * Reusable configuration that creates independent contributions per window.
+     */
     public static final class Builder {
-        /** Factories in registration order. */
+        /**
+         * Factories in registration order.
+         */
         private final List<Function<ShopUiContext, ShopScreenElement>> factories =
                 new ArrayList<>();
 
-        /** Creates an empty contribution list. */
-        private Builder() {}
+        /**
+         * Creates an empty contribution list.
+         */
+        private Builder() {
+        }
 
         /**
          * Registers an element factory.

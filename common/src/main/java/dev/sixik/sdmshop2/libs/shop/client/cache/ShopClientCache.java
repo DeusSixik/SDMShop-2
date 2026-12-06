@@ -1,9 +1,7 @@
 package dev.sixik.sdmshop2.libs.shop.client.cache;
 
-import dev.sixik.sdmshop2.utils.McCompat;
-
-import dev.sixik.sdmshop2.libs.platform.loader.PlatformHooks;
 import dev.sixik.sdmshop2.libs.platform.SDMPlatform;
+import dev.sixik.sdmshop2.libs.platform.loader.PlatformHooks;
 import dev.sixik.sdmshop2.libs.shop.base.ObjectIdGetter;
 import dev.sixik.sdmshop2.libs.shop.base.ShopEntity;
 import dev.sixik.sdmshop2.libs.shop.base.ShopInstance;
@@ -16,8 +14,8 @@ import dev.sixik.sdmshop2.libs.shop.components.api.ShopComponentCategory;
 import dev.sixik.sdmshop2.libs.shop.components.misc.NameComponent;
 import dev.sixik.sdmshop2.libs.shop.components.utils.ShopComponentsUtils;
 import dev.sixik.sdmshop2.libs.shop.editor.ShopEditSession;
+import dev.sixik.sdmshop2.utils.McCompat;
 import it.unimi.dsi.fastutil.objects.ObjectList;
-import net.minecraft.client.resources.language.I18n;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import org.jetbrains.annotations.Nullable;
@@ -32,6 +30,9 @@ public final class ShopClientCache {
     private static final AtomicBoolean SHUTDOWN_HOOK_REGISTERED = new AtomicBoolean();
 
     private static volatile ClientCache cache;
+
+    private ShopClientCache() {
+    }
 
     public static void setCache(@Nullable ClientCache newCache) {
         synchronized (ShopClientCache.class) {
@@ -266,8 +267,5 @@ public final class ShopClientCache {
         }
 
         Runtime.getRuntime().addShutdownHook(new Thread(ShopClientCache::saveNow, "SDMShop2 Client Cache Shutdown"));
-    }
-
-    private ShopClientCache() {
     }
 }

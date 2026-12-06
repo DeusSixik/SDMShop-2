@@ -18,7 +18,9 @@ public final class SDMShopClientKeybinds {
     private SDMShopClientKeybinds() {
     }
 
-    /** Вызывается клиентской точкой входа лоадера. */
+    /**
+     * Вызывается клиентской точкой входа лоадера.
+     */
     public static void init() {
         if (initialized) {
             return;

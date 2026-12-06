@@ -17,7 +17,6 @@ import dev.sixik.unigui.api.layout.Align;
 import dev.sixik.unigui.api.layout.FlexDirection;
 import dev.sixik.unigui.api.layout.Justify;
 import dev.sixik.unigui.api.widget.Widget;
-import dev.sixik.unigui.widgets.containers.Box;
 import dev.sixik.unigui.widgets.containers.HBox;
 import dev.sixik.unigui.widgets.containers.PanelWidget;
 import dev.sixik.unigui.widgets.containers.VBox;
@@ -26,28 +25,40 @@ import dev.sixik.unigui.widgets.feedback.OverlayLayer;
 import dev.sixik.unigui.widgets.feedback.Tooltip;
 import dev.sixik.unigui.widgets.interaction.Button;
 import dev.sixik.unigui.widgets.interaction.SearchField;
-
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.resources.language.I18n;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
-
 import org.jetbrains.annotations.Nullable;
 
 import java.util.ArrayList;
 import java.util.List;
 
-/** Top shop toolbar with brand title, search input, filter pills, and admin edit button. */
+/**
+ * Top shop toolbar with brand title, search input, filter pills, and admin edit button.
+ */
 public class ShopToolPanel implements ShopScreenElement {
-    /** Actions and overlays of the owning window; null uses the compatibility facade. */
+    /**
+     * Actions and overlays of the owning window; null uses the compatibility facade.
+     */
     private final ShopUiContext context;
-
-    /** Creates a standalone panel using the default window actions. */
+    private final List<Tooltip> tooltips = new ArrayList<>();
+    private @Nullable Button editBtn;
+    private Button favBtn;
+    private Button discountBtn;
+    private Button affordableBtn;
+    private Label offerCountLabel;
+    private SearchField searchInput;
+    private boolean favoritesActive = false;
+    private boolean discountsActive = false;
+    private boolean affordableActive = false;
+    /**
+     * Creates a standalone panel using the default window actions.
+     */
     public ShopToolPanel() {
         this(null);
     }
-
     /**
      * Creates a panel for a specific window.
      *
@@ -60,17 +71,6 @@ public class ShopToolPanel implements ShopScreenElement {
     private ShopUiContext context() {
         return context != null ? context : ShopScreenController.context();
     }
-
-    private @Nullable Button editBtn;
-    private Button favBtn;
-    private Button discountBtn;
-    private Button affordableBtn;
-    private Label offerCountLabel;
-    private SearchField searchInput;
-    private boolean favoritesActive = false;
-    private boolean discountsActive = false;
-    private boolean affordableActive = false;
-    private final List<Tooltip> tooltips = new ArrayList<>();
 
     @Override
     public Widget initWidget(PanelWidget root) {
@@ -206,11 +206,19 @@ public class ShopToolPanel implements ShopScreenElement {
         }
     }
 
+    public boolean isFavoritesActive() {
+        return favoritesActive;
+    }
+
     public void setFavoritesActive(boolean active) {
         this.favoritesActive = active;
         if (favBtn != null) {
             ShopStyles.togglePill(favBtn, active, ShopTheme.GOLD_PRIMARY);
         }
+    }
+
+    public boolean isDiscountsActive() {
+        return discountsActive;
     }
 
     public void setDiscountsActive(boolean active) {
@@ -220,6 +228,10 @@ public class ShopToolPanel implements ShopScreenElement {
         }
     }
 
+    public boolean isAffordableActive() {
+        return affordableActive;
+    }
+
     public void setAffordableActive(boolean active) {
         this.affordableActive = active;
         if (affordableBtn != null) {
@@ -227,33 +239,25 @@ public class ShopToolPanel implements ShopScreenElement {
         }
     }
 
-    public boolean isFavoritesActive() {
-        return favoritesActive;
-    }
-
-    public boolean isDiscountsActive() {
-        return discountsActive;
-    }
-
-    public boolean isAffordableActive() {
-        return affordableActive;
-    }
-
-    /** Updates the visible catalog counter pill. */
+    /**
+     * Updates the visible catalog counter pill.
+     */
     public void updateOfferCount(int filtered, int total) {
         if (offerCountLabel == null) return;
         String text =
                 filtered == total
                         ? I18n.get("shop.ui.header.offers", String.valueOf(total))
                         : I18n.get(
-                                "shop.ui.header.offers_filtered",
-                                String.valueOf(filtered),
-                                String.valueOf(total));
+                        "shop.ui.header.offers_filtered",
+                        String.valueOf(filtered),
+                        String.valueOf(total));
         offerCountLabel.text(text);
         offerCountLabel.color().setArgb(filtered == total ? ShopTheme.TEXT_MUTED : ShopTheme.TEXT_GOLD);
     }
 
-    /** Clears the search field and switches the narrowing filter pills off. */
+    /**
+     * Clears the search field and switches the narrowing filter pills off.
+     */
     public void resetFilters() {
         if (searchInput != null) searchInput.clear();
         setDiscountsActive(false);

@@ -68,6 +68,10 @@ dependencies {
     compileOnly "org.mongodb:mongodb-driver-sync:${mongodb_version}"
     compileOnly "com.github.ben-manes.caffeine:caffeine:${caffeine_version}"
     compileOnly "com.github.DeusSixik.UniGui:unigui-core:v${unigui_version}"
+    // UniGUI Editor Toolkit (EditorShell, EditorHierarchy, InspectorComponent, EditorStyles) — каркас редактора магазина.
+    // Отдельным модом он не является: лоадерные jar'ы UniGui (unigui-<loader>-<mc>) уже содержат его классы,
+    // поэтому в рантайм лоадеров и в зависимости модов его не добавляем (иначе на Forge/NeoForge был бы split package).
+    compileOnly "com.github.DeusSixik.UniGui:unigui-editor:v${unigui_version}"
 
     // Правки POM-ов, которые иначе ломают резолв (в том числе синхронизацию IDEA, где резолвятся все конфигурации).
     components.all { details ->

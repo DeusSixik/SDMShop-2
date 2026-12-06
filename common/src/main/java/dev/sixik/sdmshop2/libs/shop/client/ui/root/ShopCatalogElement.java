@@ -2,23 +2,14 @@ package dev.sixik.sdmshop2.libs.shop.client.ui.root;
 
 import dev.sixik.sdmshop2.libs.shop.base.ShopOffer;
 import dev.sixik.sdmshop2.libs.shop.client.cache.ShopClientCache;
-import dev.sixik.sdmshop2.libs.shop.client.ui.api.ShopCatalogItem;
-import dev.sixik.sdmshop2.libs.shop.client.ui.api.ShopOfferPresentation;
-import dev.sixik.sdmshop2.libs.shop.client.ui.api.ShopOfferView;
-import dev.sixik.sdmshop2.libs.shop.client.ui.api.ShopPurchasePolicy;
-import dev.sixik.sdmshop2.libs.shop.client.ui.api.ShopRenderElement;
+import dev.sixik.sdmshop2.libs.shop.client.ui.api.*;
 import dev.sixik.sdmshop2.libs.shop.client.ui.assets.ShopIcons;
 import dev.sixik.sdmshop2.libs.shop.client.ui.editor.ShopEditorScreen;
 import dev.sixik.sdmshop2.libs.shop.client.ui.editor.ShopEditorState;
 import dev.sixik.sdmshop2.libs.shop.client.ui.theme.ShopEffects;
 import dev.sixik.sdmshop2.libs.shop.client.ui.theme.ShopStyles;
 import dev.sixik.sdmshop2.libs.shop.client.ui.theme.ShopTheme;
-import dev.sixik.sdmshop2.libs.shop.client.ui.widgets.ShopBadge;
-import dev.sixik.sdmshop2.libs.shop.client.ui.widgets.ShopComponentPanel;
-import dev.sixik.sdmshop2.libs.shop.client.ui.widgets.ShopContentButton;
-import dev.sixik.sdmshop2.libs.shop.client.ui.widgets.ShopPrimaryButton;
-import dev.sixik.sdmshop2.libs.shop.client.ui.widgets.ShopRenderWidgets;
-import dev.sixik.sdmshop2.libs.shop.client.ui.widgets.ShopWidgetTooltip;
+import dev.sixik.sdmshop2.libs.shop.client.ui.widgets.*;
 import dev.sixik.sdmshop2.libs.shop.components.api.CostComponent;
 import dev.sixik.sdmshop2.libs.shop.limiter.ShopLimiters;
 import dev.sixik.sdmshop2.libs.shop.network.ShopNetworkManager;
@@ -26,11 +17,7 @@ import dev.sixik.unigui.api.animation.AnimationEasing;
 import dev.sixik.unigui.api.animation.TransitionSpec;
 import dev.sixik.unigui.api.core.FrameContext;
 import dev.sixik.unigui.api.core.InvalidationFlags;
-import dev.sixik.unigui.api.event.EventPhase;
-import dev.sixik.unigui.api.event.PointerEnteredEvent;
-import dev.sixik.unigui.api.event.PointerExitedEvent;
-import dev.sixik.unigui.api.event.PointerPressedEvent;
-import dev.sixik.unigui.api.event.PointerReleasedEvent;
+import dev.sixik.unigui.api.event.*;
 import dev.sixik.unigui.api.input.MouseCursor;
 import dev.sixik.unigui.api.input.PointerButton;
 import dev.sixik.unigui.api.layout.Align;
@@ -42,11 +29,7 @@ import dev.sixik.unigui.api.render.DrawScope;
 import dev.sixik.unigui.api.render.RenderContext;
 import dev.sixik.unigui.api.widget.Visibility;
 import dev.sixik.unigui.api.widget.Widget;
-import dev.sixik.unigui.widgets.containers.Box;
-import dev.sixik.unigui.widgets.containers.HBox;
-import dev.sixik.unigui.widgets.containers.LinearBox;
-import dev.sixik.unigui.widgets.containers.ScrollView;
-import dev.sixik.unigui.widgets.containers.VBox;
+import dev.sixik.unigui.widgets.containers.*;
 import dev.sixik.unigui.widgets.core.Orientation;
 import dev.sixik.unigui.widgets.display.ImageView;
 import dev.sixik.unigui.widgets.display.Label;
@@ -55,13 +38,11 @@ import dev.sixik.unigui.widgets.feedback.ContextMenu;
 import dev.sixik.unigui.widgets.feedback.OverlayLayer;
 import dev.sixik.unigui.widgets.feedback.Tooltip;
 import dev.sixik.unigui.widgets.interaction.Button;
-
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.resources.language.I18n;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
-
 import org.jetbrains.annotations.Nullable;
 
 import java.util.*;
@@ -72,51 +53,55 @@ import java.util.function.Consumer;
  * pricing display, favorite action, and payment-group selection.
  */
 public class ShopCatalogElement extends LinearBox implements ShopOfferView {
-    /** Fixed product viewport height in logical UI pixels (fits 2 rows of bundle slots cleanly). */
+    /**
+     * Fixed product viewport height in logical UI pixels (fits 2 rows of bundle slots cleanly).
+     */
     public static final float PRODUCT_VIEWPORT_HEIGHT = 60.0f;
 
     private final @Nullable ShopOffer offer;
     private final @Nullable UUID offerUuid;
     private final String title;
 
-    /** Component-driven presentation shared as factories, never as widget instances. */
+    /**
+     * Component-driven presentation shared as factories, never as widget instances.
+     */
     private final ShopCatalogItem presentation;
-
-    private ShopComponentPanel componentPanel;
-    private VBox separatorRow;
-    private @Nullable Widget dynamicPromoBadge;
     private final List<ShopComponentPanel> costPanels = new ArrayList<>();
     private final List<CostGroup> costGroups;
     private final Map<String, Map<CostComponent, Double>> serverPricesByGroup = new HashMap<>();
-
+    private final List<ShopComponentPanel> paymentTooltipPanels = new ArrayList<>();
+    private final List<Tooltip> headerTooltips = new ArrayList<>();
+    private final List<ShopComponentPanel> activeDropdownPanels = new ArrayList<>();
+    private ShopComponentPanel componentPanel;
+    private VBox separatorRow;
+    private @Nullable Widget dynamicPromoBadge;
     private boolean favorite;
     private boolean selected = false;
     private boolean showFavorite = true;
     private Button favoriteButton;
     private ImageView favoriteIcon;
     private @Nullable Consumer<ShopCatalogElement> onOpenPurchase;
-
-    /** Actual overlay hosting the component tree's nested item tooltips and switcher hints. */
+    /**
+     * Actual overlay hosting the component tree's nested item tooltips and switcher hints.
+     */
     private @Nullable OverlayLayer tooltipOverlay;
-
     private @Nullable ShopWidgetTooltip paymentTooltip;
-    private final List<ShopComponentPanel> paymentTooltipPanels = new ArrayList<>();
-    private final List<Tooltip> headerTooltips = new ArrayList<>();
-
     private int activeCostGroupIndex = 0;
     private HBox pricesBox;
-
     private float lastClickRootX = -1.0f;
     private float lastClickRootY = -1.0f;
     private boolean cardPressed = false;
     private boolean hovered = false;
     private ShopPrimaryButton buyBtn;
-
-    /** Price chip of the active payment group; tinted when the player cannot pay. */
+    /**
+     * Price chip of the active payment group; tinted when the player cannot pay.
+     */
     private @Nullable HBox currentPricePanel;
-
-    /** Animated hover amount in [0, 1] driving shadow depth and the golden glow. */
+    /**
+     * Animated hover amount in [0, 1] driving shadow depth and the golden glow.
+     */
     private float hoverAmount = 0.0f;
+    private @Nullable ContextMenu activeCostDropdown = null;
 
     public ShopCatalogElement(
             ShopOffer offer, @Nullable Consumer<ShopCatalogElement> onOpenPurchase) {
@@ -203,8 +188,8 @@ public class ShopCatalogElement extends LinearBox implements ShopOfferView {
     /**
      * Creates a card from component factories without restricting the rendered widget types.
      *
-     * @param presentation offer presentation containing component factories and payment groups.
-     * @param favorite initial favorite state.
+     * @param presentation   offer presentation containing component factories and payment groups.
+     * @param favorite       initial favorite state.
      * @param onOpenPurchase purchase or selection action; null disables the action.
      */
     public ShopCatalogElement(
@@ -264,6 +249,90 @@ public class ShopCatalogElement extends LinearBox implements ShopOfferView {
                     applyCardChrome();
                 });
         initChildren();
+    }
+
+    private static HBox createHeaderPill(String text, int bgArgb, int borderArgb, int textArgb) {
+        HBox pill = new HBox();
+        ShopStyles.surface(pill, bgArgb, borderArgb, ShopTheme.RADIUS_PILL);
+        pill.layout(
+                style ->
+                        style.height(13.0f)
+                                .padding(5.0f, 0.0f)
+                                .alignItems(Align.CENTER)
+                                .justifyContent(Justify.CENTER)
+                                .flexNone());
+        Label lbl = new Label(text);
+        lbl.color().setArgb(textArgb);
+        pill.addChild(lbl);
+        return pill;
+    }
+
+    private static boolean hasBadgeInHost(Widget host) {
+        if (host instanceof ShopBadge) return true;
+        for (Widget child : host.children()) {
+            if (hasBadgeInHost(child)) return true;
+        }
+        return false;
+    }
+
+    private static float getWidgetScreenX(Widget widget) {
+        float x = 0.0f;
+        Widget cur = widget;
+        while (cur != null) {
+            if (cur instanceof OverlayLayer) break;
+            x += cur.layoutBounds().x();
+            if (cur instanceof ScrollView sv) {
+                x -= sv.scrollX();
+            }
+            cur = cur.parent();
+        }
+        return x;
+    }
+
+    private static float getWidgetScreenY(Widget widget) {
+        float y = 0.0f;
+        Widget cur = widget;
+        while (cur != null) {
+            if (cur instanceof OverlayLayer) break;
+            y += cur.layoutBounds().y();
+            if (cur instanceof ScrollView sv) {
+                y -= sv.scrollY();
+            }
+            cur = cur.parent();
+        }
+        return y;
+    }
+
+    public static String formatCostGroupTitle(CostGroup group, int index) {
+        return ShopOfferPresentation.formatCostGroupTitle(group, index);
+    }
+
+    public static String resolveTitle(ShopOffer offer) {
+        return ShopOfferPresentation.resolveTitle(offer);
+    }
+
+    public static List<ItemStack> resolveRewardItems(ShopOffer offer) {
+        return ShopOfferPresentation.resolveRewardItems(offer);
+    }
+
+    public static List<CostGroup> resolveCostGroups(ShopOffer offer) {
+        return ShopOfferPresentation.resolveCostGroups(offer);
+    }
+
+    public static CostEntry resolveCostEntry(CostComponent cost) {
+        return ShopOfferPresentation.resolveCostEntry(cost);
+    }
+
+    public static double resolveDiscount(ShopOffer offer) {
+        return ShopOfferPresentation.resolveDiscount(offer);
+    }
+
+    public static String formatAmount(double amount) {
+        return ShopOfferPresentation.formatAmount(amount);
+    }
+
+    public static double checkCostBalance(CostEntry cost, @Nullable Player player) {
+        return ShopPurchasePolicy.checkCostBalance(cost, player);
     }
 
     private boolean isInteractiveControl(@Nullable Widget target) {
@@ -423,23 +492,9 @@ public class ShopCatalogElement extends LinearBox implements ShopOfferView {
         refreshPrices();
     }
 
-    private static HBox createHeaderPill(String text, int bgArgb, int borderArgb, int textArgb) {
-        HBox pill = new HBox();
-        ShopStyles.surface(pill, bgArgb, borderArgb, ShopTheme.RADIUS_PILL);
-        pill.layout(
-                style ->
-                        style.height(13.0f)
-                                .padding(5.0f, 0.0f)
-                                .alignItems(Align.CENTER)
-                                .justifyContent(Justify.CENTER)
-                                .flexNone());
-        Label lbl = new Label(text);
-        lbl.color().setArgb(textArgb);
-        pill.addChild(lbl);
-        return pill;
-    }
-
-    /** Releases tooltips and the payment menu owned by this card. */
+    /**
+     * Releases tooltips and the payment menu owned by this card.
+     */
     @Override
     public void dispose() {
         detachTooltips(tooltipOverlay);
@@ -457,7 +512,9 @@ public class ShopCatalogElement extends LinearBox implements ShopOfferView {
         applyCardChrome();
     }
 
-    /** Applies the card surface for the current selected/hovered state. */
+    /**
+     * Applies the card surface for the current selected/hovered state.
+     */
     private void applyCardChrome() {
         int bg;
         int border;
@@ -490,7 +547,9 @@ public class ShopCatalogElement extends LinearBox implements ShopOfferView {
         animateOpacity(1.0f, TransitionSpec.of(duration, AnimationEasing.EASE_OUT));
     }
 
-    /** Eases the hover amount towards the pointer state each frame. */
+    /**
+     * Eases the hover amount towards the pointer state each frame.
+     */
     @Override
     public void tick(FrameContext frame) {
         super.tick(frame);
@@ -506,7 +565,9 @@ public class ShopCatalogElement extends LinearBox implements ShopOfferView {
         }
     }
 
-    /** Draws the soft elevation shadow and hover glow beneath the card, then its top highlight. */
+    /**
+     * Draws the soft elevation shadow and hover glow beneath the card, then its top highlight.
+     */
     @Override
     protected void renderSurface(RenderContext context) {
         RectView b = layoutBounds();
@@ -529,27 +590,6 @@ public class ShopCatalogElement extends LinearBox implements ShopOfferView {
         }
         super.renderSurface(context);
         ShopEffects.topHighlight(draw, b.x(), b.y(), b.width(), r, ShopTheme.HIGHLIGHT_TOP);
-    }
-
-    /** Recessed product showcase with a soft golden spotlight behind the rewards. */
-    private static final class ShowcaseWell extends Box {
-        @Override
-        protected void renderSurface(RenderContext context) {
-            super.renderSurface(context);
-            RectView b = layoutBounds();
-            if (b.width() <= 4.0f || b.height() <= 4.0f) return;
-            DrawScope draw = new DrawScope(context, transform(), b);
-            float radius = Math.min(b.width(), b.height()) * 0.5f;
-            ShopEffects.radialGlow(
-                    draw,
-                    b.x() + b.width() * 0.5f,
-                    b.y() + b.height() * 0.5f,
-                    radius,
-                    ShopTheme.SHOWCASE_GLOW,
-                    9);
-            ShopEffects.topHighlight(
-                    draw, b.x(), b.y(), b.width(), ShopTheme.RADIUS_SLOT, 0x0AFFFFFF);
-        }
     }
 
     public @Nullable UUID getOfferUuid() {
@@ -716,15 +756,15 @@ public class ShopCatalogElement extends LinearBox implements ShopOfferView {
         return row;
     }
 
+    public boolean isFavorite() {
+        return favorite;
+    }
+
     public void setFavorite(boolean favorite) {
         this.favorite = favorite;
         if (favoriteIcon != null) {
             favoriteIcon.texture(favorite ? ShopIcons.STAR_FULL : ShopIcons.STAR_EMPTY);
         }
-    }
-
-    public boolean isFavorite() {
-        return favorite;
     }
 
     public boolean isShowFavorite() {
@@ -774,6 +814,12 @@ public class ShopCatalogElement extends LinearBox implements ShopOfferView {
         return activeCostGroupIndex;
     }
 
+    public void setActiveCostGroupIndex(int activeCostGroupIndex) {
+        this.activeCostGroupIndex =
+                Math.max(0, Math.min(activeCostGroupIndex, costGroups.size() - 1));
+        refreshPrices();
+    }
+
     public HBox getPricesBox() {
         return pricesBox;
     }
@@ -797,7 +843,7 @@ public class ShopCatalogElement extends LinearBox implements ShopOfferView {
 
     /**
      * @return current unit prices for the supplied payment group, combining server overrides and
-     *     safe client promo evaluation.
+     * safe client promo evaluation.
      */
     public Map<CostComponent, Double> getEffectiveUnitPrices(String groupId) {
         String key = groupId == null ? "" : groupId;
@@ -805,12 +851,6 @@ public class ShopCatalogElement extends LinearBox implements ShopOfferView {
         Player player = mc != null ? mc.player : null;
         return ShopOfferPresentation.resolveUnitPrices(
                 offer, player, key, serverPricesByGroup.get(key));
-    }
-
-    public void setActiveCostGroupIndex(int activeCostGroupIndex) {
-        this.activeCostGroupIndex =
-                Math.max(0, Math.min(activeCostGroupIndex, costGroups.size() - 1));
-        refreshPrices();
     }
 
     public void refreshPrices() {
@@ -906,7 +946,7 @@ public class ShopCatalogElement extends LinearBox implements ShopOfferView {
     private ShopComponentPanel buildCostWidget(
             CostEntry cost, Map<CostComponent, Double> unitPrices) {
         CostComponent comp = cost.component();
-        if (comp != null && ShopOfferPresentation.isStandardCostComponent(comp)) {
+        if (ShopOfferPresentation.isStandardCostComponent(comp)) {
             double base = comp.getBaseAmount();
             double actual = unitPrices.getOrDefault(comp, base);
             if (Math.abs(actual - base) > 1e-6) {
@@ -953,24 +993,16 @@ public class ShopCatalogElement extends LinearBox implements ShopOfferView {
         separatorRow.insertChild(insertIndex, badge);
     }
 
-    private static boolean hasBadgeInHost(Widget host) {
-        if (host instanceof ShopBadge) return true;
-        for (Widget child : host.children()) {
-            if (hasBadgeInHost(child)) return true;
-        }
-        return false;
-    }
-
     private void stylePaymentSwitchButton(Button btn, int currentGroupIdx) {
         Minecraft mc = Minecraft.getInstance();
         Player player = mc != null ? mc.player : null;
         boolean currentAffordable =
                 player == null
                         || ShopPurchasePolicy.canAffordGroup(
-                                costGroups.get(currentGroupIdx),
-                                player,
-                                getEffectiveUnitPrices(costGroups.get(currentGroupIdx).groupId()),
-                                1);
+                        costGroups.get(currentGroupIdx),
+                        player,
+                        getEffectiveUnitPrices(costGroups.get(currentGroupIdx).groupId()),
+                        1);
         boolean anotherAffordable = false;
         if (!currentAffordable && player != null) {
             for (int i = 0; i < costGroups.size(); i++) {
@@ -995,18 +1027,8 @@ public class ShopCatalogElement extends LinearBox implements ShopOfferView {
         btn.layout(s -> s.height(19.0f).flexNone().margin(0.0f, 1.0f));
     }
 
-    private @Nullable ContextMenu activeCostDropdown = null;
-    private final List<ShopComponentPanel> activeDropdownPanels = new ArrayList<>();
-
     private void detachDropdownTooltips(@Nullable OverlayLayer layer) {
         for (ShopComponentPanel panel : activeDropdownPanels) panel.attachTooltips(null);
-    }
-
-    /** Payment row with decorative content and one pointer target. */
-    public static class CostOptionButton extends ShopContentButton {
-        public CostOptionButton(Widget content) {
-            super(content);
-        }
     }
 
     private void openCostGroupsDropdown(Button triggerBtn) {
@@ -1072,8 +1094,8 @@ public class ShopCatalogElement extends LinearBox implements ShopOfferView {
                 lastClickRootY >= 0.0f
                         ? lastClickRootY
                         : (getWidgetScreenY(triggerBtn)
-                                + triggerBtn.layoutBounds().height()
-                                + 2.0f);
+                        + triggerBtn.layoutBounds().height()
+                        + 2.0f);
         lastClickRootX = -1.0f;
         lastClickRootY = -1.0f;
         menu.openAt(openX, openY);
@@ -1089,66 +1111,7 @@ public class ShopCatalogElement extends LinearBox implements ShopOfferView {
             current = current.parent();
         }
         OverlayLayer editorOverlay = ShopEditorScreen.getActiveOverlay();
-        if (editorOverlay != null) {
-            return editorOverlay;
-        }
-        return null;
-    }
-
-    private static float getWidgetScreenX(Widget widget) {
-        float x = 0.0f;
-        Widget cur = widget;
-        while (cur != null) {
-            if (cur instanceof OverlayLayer) break;
-            x += cur.layoutBounds().x();
-            if (cur instanceof ScrollView sv) {
-                x -= sv.scrollX();
-            }
-            cur = cur.parent();
-        }
-        return x;
-    }
-
-    private static float getWidgetScreenY(Widget widget) {
-        float y = 0.0f;
-        Widget cur = widget;
-        while (cur != null) {
-            if (cur instanceof OverlayLayer) break;
-            y += cur.layoutBounds().y();
-            if (cur instanceof ScrollView sv) {
-                y -= sv.scrollY();
-            }
-            cur = cur.parent();
-        }
-        return y;
-    }
-
-    public static String formatCostGroupTitle(CostGroup group, int index) {
-        return ShopOfferPresentation.formatCostGroupTitle(group, index);
-    }
-
-    public static String resolveTitle(ShopOffer offer) {
-        return ShopOfferPresentation.resolveTitle(offer);
-    }
-
-    public static List<ItemStack> resolveRewardItems(ShopOffer offer) {
-        return ShopOfferPresentation.resolveRewardItems(offer);
-    }
-
-    public static List<CostGroup> resolveCostGroups(ShopOffer offer) {
-        return ShopOfferPresentation.resolveCostGroups(offer);
-    }
-
-    public static CostEntry resolveCostEntry(CostComponent cost) {
-        return ShopOfferPresentation.resolveCostEntry(cost);
-    }
-
-    public static double resolveDiscount(ShopOffer offer) {
-        return ShopOfferPresentation.resolveDiscount(offer);
-    }
-
-    public static String formatAmount(double amount) {
-        return ShopOfferPresentation.formatAmount(amount);
+        return editorOverlay;
     }
 
     public void updateBuyButtonState() {
@@ -1185,13 +1148,41 @@ public class ShopCatalogElement extends LinearBox implements ShopOfferView {
                 costGroups.isEmpty()
                         ? ""
                         : costGroups
-                                .get(Math.min(Math.max(0, activeCostGroupIndex), costGroups.size() - 1))
-                                .groupId();
+                        .get(Math.min(Math.max(0, activeCostGroupIndex), costGroups.size() - 1))
+                        .groupId();
         return ShopPurchasePolicy.canPurchase(
                 offer, costGroups, activeCostGroupIndex, player, getEffectiveUnitPrices(groupId));
     }
 
-    public static double checkCostBalance(CostEntry cost, @Nullable Player player) {
-        return ShopPurchasePolicy.checkCostBalance(cost, player);
+    /**
+     * Recessed product showcase with a soft golden spotlight behind the rewards.
+     */
+    private static final class ShowcaseWell extends Box {
+        @Override
+        protected void renderSurface(RenderContext context) {
+            super.renderSurface(context);
+            RectView b = layoutBounds();
+            if (b.width() <= 4.0f || b.height() <= 4.0f) return;
+            DrawScope draw = new DrawScope(context, transform(), b);
+            float radius = Math.min(b.width(), b.height()) * 0.5f;
+            ShopEffects.radialGlow(
+                    draw,
+                    b.x() + b.width() * 0.5f,
+                    b.y() + b.height() * 0.5f,
+                    radius,
+                    ShopTheme.SHOWCASE_GLOW,
+                    9);
+            ShopEffects.topHighlight(
+                    draw, b.x(), b.y(), b.width(), ShopTheme.RADIUS_SLOT, 0x0AFFFFFF);
+        }
+    }
+
+    /**
+     * Payment row with decorative content and one pointer target.
+     */
+    public static class CostOptionButton extends ShopContentButton {
+        public CostOptionButton(Widget content) {
+            super(content);
+        }
     }
 }

@@ -1,25 +1,27 @@
 package dev.sixik.sdmshop2.libs.shop.client.ui.widgets;
 
-import dev.sixik.sdmshop2.utils.McCompat;
-
 import dev.sixik.sdmshop2.libs.shop.client.ui.api.ShopOfferView.CostEntry;
 import dev.sixik.sdmshop2.libs.shop.client.ui.theme.ShopTheme;
+import dev.sixik.sdmshop2.utils.McCompat;
 import dev.sixik.unigui.api.layout.Align;
 import dev.sixik.unigui.api.render.SimpleTextureHandle;
 import dev.sixik.unigui.api.widget.Widget;
 import dev.sixik.unigui.widgets.containers.HBox;
 import dev.sixik.unigui.widgets.display.ImageView;
 import dev.sixik.unigui.widgets.display.Label;
-
 import net.minecraft.client.resources.language.I18n;
 import net.minecraft.world.item.ItemStack;
-
 import org.jetbrains.annotations.Nullable;
 
-/** Optional building blocks for built-in components and add-ons; cards do not select these. */
+/**
+ * Optional building blocks for built-in components and add-ons; cards do not select these.
+ */
 public final class ShopRenderWidgets {
-    /** Prevents instantiation. */
-    private ShopRenderWidgets() {}
+    /**
+     * Prevents instantiation.
+     */
+    private ShopRenderWidgets() {
+    }
 
     /**
      * Creates a decorated item preview whose tooltip is managed by the containing component panel.
@@ -56,9 +58,9 @@ public final class ShopRenderWidgets {
     /**
      * Creates a rounded badge with custom surface colors.
      *
-     * @param text badge text.
+     * @param text           badge text.
      * @param backgroundArgb ARGB background fill color.
-     * @param borderArgb ARGB border color, or zero for borderless.
+     * @param borderArgb     ARGB border color, or zero for borderless.
      * @return fresh badge.
      */
     public static Widget badge(String text, int backgroundArgb, int borderArgb) {
@@ -70,7 +72,7 @@ public final class ShopRenderWidgets {
     /**
      * Creates a payment row from a component-owned icon and formatted amount.
      *
-     * @param icon arbitrary fresh icon widget, or null for text-only payment.
+     * @param icon   arbitrary fresh icon widget, or null for text-only payment.
      * @param amount displayed amount.
      * @return fresh row.
      */
@@ -85,11 +87,11 @@ public final class ShopRenderWidgets {
     /**
      * Creates a payment row displaying both a crossed-out base price and the active promo price.
      *
-     * @param icon arbitrary fresh icon widget, or null for text-only payment.
-     * @param baseAmount formatted base price before promo modifiers.
+     * @param icon         arbitrary fresh icon widget, or null for text-only payment.
+     * @param baseAmount   formatted base price before promo modifiers.
      * @param actualAmount formatted final price after promo modifiers.
-     * @param discounted true if the final price is lower than base; false if increased.
-     * @param free true if the final price is zero.
+     * @param discounted   true if the final price is lower than base; false if increased.
+     * @param free         true if the final price is zero.
      * @return fresh row.
      */
     public static Widget discountedCost(

@@ -4,31 +4,45 @@ import dev.sixik.sdmshop2.libs.shop.base.ShopOffer;
 import dev.sixik.sdmshop2.libs.shop.client.cache.ShopClientCache;
 import dev.sixik.sdmshop2.libs.shop.client.ui.widgets.ShopRenderWidgets;
 import dev.sixik.sdmshop2.libs.shop.components.misc.CatalogComponent;
-
 import net.minecraft.world.item.ItemStack;
-
 import org.jetbrains.annotations.Nullable;
 
-import java.util.*;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.UUID;
 
-/** Snapshot of catalog presentation data, independent of widget layout. */
+/**
+ * Snapshot of catalog presentation data, independent of widget layout.
+ */
 public class ShopCatalogItem implements ShopOfferView {
-    /** Source offer, or null for a standalone preview. */
+    /**
+     * Source offer, or null for a standalone preview.
+     */
     public final @Nullable ShopOffer offer;
 
-    /** Offer or preview identifier, or null for anonymous previews. */
+    /**
+     * Offer or preview identifier, or null for anonymous previews.
+     */
     public final @Nullable UUID uuid;
 
-    /** Category identifier used by the catalog query. */
+    /**
+     * Category identifier used by the catalog query.
+     */
     public final String categoryId;
 
-    /** Visible title independent of component widget layout. */
+    /**
+     * Visible title independent of component widget layout.
+     */
     public final String title;
 
-    /** Component factories, independent of widget type or reward kind. */
+    /**
+     * Component factories, independent of widget type or reward kind.
+     */
     public final List<ShopRenderElement> renderElements;
 
-    /** Alternative payment groups; each real cost supplies its own widget factory. */
+    /**
+     * Alternative payment groups; each real cost supplies its own widget factory.
+     */
     public final List<ShopOfferView.CostGroup> costGroups;
 
     /**
@@ -49,11 +63,11 @@ public class ShopCatalogItem implements ShopOfferView {
     /**
      * Adapts a legacy item-only preview to the component factory model.
      *
-     * @param uuid preview identifier.
-     * @param categoryId category filter identifier.
-     * @param title visible title.
-     * @param rewards legacy item previews.
-     * @param costGroups alternative payment groups.
+     * @param uuid            preview identifier.
+     * @param categoryId      category filter identifier.
+     * @param title           visible title.
+     * @param rewards         legacy item previews.
+     * @param costGroups      alternative payment groups.
      * @param discountPercent legacy displayed discount, in percentage points.
      * @deprecated supply arbitrary render elements using the factory-based constructor.
      */
@@ -76,11 +90,11 @@ public class ShopCatalogItem implements ShopOfferView {
     /**
      * Creates a presentation from arbitrary factories, without a server offer.
      *
-     * @param uuid preview identifier.
+     * @param uuid       preview identifier.
      * @param categoryId category filter identifier.
-     * @param title visible title.
-     * @param elements factories for arbitrary component widgets.
-     * @param costs alternative payment groups.
+     * @param title      visible title.
+     * @param elements   factories for arbitrary component widgets.
+     * @param costs      alternative payment groups.
      */
     public ShopCatalogItem(
             UUID uuid,
@@ -96,16 +110,10 @@ public class ShopCatalogItem implements ShopOfferView {
         this.costGroups = List.copyOf(costs);
     }
 
-    /** {@inheritDoc} */
-    @Override
-    public List<ShopRenderElement> getRenderElements() {
-        return renderElements;
-    }
-
     /**
      * Adapts the old item-only preview constructor to widget factories.
      *
-     * @param rewards legacy item previews.
+     * @param rewards         legacy item previews.
      * @param discountPercent legacy displayed percent, in percentage points.
      * @return independent factories; new code should supply its own render elements.
      */
@@ -122,31 +130,47 @@ public class ShopCatalogItem implements ShopOfferView {
     }
 
     /**
+     * {@inheritDoc}
+     */
+    @Override
+    public List<ShopRenderElement> getRenderElements() {
+        return renderElements;
+    }
+
+    /**
      * @return true if the offer is marked as a favorite in the client cache.
      */
     public boolean isFavorite() {
-        return uuid != null && ShopClientCache.isFavorite(uuid);
+        return ShopClientCache.isFavorite(uuid);
     }
 
-    /** {@inheritDoc} */
+    /**
+     * {@inheritDoc}
+     */
     @Override
     public String getTitle() {
         return title;
     }
 
-    /** Legacy typed accessor; rendering uses getRenderElements instead. */
+    /**
+     * Legacy typed accessor; rendering uses getRenderElements instead.
+     */
     @Deprecated
     public List<ItemStack> getRewards() {
         return offer != null ? ShopOfferPresentation.resolveRewardItems(offer) : List.of();
     }
 
-    /** {@inheritDoc} */
+    /**
+     * {@inheritDoc}
+     */
     @Override
     public List<ShopOfferView.CostGroup> getCostGroups() {
         return costGroups;
     }
 
-    /** Legacy typed accessor; rendering uses getRenderElements instead. */
+    /**
+     * Legacy typed accessor; rendering uses getRenderElements instead.
+     */
     @Deprecated
     public double getDiscountPercent() {
         return offer != null ? ShopOfferPresentation.resolveDiscount(offer) : 0;

@@ -6,21 +6,17 @@ import dev.sixik.sdmshop2.libs.shop.base.ShopInstance;
 import dev.sixik.sdmshop2.libs.shop.base.ShopOffer;
 import dev.sixik.sdmshop2.libs.shop.client.cache.ClientCache;
 import dev.sixik.sdmshop2.libs.shop.client.cache.ShopClientCache;
-import dev.sixik.sdmshop2.libs.shop.client.ui.editor.unity.UnityStyles;
 import dev.sixik.sdmshop2.libs.shop.components.misc.CatalogComponent;
 import dev.sixik.sdmshop2.libs.shop.components.misc.NameComponent;
 import dev.sixik.sdmshop2.libs.shop.editor.ShopEditSession;
 import dev.sixik.sdmshop2.libs.shop.register.ShopRegister;
 import dev.sixik.unigui.api.screen.UniScreen;
 import dev.sixik.unigui.api.widget.Widget;
-import dev.sixik.unigui.widgets.containers.HBox;
+import dev.sixik.unigui.editor.EditorPanel;
+import dev.sixik.unigui.editor.EditorShell;
+import dev.sixik.unigui.editor.style.ToolButton;
 import dev.sixik.unigui.widgets.containers.StackPanel;
-import dev.sixik.unigui.widgets.containers.VBox;
-import dev.sixik.unigui.widgets.docking.DockPane;
 import dev.sixik.unigui.widgets.docking.DockingRoot;
-import dev.sixik.unigui.widgets.feedback.ContextMenu;
-import dev.sixik.unigui.widgets.feedback.OverlayLayer;
-import dev.sixik.unigui.widgets.interaction.Button;
 import net.minecraft.resources.ResourceLocation;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.AfterEach;
@@ -29,6 +25,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
 import java.nio.file.Path;
+import java.util.HashMap;
 import java.util.Map;
 import java.util.UUID;
 
@@ -71,67 +68,51 @@ public class ShopEditorScreenTest {
         DockingRoot dockingRoot = ShopEditorScreen.getDockingRoot();
         assertNotNull(dockingRoot);
 
-        Map<String, DockPane> registry = ShopEditorScreen.getPaneRegistry();
-        assertEquals(5, registry.size());
-        assertTrue(registry.containsKey("hierarchy"));
-        assertTrue(registry.containsKey("catalog"));
-        assertTrue(registry.containsKey("category"));
-        assertTrue(registry.containsKey("money"));
-        assertTrue(registry.containsKey("inspector"));
+        EditorShell shell = ShopEditorScreen.getShell();
+        assertNotNull(shell);
+        assertEquals(ShopEditorScreen.PANEL_IDS,
+                shell.panels().stream().map(EditorPanel::id).toList());
 
-        assertNotNull(dockingRoot.findPane("hierarchy"));
-        assertNotNull(dockingRoot.findPane("catalog"));
-        assertNotNull(dockingRoot.findPane("category"));
-        assertNotNull(dockingRoot.findPane("money"));
-        assertNotNull(dockingRoot.findPane("inspector"));
+        for (String id : ShopEditorScreen.PANEL_IDS) {
+            assertNotNull(dockingRoot.findPane(id), "Pane must be open in the default layout: " + id);
+        }
     }
 
     @Test
-    void testToolbarHasFileWindowMenusAndNormalSendChangesColor() {
+    void testToolbarHasFileWindowMenusAndActions() {
         UniScreen screen = ShopEditorScreen.createScreen();
         Widget root = screen.root();
         assertTrue(root instanceof StackPanel);
+        assertNotNull(ShopEditorScreen.getActiveOverlay());
 
-        OverlayLayer overlay = ShopEditorScreen.getActiveOverlay();
-        assertNotNull(overlay);
-        Widget content = overlay.content();
-        assertTrue(content instanceof VBox);
-        VBox editorVBox = (VBox) content;
-        editorVBox.applyQueuedMutations();
-
-        Widget firstChild = editorVBox.children().get(0);
-        assertTrue(firstChild instanceof HBox, "Top toolbar should be first child");
-        HBox toolbar = (HBox) firstChild;
-        toolbar.applyQueuedMutations();
-
-        Button fileBtn = null;
-        Button windowBtn = null;
-        Button sendChangesBtn = null;
-        Button resetBtn = null;
-        Button closeBtn = null;
-
-        for (Widget w : toolbar.children()) {
-            if (w instanceof Button btn) {
-                String text = btn.text();
-                if (I18n.get("shop.ui.editor.menu.file").equals(text)) fileBtn = btn;
-                else if (I18n.get("shop.ui.editor.menu.window").equals(text)) windowBtn = btn;
-                else if (I18n.get("shop.ui.tool_panel.button.send_changes").equals(text)) sendChangesBtn = btn;
-                else if (I18n.get("shop.ui.tool_panel.button.reset_session").equals(text)) resetBtn = btn;
-                else if (I18n.get("shop.ui.common.close").equals(text)) closeBtn = btn;
-            }
+        EditorShell shell = ShopEditorScreen.getShell();
+        assertTrue(shell.context().commands().menus().contains(I18n.get("shop.ui.editor.menu.file")),
+                "Menu bar must contain the File menu");
+        assertTrue(shell.context().commands().menus().contains("Window"),
+                "Menu bar must contain the Window menu");
+        for (String id : ShopEditorScreen.PANEL_IDS) {
+            assertTrue(shell.context().commands().find("window.open." + id).isPresent(),
+                    "Window menu must open pane " + id);
         }
 
-        assertNotNull(fileBtn, "Toolbar must contain 'File' menu button");
-        assertNotNull(windowBtn, "Toolbar must contain 'Window' menu button");
-        assertNotNull(resetBtn, "Toolbar must contain 'Reset Session' button");
-        assertNotNull(closeBtn, "Toolbar must contain 'Close' button");
-        assertNotNull(sendChangesBtn, "Toolbar must contain 'Send Changes' button");
+        Map<String, ToolButton> buttons = new HashMap<>();
+        collectToolButtons(root, buttons);
+        ToolButton send = buttons.get("toolbar.file.send_changes");
+        ToolButton reset = buttons.get("toolbar.file.reset_session");
+        ToolButton close = buttons.get("toolbar.file.close");
+        assertNotNull(send, "Toolbar must contain 'Send Changes' button");
+        assertNotNull(reset, "Toolbar must contain 'Reset Session' button");
+        assertNotNull(close, "Toolbar must contain 'Close' button");
+        assertEquals(I18n.get("shop.ui.tool_panel.button.send_changes"), send.text());
+        assertEquals(I18n.get("shop.ui.tool_panel.button.reset_session"), reset.text());
+        assertEquals(I18n.get("shop.ui.common.close"), close.text());
+        assertNotNull(buttons.get("toolbar.create"), "Toolbar must contain the create (+) button");
+    }
 
-        // Verify Send Changes text color is normal TEXT_PRIMARY and NOT blue SELECTION_BLUE
-        assertEquals(UnityStyles.TEXT_PRIMARY.toArgbInt(), sendChangesBtn.textColor().toArgbInt(),
-                "Send Changes button must have normal text color (TEXT_PRIMARY)");
-        assertNotEquals(UnityStyles.SELECTION_BLUE.toArgbInt(), sendChangesBtn.textColor().toArgbInt(),
-                "Send Changes button must NOT have blue text color");
+    private static void collectToolButtons(Widget widget, Map<String, ToolButton> out) {
+        if (widget instanceof dev.sixik.unigui.widgets.containers.PanelWidget panel) panel.applyQueuedMutations();
+        if (widget instanceof ToolButton button && button.id() != null) out.put(button.id(), button);
+        for (Widget child : widget.children()) collectToolButtons(child, out);
     }
 
     @Test
@@ -166,21 +147,6 @@ public class ShopEditorScreenTest {
         // Toggle again turns it on
         ShopEditorScreen.togglePane("inspector");
         assertNotNull(dockingRoot.findPane("inspector"), "Inspector should be restored after second toggle");
-    }
-
-    @Test
-    void testToggleContextMenuItemProperties() {
-        ContextMenu menu = new ContextMenu();
-        Button checkedBtn = UnityStyles.addToggleContextMenuItem(menu, "Hierarchy", true, true, 190.0f, null);
-        assertTrue(checkedBtn instanceof UnityStyles.UnityContextMenuItem);
-        UnityStyles.UnityContextMenuItem item = (UnityStyles.UnityContextMenuItem) checkedBtn;
-        assertTrue(item.isCheckable());
-        assertTrue(item.isChecked());
-
-        Button uncheckedBtn = UnityStyles.addToggleContextMenuItem(menu, "Catalog", false, true, 190.0f, null);
-        UnityStyles.UnityContextMenuItem unItem = (UnityStyles.UnityContextMenuItem) uncheckedBtn;
-        assertTrue(unItem.isCheckable());
-        assertFalse(unItem.isChecked());
     }
 
     @Test

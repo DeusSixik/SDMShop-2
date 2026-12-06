@@ -1,8 +1,5 @@
 package dev.sixik.sdmshop2.libs.shop.client.ui.modal;
 
-import dev.sixik.unigui.widgets.core.Orientation;
-import dev.sixik.unigui.widgets.containers.LinearBox;
-import dev.sixik.unigui.widgets.feedback.OverlayLayer;
 import dev.sixik.sdmshop2.libs.shop.base.ShopOffer;
 import dev.sixik.sdmshop2.libs.shop.client.SDMShopClient;
 import dev.sixik.sdmshop2.libs.shop.client.ui.ShopScreenController;
@@ -15,12 +12,8 @@ import dev.sixik.sdmshop2.libs.shop.client.ui.api.ShopRenderElement;
 import dev.sixik.sdmshop2.libs.shop.client.ui.root.ShopCatalogElement;
 import dev.sixik.sdmshop2.libs.shop.client.ui.theme.ShopEffects;
 import dev.sixik.sdmshop2.libs.shop.client.ui.theme.ShopStyles;
-import dev.sixik.sdmshop2.libs.shop.client.ui.widgets.ShopPrimaryButton;
-import dev.sixik.sdmshop2.libs.shop.client.ui.widgets.ShopToasts;
 import dev.sixik.sdmshop2.libs.shop.client.ui.theme.ShopTheme;
-import dev.sixik.sdmshop2.libs.shop.client.ui.widgets.ShopComponentPanel;
-import dev.sixik.sdmshop2.libs.shop.client.ui.widgets.ShopContentButton;
-import dev.sixik.sdmshop2.libs.shop.client.ui.widgets.ShopRenderWidgets;
+import dev.sixik.sdmshop2.libs.shop.client.ui.widgets.*;
 import dev.sixik.sdmshop2.libs.shop.components.CommandRewardComponent;
 import dev.sixik.sdmshop2.libs.shop.components.ItemCostComponent;
 import dev.sixik.sdmshop2.libs.shop.components.ItemRewardComponent;
@@ -45,20 +38,16 @@ import dev.sixik.unigui.api.render.RenderContext;
 import dev.sixik.unigui.api.widget.Visibility;
 import dev.sixik.unigui.api.widget.Widget;
 import dev.sixik.unigui.impl.widget.WidgetBase;
-import dev.sixik.unigui.widgets.containers.Box;
-import dev.sixik.unigui.widgets.containers.HBox;
-import dev.sixik.unigui.widgets.containers.ScrollView;
-import dev.sixik.unigui.widgets.containers.VBox;
-import dev.sixik.unigui.widgets.containers.WrapPanel;
+import dev.sixik.unigui.widgets.containers.*;
+import dev.sixik.unigui.widgets.core.Orientation;
 import dev.sixik.unigui.widgets.display.Label;
 import dev.sixik.unigui.widgets.feedback.OverlayHostAware;
+import dev.sixik.unigui.widgets.feedback.OverlayLayer;
 import dev.sixik.unigui.widgets.interaction.Button;
 import dev.sixik.unigui.widgets.interaction.NumberField;
-
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.resources.language.I18n;
 import net.minecraft.world.entity.player.Player;
-
 import org.jetbrains.annotations.Nullable;
 
 import java.util.*;
@@ -73,25 +62,27 @@ public class ShopPurchaseModal extends Box implements OverlayHostAware {
     private static final float HEIGHT_RATIO = 0.84f;
     private static final int MAX_QUANTITY = 9999;
 
-    /** Modal host captured at creation rather than looked up on close. */
+    /**
+     * Modal host captured at creation rather than looked up on close.
+     */
     private final ShopModalHost host;
 
     private final ShopCatalogElement sourceCard;
     private final @Nullable ShopOffer offer;
 
-    /** Factories from the source offer; no widgets are shared with the catalog. */
+    /**
+     * Factories from the source offer; no widgets are shared with the catalog.
+     */
     private final List<ShopRenderElement> renderElements;
-
-    private ShopComponentPanel componentPanel;
-    private WrapPanel componentBadgeStrip;
     private final List<ShopComponentPanel> costPanels = new ArrayList<>();
     private final Map<String, Map<CostComponent, Double>> serverGroupPrices = new HashMap<>();
-
-    /** Prevents duplicate disposal when the host and dialog both close. */
-    private boolean closed;
-
     private final List<ShopCatalogElement.CostGroup> costGroups;
-
+    private ShopComponentPanel componentPanel;
+    private WrapPanel componentBadgeStrip;
+    /**
+     * Prevents duplicate disposal when the host and dialog both close.
+     */
+    private boolean closed;
     private int activeGroupIndex = 0;
     private int quantity = 1;
     private int maxQuantity = MAX_QUANTITY;
@@ -120,7 +111,7 @@ public class ShopPurchaseModal extends Box implements OverlayHostAware {
      * Creates a purchase dialog in a specific window.
      *
      * @param sourceCard source offer card.
-     * @param host owner of this modal and its tooltips.
+     * @param host       owner of this modal and its tooltips.
      */
     public ShopPurchaseModal(ShopCatalogElement sourceCard, ShopModalHost host) {
         this.host = Objects.requireNonNull(host, "host");
@@ -154,6 +145,50 @@ public class ShopPurchaseModal extends Box implements OverlayHostAware {
 
         initDialog();
         requestServerPricesAsync();
+    }
+
+    private static List<String> describeScaledRewards(ShopOffer offer, int qty) {
+        List<String> out = new ArrayList<>();
+        for (RewardComponent reward : offer.getComponents(RewardComponent.class)) {
+            if (reward instanceof ItemRewardComponent itemReward) {
+                long total = (long) itemReward.getAmount() * qty;
+                out.add(total + "× " + itemReward.getRewardItem().getHoverName().getString());
+            } else if (reward instanceof MoneyRewardComponent moneyReward) {
+                double total = moneyReward.getAmount() * qty;
+                out.add("+" + formatAmount(total));
+            } else if (reward instanceof CommandRewardComponent cmdReward) {
+                out.add(cmdReward.getDisplayName() + " ×" + qty);
+            }
+        }
+        return out;
+    }
+
+    private static String formatGroupTotalSummary(
+            ShopCatalogElement.CostGroup group,
+            Map<CostComponent, Double> unitPrices,
+            int qty) {
+        if (group.costs().isEmpty()) {
+            return I18n.get("shop.ui.purchase.free");
+        }
+        List<String> parts = new ArrayList<>();
+        for (ShopCatalogElement.CostEntry cost : group.costs()) {
+            double unit =
+                    cost.component() != null
+                            ? unitPrices.getOrDefault(
+                            cost.component(), cost.component().getBaseAmount())
+                            : parseAmount(cost.amount());
+            double total = unit * qty;
+            parts.add(formatAmount(total) + " " + ShopOfferPresentation.resolveCostName(cost));
+        }
+        return String.join(" + ", parts);
+    }
+
+    private static double parseAmount(String str) {
+        return ShopPurchasePolicy.parseAmount(str);
+    }
+
+    private static String formatAmount(double amount) {
+        return ShopOfferPresentation.formatAmount(amount);
     }
 
     @Override
@@ -543,7 +578,7 @@ public class ShopPurchaseModal extends Box implements OverlayHostAware {
                 boolean groupAffordable =
                         player == null
                                 || ShopPurchasePolicy.canAffordGroup(
-                                        group, player, groupPrices, quantity);
+                                group, player, groupPrices, quantity);
 
                 HBox cardRow = new HBox();
                 cardRow.layout(style -> style.alignItems(Align.CENTER).gap(5.0f).flexNone());
@@ -682,12 +717,12 @@ public class ShopPurchaseModal extends Box implements OverlayHostAware {
                 String balText =
                         enough
                                 ? I18n.get(
-                                        "shop.ui.purchase.balance_after",
-                                        formatAmount(playerBalance),
-                                        formatAmount(afterBalance))
+                                "shop.ui.purchase.balance_after",
+                                formatAmount(playerBalance),
+                                formatAmount(afterBalance))
                                 : I18n.get(
-                                        "shop.ui.purchase.balance_only",
-                                        formatAmount(playerBalance));
+                                "shop.ui.purchase.balance_only",
+                                formatAmount(playerBalance));
                 Label balLabel = new Label(balText);
                 balLabel.color().setArgb(ShopTheme.TEXT_MUTED);
                 costCard.addChild(balLabel);
@@ -783,7 +818,7 @@ public class ShopPurchaseModal extends Box implements OverlayHostAware {
     private ShopComponentPanel buildCostWidget(
             ShopCatalogElement.CostEntry cost, Map<CostComponent, Double> unitPrices) {
         CostComponent comp = cost.component();
-        if (comp != null && ShopOfferPresentation.isStandardCostComponent(comp)) {
+        if (ShopOfferPresentation.isStandardCostComponent(comp)) {
             double base = comp.getBaseAmount();
             double actual = unitPrices.getOrDefault(comp, base);
             if (Math.abs(actual - base) > 1e-6) {
@@ -799,42 +834,6 @@ public class ShopPurchaseModal extends Box implements OverlayHostAware {
             }
         }
         return new ShopComponentPanel(List.of(cost::createRender));
-    }
-
-    private static List<String> describeScaledRewards(ShopOffer offer, int qty) {
-        List<String> out = new ArrayList<>();
-        for (RewardComponent reward : offer.getComponents(RewardComponent.class)) {
-            if (reward instanceof ItemRewardComponent itemReward) {
-                long total = (long) itemReward.getAmount() * qty;
-                out.add(total + "× " + itemReward.getRewardItem().getHoverName().getString());
-            } else if (reward instanceof MoneyRewardComponent moneyReward) {
-                double total = moneyReward.getAmount() * qty;
-                out.add("+" + formatAmount(total));
-            } else if (reward instanceof CommandRewardComponent cmdReward) {
-                out.add(cmdReward.getDisplayName() + " ×" + qty);
-            }
-        }
-        return out;
-    }
-
-    private static String formatGroupTotalSummary(
-            ShopCatalogElement.CostGroup group,
-            Map<CostComponent, Double> unitPrices,
-            int qty) {
-        if (group.costs().isEmpty()) {
-            return I18n.get("shop.ui.purchase.free");
-        }
-        List<String> parts = new ArrayList<>();
-        for (ShopCatalogElement.CostEntry cost : group.costs()) {
-            double unit =
-                    cost.component() != null
-                            ? unitPrices.getOrDefault(
-                                    cost.component(), cost.component().getBaseAmount())
-                            : parseAmount(cost.amount());
-            double total = unit * qty;
-            parts.add(formatAmount(total) + " " + ShopOfferPresentation.resolveCostName(cost));
-        }
-        return String.join(" + ", parts);
     }
 
     private void setQuantity(int newQty) {
@@ -865,7 +864,7 @@ public class ShopPurchaseModal extends Box implements OverlayHostAware {
             double unit =
                     cost.component() != null
                             ? unitPrices.getOrDefault(
-                                    cost.component(), cost.component().getBaseAmount())
+                            cost.component(), cost.component().getBaseAmount())
                             : parseAmount(cost.amount());
             if (unit <= 1e-9) continue;
             long canPay = (long) Math.floor(checkCostBalance(cost) / unit + 1e-9);
@@ -896,18 +895,20 @@ public class ShopPurchaseModal extends Box implements OverlayHostAware {
                                                         feedbackLayer,
                                                         ok
                                                                 ? I18n.get(
-                                                                        "shop.ui.purchase.toast.success",
-                                                                        boughtQuantity,
-                                                                        offerTitle)
+                                                                "shop.ui.purchase.toast.success",
+                                                                boughtQuantity,
+                                                                offerTitle)
                                                                 : I18n.get(
-                                                                        "shop.ui.purchase.toast.failed"),
+                                                                "shop.ui.purchase.toast.failed"),
                                                         ok));
                             });
         }
         close();
     }
 
-    /** Closes this dialog and releases all reward and cost tooltips. */
+    /**
+     * Closes this dialog and releases all reward and cost tooltips.
+     */
     public void close() {
         if (closed) return;
         closed = true;
@@ -919,7 +920,9 @@ public class ShopPurchaseModal extends Box implements OverlayHostAware {
         super.dispose();
     }
 
-    /** Releases owned tooltips when the containing screen is disposed. */
+    /**
+     * Releases owned tooltips when the containing screen is disposed.
+     */
     @Override
     public void dispose() {
         close();
@@ -944,15 +947,9 @@ public class ShopPurchaseModal extends Box implements OverlayHostAware {
         return ShopPurchasePolicy.checkCostBalance(cost, player);
     }
 
-    private static double parseAmount(String str) {
-        return ShopPurchasePolicy.parseAmount(str);
-    }
-
-    private static String formatAmount(double amount) {
-        return ShopOfferPresentation.formatAmount(amount);
-    }
-
-    /** Selectable payment method card with non-interactive decorative content. */
+    /**
+     * Selectable payment method card with non-interactive decorative content.
+     */
     public static class PaymentMethodButton extends ShopContentButton {
         public PaymentMethodButton(Widget content) {
             super(content);

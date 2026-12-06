@@ -17,30 +17,53 @@ import dev.sixik.unigui.api.layout.Overflow;
 import dev.sixik.unigui.api.render.SimpleTextureHandle;
 import dev.sixik.unigui.api.text.TextOverflowMode;
 import dev.sixik.unigui.api.widget.Widget;
-import dev.sixik.unigui.widgets.containers.Box;
 import dev.sixik.unigui.widgets.containers.HBox;
 import dev.sixik.unigui.widgets.containers.LinearBox;
 import dev.sixik.unigui.widgets.core.Orientation;
 import dev.sixik.unigui.widgets.display.ImageView;
 import dev.sixik.unigui.widgets.display.Label;
-
 import net.minecraft.client.Minecraft;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
-
 import org.jetbrains.annotations.Nullable;
 
 import java.math.BigDecimal;
-import java.util.*;
+import java.util.HashSet;
+import java.util.Set;
 
-/** Reusable player-balance view, including unsaved editor currency previews. */
+/**
+ * Reusable player-balance view, including unsaved editor currency previews.
+ */
 public final class ShopCurrencyPanel extends LinearBox {
-    /** Creates a vertical currency balance panel. */
+    /**
+     * Creates a vertical currency balance panel.
+     */
     public ShopCurrencyPanel() {
         super(Orientation.VERTICAL);
+    }
+
+    private static String formatCompactBalance(BigDecimal balance) {
+        double val = balance.doubleValue();
+        if (Math.abs(val) >= 1_000_000.0) {
+            return ShopOfferPresentation.formatAmount(val / 1_000_000.0) + "M";
+        }
+        return ShopOfferPresentation.formatAmount(val);
+    }
+
+    private static Widget itemIcon(ItemStack stack) {
+        ShopItemWidget itemWidget = new ShopItemWidget(stack, 13.0f);
+        itemWidget.decorations(false);
+        itemWidget.layout(s -> s.fixed(14.0f, 14.0f).flexNone());
+        return itemWidget;
+    }
+
+    private static Widget textureIcon(String tex) {
+        ImageView img = new ImageView(new SimpleTextureHandle(tex, 14, 14, tex));
+        img.layout(s -> s.size(14.0f, 14.0f).flexNone());
+        return img;
     }
 
     public void refreshCurrencies() {
@@ -125,14 +148,6 @@ public final class ShopCurrencyPanel extends LinearBox {
         this.addChild(row);
     }
 
-    private static String formatCompactBalance(BigDecimal balance) {
-        double val = balance.doubleValue();
-        if (Math.abs(val) >= 1_000_000.0) {
-            return ShopOfferPresentation.formatAmount(val / 1_000_000.0) + "M";
-        }
-        return ShopOfferPresentation.formatAmount(val);
-    }
-
     private Widget buildCurrencyIconWidget(
             @Nullable CurrencyDraft draft, @Nullable ICurrency currency) {
         if (draft != null) {
@@ -159,8 +174,8 @@ public final class ShopCurrencyPanel extends LinearBox {
                             curIcon.icon() instanceof ItemStack s
                                     ? s
                                     : (curIcon.icon() instanceof Item it
-                                            ? it.getDefaultInstance()
-                                            : null);
+                                    ? it.getDefaultInstance()
+                                    : null);
                     if (iconStack != null && !iconStack.isEmpty()) {
                         return itemIcon(iconStack);
                     }
@@ -188,19 +203,6 @@ public final class ShopCurrencyPanel extends LinearBox {
             return createTextIconBadge(sym);
         }
         return itemIcon(new ItemStack(Items.GOLD_NUGGET));
-    }
-
-    private static Widget itemIcon(ItemStack stack) {
-        ShopItemWidget itemWidget = new ShopItemWidget(stack, 13.0f);
-        itemWidget.decorations(false);
-        itemWidget.layout(s -> s.fixed(14.0f, 14.0f).flexNone());
-        return itemWidget;
-    }
-
-    private static Widget textureIcon(String tex) {
-        ImageView img = new ImageView(new SimpleTextureHandle(tex, 14, 14, tex));
-        img.layout(s -> s.size(14.0f, 14.0f).flexNone());
-        return img;
     }
 
     private HBox createTextIconBadge(String symbol) {

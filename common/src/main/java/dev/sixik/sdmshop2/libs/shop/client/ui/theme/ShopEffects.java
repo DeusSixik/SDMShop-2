@@ -13,11 +13,16 @@ import dev.sixik.unigui.api.render.DrawScope;
  * per-frame allocations.
  */
 public final class ShopEffects {
-    /** Reusable color for layered primitives (render thread only). */
+    /**
+     * Reusable color for layered primitives (render thread only).
+     */
     private static final MutableColor SCRATCH = MutableColor.fromArgb(0);
 
-    /** Prevents instantiation. */
-    private ShopEffects() {}
+    /**
+     * Prevents instantiation.
+     */
+    private ShopEffects() {
+    }
 
     /**
      * Draws a soft drop shadow as concentric rounded rectangles with decreasing alpha.
@@ -26,14 +31,14 @@ public final class ShopEffects {
      * a·(1.6/n)·(1 - i/(n+1))}, so the accumulated density fades smoothly from the surface edge
      * outwards.
      *
-     * @param draw target scope.
-     * @param x surface left edge.
-     * @param y surface top edge.
-     * @param width surface width.
-     * @param height surface height.
-     * @param radius surface corner radius.
-     * @param argb shadow color; its alpha is the peak density.
-     * @param spread blur extent in UI pixels (number of layers).
+     * @param draw    target scope.
+     * @param x       surface left edge.
+     * @param y       surface top edge.
+     * @param width   surface width.
+     * @param height  surface height.
+     * @param radius  surface corner radius.
+     * @param argb    shadow color; its alpha is the peak density.
+     * @param spread  blur extent in UI pixels (number of layers).
      * @param offsetY vertical shadow offset in UI pixels.
      */
     public static void shadow(
@@ -60,12 +65,12 @@ public final class ShopEffects {
     /**
      * Draws a radial glow as concentric filled circles, densest in the center.
      *
-     * @param draw target scope.
+     * @param draw    target scope.
      * @param centerX glow center X.
      * @param centerY glow center Y.
-     * @param radius outer glow radius.
-     * @param argb glow color; its alpha is applied per ring.
-     * @param rings number of rings.
+     * @param radius  outer glow radius.
+     * @param argb    glow color; its alpha is applied per ring.
+     * @param rings   number of rings.
      */
     public static void radialGlow(
             DrawScope draw, float centerX, float centerY, float radius, int argb, int rings) {
@@ -80,12 +85,12 @@ public final class ShopEffects {
     /**
      * Draws a one-pixel light line along the top edge, inset by the corner radius.
      *
-     * @param draw target scope.
-     * @param x surface left edge.
-     * @param y surface top edge.
-     * @param width surface width.
+     * @param draw   target scope.
+     * @param x      surface left edge.
+     * @param y      surface top edge.
+     * @param width  surface width.
      * @param radius surface corner radius.
-     * @param argb highlight color.
+     * @param argb   highlight color.
      */
     public static void topHighlight(
             DrawScope draw, float x, float y, float width, float radius, int argb) {

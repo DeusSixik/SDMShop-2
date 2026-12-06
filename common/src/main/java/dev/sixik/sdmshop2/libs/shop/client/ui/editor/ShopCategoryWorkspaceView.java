@@ -2,16 +2,19 @@ package dev.sixik.sdmshop2.libs.shop.client.ui.editor;
 
 import dev.sixik.sdmshop2.libs.shop.base.ShopInstance;
 import dev.sixik.sdmshop2.libs.shop.client.ui.api.ShopUiSubscription;
-import dev.sixik.sdmshop2.libs.shop.client.ui.editor.unity.UnityIcons;
-import dev.sixik.sdmshop2.libs.shop.client.ui.theme.ShopEditorStyles;
 import dev.sixik.sdmshop2.libs.shop.client.ui.theme.ShopTheme;
 import dev.sixik.sdmshop2.libs.shop.client.ui.widgets.ShopItemWidget;
 import dev.sixik.sdmshop2.libs.shop.components.misc.CatalogComponent;
 import dev.sixik.unigui.api.core.FrameContext;
 import dev.sixik.unigui.api.event.PointerPressedEvent;
 import dev.sixik.unigui.api.input.PointerButton;
-import dev.sixik.unigui.api.layout.*;
+import dev.sixik.unigui.api.layout.Align;
+import dev.sixik.unigui.api.layout.AlignContent;
+import dev.sixik.unigui.api.layout.Justify;
+import dev.sixik.unigui.api.layout.Overflow;
 import dev.sixik.unigui.api.widget.Widget;
+import dev.sixik.unigui.editor.ContextMenus;
+import dev.sixik.unigui.editor.style.EditorStyles;
 import dev.sixik.unigui.widgets.containers.GridBox;
 import dev.sixik.unigui.widgets.containers.LinearBox;
 import dev.sixik.unigui.widgets.containers.ScrollView;
@@ -23,32 +26,24 @@ import dev.sixik.unigui.widgets.display.Label;
 import dev.sixik.unigui.widgets.dnd.DragController;
 import dev.sixik.unigui.widgets.dnd.DragPayload;
 import dev.sixik.unigui.widgets.dnd.DropController;
-import dev.sixik.unigui.widgets.feedback.ContextMenu;
-import dev.sixik.unigui.widgets.feedback.OverlayLayer;
+import net.minecraft.client.resources.language.I18n;
 
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
-import net.minecraft.client.resources.language.I18n;
 
-/** Центральная рабочая панель «Category» (список категорий магазина). */
+/**
+ * Центральная рабочая панель «Category» (список категорий магазина).
+ */
 public class ShopCategoryWorkspaceView extends LinearBox {
-    /** Editor notification registration released with this view. */
+    /**
+     * Editor notification registration released with this view.
+     */
     private final ShopUiSubscription stateSubscription;
-
-    /** Releases editor notifications before disposing child widgets. */
-    @Override
-    public void dispose() {
-        stateSubscription.close();
-        super.dispose();
-    }
-
     private final GridBox grid = new GridBox();
-    private ScrollView scrollView;
     private final Map<CatalogComponent, Widget> categoryCards = new HashMap<>();
+    private final ScrollView scrollView;
     private CatalogComponent pendingScrollCategory;
-    private ContextMenu activeCategoryContextMenu;
-
     public ShopCategoryWorkspaceView() {
         super(Orientation.VERTICAL);
         spacing(0.0f);
@@ -68,10 +63,7 @@ public class ShopCategoryWorkspaceView extends LinearBox {
                                 .padding(8.0f));
 
         this.scrollView = new ScrollView(grid);
-        this.scrollView.scrollStep(24.0f);
-        this.scrollView.scrollbarGap(2.0f);
-        this.scrollView.scrollbarTrackColor().set(ShopEditorStyles.BORDER_DEFAULT);
-        this.scrollView.scrollbarThumbColor().set(ShopEditorStyles.TEXT_MUTED);
+        EditorStyles.styleScroll(this.scrollView);
         this.scrollView.layout(
                 style ->
                         style.sizePercent(100.0f, 100.0f)
@@ -83,6 +75,15 @@ public class ShopCategoryWorkspaceView extends LinearBox {
 
         stateSubscription = ShopEditorState.get().subscribe(this::refreshView);
         refreshView();
+    }
+
+    /**
+     * Releases editor notifications before disposing child widgets.
+     */
+    @Override
+    public void dispose() {
+        stateSubscription.close();
+        super.dispose();
     }
 
     public void refreshView() {
@@ -102,16 +103,16 @@ public class ShopCategoryWorkspaceView extends LinearBox {
         addCard.themeEnabled(false);
         addCard.boxVisualEnabled(true);
         addCard.backgroundVisible(true);
-        addCard.background(ShopEditorStyles.BG_PANEL);
+        addCard.background(EditorStyles.BG_PANEL);
         addCard.borderVisible(true);
-        addCard.border(ShopEditorStyles.SELECTION_BLUE);
+        addCard.border(EditorStyles.SELECTION_BLUE);
         addCard.borderWidth(1.0f);
         addCard.radius(ShopTheme.RADIUS_CARD);
 
         Label plus = new Label("+");
-        plus.color(ShopEditorStyles.SELECTION_BLUE);
+        plus.color(EditorStyles.SELECTION_BLUE);
         Label addLbl = new Label(I18n.get("shop.ui.category_workspace.add"));
-        addLbl.color(ShopEditorStyles.TEXT_PRIMARY);
+        addLbl.color(EditorStyles.TEXT_PRIMARY);
 
         addCard.addChild(plus);
         addCard.addChild(addLbl);
@@ -131,12 +132,12 @@ public class ShopCategoryWorkspaceView extends LinearBox {
                 .accepts("shop.category")
                 .onDragEnter(
                         e -> {
-                            addCard.border(ShopEditorStyles.SELECTION_BLUE);
+                            addCard.border(EditorStyles.SELECTION_BLUE);
                             addCard.borderWidth(2.0f);
                         })
                 .onDragLeave(
                         e -> {
-                            addCard.border(ShopEditorStyles.SELECTION_BLUE);
+                            addCard.border(EditorStyles.SELECTION_BLUE);
                             addCard.borderWidth(1.0f);
                         })
                 .onDrop(
@@ -177,10 +178,10 @@ public class ShopCategoryWorkspaceView extends LinearBox {
             card.boxVisualEnabled(true);
             card.backgroundVisible(true);
             card.background(
-                    isSelected ? ShopEditorStyles.BG_HEADER_HOVER : ShopEditorStyles.BG_PANEL);
+                    isSelected ? EditorStyles.BG_HEADER_HOVER : EditorStyles.BG_PANEL);
             card.borderVisible(true);
             card.border(
-                    isSelected ? ShopEditorStyles.SELECTION_BLUE : ShopEditorStyles.BORDER_DEFAULT);
+                    isSelected ? EditorStyles.SELECTION_BLUE : EditorStyles.BORDER_DEFAULT);
             card.borderWidth(isSelected ? 2.0f : 1.0f);
             card.radius(ShopTheme.RADIUS_CARD);
 
@@ -190,7 +191,7 @@ public class ShopCategoryWorkspaceView extends LinearBox {
                     && !cat.getIconItem().isEmpty()) {
                 ShopItemWidget itemSlot =
                         new ShopItemWidget(cat.getIconItem(), 20.0f).asSlot(24.0f, 24.0f);
-                itemSlot.background().set(ShopEditorStyles.BG_INPUT);
+                itemSlot.background().set(EditorStyles.BG_INPUT);
                 itemSlot.borderWidth(1.0f);
                 itemSlot.radius(3.0f);
                 itemSlot.layout(s -> s.fixed(24.0f, 24.0f).flexNone());
@@ -207,7 +208,7 @@ public class ShopCategoryWorkspaceView extends LinearBox {
                 card.addChild(img);
             } else {
                 CanvasWidget cube =
-                        UnityIcons.gameObjectIcon(20.0f, () -> UnityIcons.ShopObjectType.CATEGORY);
+                        ShopEditorIcons.typeIcon(ShopEditorIcons.ShopObjectType.CATEGORY, 20.0f);
                 cube.layout(s -> s.size(20.0f, 20.0f).flexNone());
                 card.addChild(cube);
             }
@@ -217,9 +218,9 @@ public class ShopCategoryWorkspaceView extends LinearBox {
                             cat.getId() != null && !cat.getId().isBlank()
                                     ? cat.getId()
                                     : "unnamed");
-            idLbl.color(isSelected ? ShopEditorStyles.TEXT_BOLD : ShopEditorStyles.TEXT_PRIMARY);
+            idLbl.color(isSelected ? EditorStyles.TEXT_BOLD : EditorStyles.TEXT_PRIMARY);
             Label orderLbl = new Label(I18n.get("shop.ui.category_workspace.order", String.valueOf(cat.getOrder())));
-            orderLbl.color(ShopEditorStyles.TEXT_MUTED);
+            orderLbl.color(EditorStyles.TEXT_MUTED);
 
             card.addChild(idLbl);
             card.addChild(orderLbl);
@@ -250,17 +251,17 @@ public class ShopCategoryWorkspaceView extends LinearBox {
                     .accepts("shop.category")
                     .onDragEnter(
                             e -> {
-                                card.border(ShopEditorStyles.SELECTION_BLUE);
+                                card.border(EditorStyles.SELECTION_BLUE);
                                 card.borderWidth(2.0f);
                             })
                     .onDragLeave(
                             e -> {
                                 boolean selected = cat == ShopEditorState.get().getSelectedTarget();
                                 if (selected) {
-                                    card.border(ShopEditorStyles.SELECTION_BLUE);
+                                    card.border(EditorStyles.SELECTION_BLUE);
                                     card.borderWidth(2.0f);
                                 } else {
-                                    card.border(ShopEditorStyles.BORDER_DEFAULT);
+                                    card.border(EditorStyles.BORDER_DEFAULT);
                                     card.borderWidth(1.0f);
                                 }
                             })
@@ -319,14 +320,6 @@ public class ShopCategoryWorkspaceView extends LinearBox {
     }
 
     private void openCategoryContextMenu(float x, float y, CatalogComponent cat) {
-        OverlayLayer layer = findOverlayLayer();
-        if (layer == null) return;
-
-        if (activeCategoryContextMenu != null) {
-            layer.removeOverlay(activeCategoryContextMenu);
-            activeCategoryContextMenu = null;
-        }
-
         ShopInstance shop = ShopEditorState.get().getDraftShop();
         if (shop == null || shop.getCategories() == null) return;
 
@@ -342,71 +335,30 @@ public class ShopCategoryWorkspaceView extends LinearBox {
         boolean canMoveUp = index > 0;
         boolean canMoveDown = index >= 0 && index < total - 1;
 
-        float menuWidth = 140.0f;
-        ContextMenu menu = new ContextMenu();
-        ShopEditorStyles.styleContextMenu(menu);
-
-        // 1. Move Up
-        ShopEditorStyles.addContextMenuItem(
-                menu,
-                "Move Up",
-                canMoveUp,
-                menuWidth,
-                () -> {
-                    ShopEditorState.get().moveCategory(cat, -1);
-                    refreshView();
-                });
-
-        // 2. Move Down
-        ShopEditorStyles.addContextMenuItem(
-                menu,
-                "Move Down",
-                canMoveDown,
-                menuWidth,
-                () -> {
-                    ShopEditorState.get().moveCategory(cat, 1);
-                    refreshView();
-                });
-
-        ShopEditorStyles.addContextMenuSeparator(menu, menuWidth);
-
-        // 3. Duplicate
-        ShopEditorStyles.addContextMenuItem(
-                menu,
-                "Duplicate",
-                true,
-                menuWidth,
-                () -> {
-                    ShopEditorState.get().duplicateCategory(cat);
-                    refreshView();
-                });
-
-        ShopEditorStyles.addContextMenuSeparator(menu, menuWidth);
-
-        // 4. Delete
-        ShopEditorStyles.addContextMenuItem(
-                menu,
-                "Delete",
-                true,
-                menuWidth,
-                () -> {
-                    ShopEditorState.get().deleteCategory(cat);
-                    refreshView();
-                });
-
-        menu.openAt(x, y);
-        layer.addOverlay(menu);
-        activeCategoryContextMenu = menu;
+        ShopEditorMenus.open(
+                x,
+                y,
+                List.of(
+                        ContextMenus.Entry.of("Move Up", canMoveUp, () -> {
+                            ShopEditorState.get().moveCategory(cat, -1);
+                            refreshView();
+                        }),
+                        ContextMenus.Entry.of("Move Down", canMoveDown, () -> {
+                            ShopEditorState.get().moveCategory(cat, 1);
+                            refreshView();
+                        }),
+                        ContextMenus.Entry.separator(),
+                        ContextMenus.Entry.of("Duplicate", () -> {
+                            ShopEditorState.get().duplicateCategory(cat);
+                            refreshView();
+                        }),
+                        ContextMenus.Entry.separator(),
+                        ContextMenus.Entry.of("Delete", () -> {
+                            ShopEditorState.get().deleteCategory(cat);
+                            refreshView();
+                        })));
     }
 
-    private OverlayLayer findOverlayLayer() {
-        Widget current = this;
-        while (current != null) {
-            if (current instanceof OverlayLayer layer) return layer;
-            current = current.parent();
-        }
-        return ShopEditorScreen.getActiveOverlay();
-    }
 
     public void scrollToCategory(CatalogComponent cat) {
         if (cat == null) return;

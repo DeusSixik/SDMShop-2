@@ -10,9 +10,7 @@ import dev.sixik.unigui.backend.minecraft_impl.MinecraftGuiRenderBackend;
 import dev.sixik.unigui.widgets.containers.Box;
 import dev.sixik.unigui.widgets.feedback.OverlayLayer;
 import dev.sixik.unigui.widgets.minecraft.MinecraftItemTooltip;
-
 import net.minecraft.world.item.ItemStack;
-
 import org.jetbrains.annotations.Nullable;
 
 /**
@@ -27,7 +25,9 @@ public class ShopItemWidget extends Box {
     private boolean decorations = false;
     private @Nullable MinecraftItemTooltip tooltip = null;
 
-    /** Overlay that owns the current tooltip, independent of the active screen. */
+    /**
+     * Overlay that owns the current tooltip, independent of the active screen.
+     */
     private @Nullable OverlayLayer tooltipOwner;
 
     public ShopItemWidget() {
@@ -43,7 +43,9 @@ public class ShopItemWidget extends Box {
         this.itemSize = itemSize;
     }
 
-    /** Конфигурирует виджет как полноценный слот инвентаря с фоном, рамкой и центрированием. */
+    /**
+     * Конфигурирует виджет как полноценный слот инвентаря с фоном, рамкой и центрированием.
+     */
     public ShopItemWidget asSlot(float slotWidth, float slotHeight) {
         boxVisualEnabled(true);
         backgroundVisible(true);
@@ -107,7 +109,9 @@ public class ShopItemWidget extends Box {
         return this;
     }
 
-    /** Releases the item tooltip before disposing the widget tree. */
+    /**
+     * Releases the item tooltip before disposing the widget tree.
+     */
     @Override
     public void dispose() {
         detachTooltip(tooltipOwner);

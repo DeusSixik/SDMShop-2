@@ -12,7 +12,6 @@ import dev.sixik.unigui.api.widget.Visibility;
 import dev.sixik.unigui.api.widget.Widget;
 import dev.sixik.unigui.widgets.containers.ScrollView;
 import dev.sixik.unigui.widgets.feedback.Tooltip;
-
 import org.jetbrains.annotations.Nullable;
 
 import java.util.Objects;
@@ -39,8 +38,8 @@ public final class ShopWidgetTooltip extends Tooltip {
     /**
      * Creates a non-interactive widget tooltip anchored to {@code anchor}.
      *
-     * @param anchor hovered widget that triggers this tooltip.
-     * @param content widget tree rendered inside the tooltip surface.
+     * @param anchor    hovered widget that triggers this tooltip.
+     * @param content   widget tree rendered inside the tooltip surface.
      * @param onDispose optional cleanup callback (e.g. disposing owned component panels).
      */
     public ShopWidgetTooltip(Widget anchor, Widget content, @Nullable Runnable onDispose) {
@@ -52,6 +51,34 @@ public final class ShopWidgetTooltip extends Tooltip {
         ShopStyles.surface(this, ShopTheme.BG_MODAL, ShopTheme.BORDER_SUBTLE, ShopTheme.RADIUS_MODAL);
         addChild(content);
         applyQueuedMutations();
+    }
+
+    private static boolean isAnchorVisibleInScrollViewports(@Nullable Widget anchorWidget) {
+        if (anchorWidget == null) {
+            return false;
+        }
+        RectView anchorBounds = anchorWidget.layoutBounds();
+        if (anchorBounds.width() <= 0.0f || anchorBounds.height() <= 0.0f) {
+            return false;
+        }
+        Widget current = anchorWidget.parent();
+        while (current != null) {
+            if (current instanceof ScrollView scrollView) {
+                RectView viewBounds = scrollView.layoutBounds();
+                if (!rectsIntersect(anchorBounds, viewBounds)) {
+                    return false;
+                }
+            }
+            current = current.parent();
+        }
+        return true;
+    }
+
+    private static boolean rectsIntersect(RectView a, RectView b) {
+        return a.x() + a.width() > b.x()
+                && a.x() < b.x() + b.width()
+                && a.y() + a.height() > b.y()
+                && a.y() < b.y() + b.height();
     }
 
     public Widget getContent() {
@@ -161,34 +188,6 @@ public final class ShopWidgetTooltip extends Tooltip {
                 || Float.compare(b.y(), lastSeenAnchorY) != 0
                 || Float.compare(b.width(), lastSeenAnchorW) != 0
                 || Float.compare(b.height(), lastSeenAnchorH) != 0;
-    }
-
-    private static boolean isAnchorVisibleInScrollViewports(@Nullable Widget anchorWidget) {
-        if (anchorWidget == null) {
-            return false;
-        }
-        RectView anchorBounds = anchorWidget.layoutBounds();
-        if (anchorBounds.width() <= 0.0f || anchorBounds.height() <= 0.0f) {
-            return false;
-        }
-        Widget current = anchorWidget.parent();
-        while (current != null) {
-            if (current instanceof ScrollView scrollView) {
-                RectView viewBounds = scrollView.layoutBounds();
-                if (!rectsIntersect(anchorBounds, viewBounds)) {
-                    return false;
-                }
-            }
-            current = current.parent();
-        }
-        return true;
-    }
-
-    private static boolean rectsIntersect(RectView a, RectView b) {
-        return a.x() + a.width() > b.x()
-                && a.x() < b.x() + b.width()
-                && a.y() + a.height() > b.y()
-                && a.y() < b.y() + b.height();
     }
 
     @Override

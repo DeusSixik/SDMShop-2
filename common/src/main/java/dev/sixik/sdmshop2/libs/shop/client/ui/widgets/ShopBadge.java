@@ -11,7 +11,9 @@ import dev.sixik.unigui.widgets.core.Orientation;
  * type.
  */
 public final class ShopBadge extends LinearBox {
-    /** Creates a compact badge with the shop discount accent background and rounded corners. */
+    /**
+     * Creates a compact badge with the shop discount accent background and rounded corners.
+     */
     public ShopBadge() {
         this(ShopTheme.DISCOUNT_BADGE, 0x00000000);
     }
@@ -20,7 +22,7 @@ public final class ShopBadge extends LinearBox {
      * Creates a compact badge with custom background and optional border colors.
      *
      * @param backgroundArgb ARGB background fill color.
-     * @param borderArgb ARGB border color; zero hides the border.
+     * @param borderArgb     ARGB border color; zero hides the border.
      */
     public ShopBadge(int backgroundArgb, int borderArgb) {
         super(Orientation.HORIZONTAL);

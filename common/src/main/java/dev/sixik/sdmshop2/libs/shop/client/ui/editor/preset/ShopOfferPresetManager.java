@@ -1,8 +1,6 @@
 package dev.sixik.sdmshop2.libs.shop.client.ui.editor.preset;
 
-import dev.sixik.sdmshop2.utils.Ids;
 import com.google.gson.JsonObject;
-
 import dev.sixik.sdmshop2.libs.sdmeconomy.SDMEconomyServiceClient;
 import dev.sixik.sdmshop2.libs.shop.base.ShopOffer;
 import dev.sixik.sdmshop2.libs.shop.client.cache.ShopClientCache;
@@ -13,20 +11,23 @@ import dev.sixik.sdmshop2.libs.shop.components.misc.CatalogComponent;
 import dev.sixik.sdmshop2.libs.shop.components.misc.NameComponent;
 import dev.sixik.sdmshop2.libs.shop.components.money.MoneyCostComponent;
 import dev.sixik.sdmshop2.libs.shop.components.money.MoneyRewardComponent;
-
+import dev.sixik.sdmshop2.utils.Ids;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.item.Items;
-
 import org.jetbrains.annotations.Nullable;
 
-import java.util.*;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.List;
+import java.util.UUID;
 import java.util.concurrent.CopyOnWriteArrayList;
 
 public final class ShopOfferPresetManager {
 
     private static final List<ShopOfferPreset> BUILT_IN_PRESETS = new CopyOnWriteArrayList<>();
 
-    private ShopOfferPresetManager() {}
+    private ShopOfferPresetManager() {
+    }
 
     public static List<ShopOfferPreset> getBuiltInPresets() {
         if (BUILT_IN_PRESETS.isEmpty()) {

@@ -1,6 +1,5 @@
 package dev.sixik.sdmshop2.libs.shop.client.ui.api;
 
-import dev.sixik.sdmshop2.utils.Ids;
 import dev.sixik.sdmshop2.libs.sdmeconomy.ICurrency;
 import dev.sixik.sdmshop2.libs.sdmeconomy.SDMEconomyServiceClient;
 import dev.sixik.sdmshop2.libs.shop.base.ShopOffer;
@@ -12,27 +11,31 @@ import dev.sixik.sdmshop2.libs.shop.components.api.ConditionComponent;
 import dev.sixik.sdmshop2.libs.shop.components.api.CostComponent;
 import dev.sixik.sdmshop2.libs.shop.components.money.MoneyCostComponent;
 import dev.sixik.sdmshop2.libs.shop.limiter.ShopLimiters;
+import dev.sixik.sdmshop2.utils.Ids;
 import dev.sixik.sdmshop2.utils.ShopItemHelper;
-
-import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.entity.player.Player;
-
 import org.jetbrains.annotations.Nullable;
 
-import java.util.*;
+import java.util.List;
+import java.util.Map;
 
-/** Client-side balance and eligibility checks shared by purchase views. */
+/**
+ * Client-side balance and eligibility checks shared by purchase views.
+ */
 public final class ShopPurchasePolicy {
-    /** Prevents instantiation. */
-    private ShopPurchasePolicy() {}
+    /**
+     * Prevents instantiation.
+     */
+    private ShopPurchasePolicy() {
+    }
 
     /**
      * Checks the player, limiter, client conditions and selected payment group using base amounts.
      *
-     * @param offer draft offer to inspect or change; null makes editing commands a no-op.
-     * @param costGroups alternative payment groups in display order.
+     * @param offer                draft offer to inspect or change; null makes editing commands a no-op.
+     * @param costGroups           alternative payment groups in display order.
      * @param activeCostGroupIndex selected group index, clamped to the available groups.
-     * @param player local player; null yields no balance and prevents purchase.
+     * @param player               local player; null yields no balance and prevents purchase.
      * @return true when the requested operation or check succeeds.
      */
     public static boolean canPurchase(
@@ -47,11 +50,11 @@ public final class ShopPurchasePolicy {
      * Checks the player, limiter, client conditions and selected payment group with optional
      * discounted/server unit prices.
      *
-     * @param offer draft offer to inspect; may be null for previews.
-     * @param costGroups alternative payment groups in display order.
+     * @param offer                draft offer to inspect; may be null for previews.
+     * @param costGroups           alternative payment groups in display order.
      * @param activeCostGroupIndex selected group index, clamped to the available groups.
-     * @param player local player; null yields no balance and prevents purchase.
-     * @param actualUnitPrices optional unit prices per component; null uses component base amounts.
+     * @param player               local player; null yields no balance and prevents purchase.
+     * @param actualUnitPrices     optional unit prices per component; null uses component base amounts.
      * @return true when the player meets limiter, conditions, and payment requirements.
      */
     public static boolean canPurchase(
@@ -74,9 +77,9 @@ public final class ShopPurchasePolicy {
     /**
      * Checks whether the player can purchase using at least one available payment group.
      *
-     * @param offer source offer, or null for previews.
-     * @param costGroups payment groups.
-     * @param player local player.
+     * @param offer            source offer, or null for previews.
+     * @param costGroups       payment groups.
+     * @param player           local player.
      * @param actualUnitPrices optional price overrides across groups.
      * @return true if limiter/conditions pass and at least one payment group is affordable.
      */
@@ -85,7 +88,7 @@ public final class ShopPurchasePolicy {
             List<CostGroup> costGroups,
             @Nullable Player player,
             @Nullable Map<CostComponent, Double> actualUnitPrices) {
-        if (player == null || !passesLimiterAndConditions(offer, player, 1)) {
+        if (!passesLimiterAndConditions(offer, player, 1)) {
             return false;
         }
         if (costGroups.isEmpty()) return true;
@@ -100,8 +103,8 @@ public final class ShopPurchasePolicy {
     /**
      * Checks limiter and client-side conditions without inspecting payment balances.
      *
-     * @param offer source offer.
-     * @param player local player.
+     * @param offer    source offer.
+     * @param player   local player.
      * @param quantity requested purchase count.
      * @return true when limiter and all client-verifiable conditions succeed.
      */
@@ -124,10 +127,10 @@ public final class ShopPurchasePolicy {
     /**
      * Checks whether the player has sufficient balance/items for every cost in a group.
      *
-     * @param group payment group.
-     * @param player local player.
+     * @param group            payment group.
+     * @param player           local player.
      * @param actualUnitPrices optional unit prices; null falls back to component base amounts.
-     * @param quantity purchase quantity multiplier.
+     * @param quantity         purchase quantity multiplier.
      * @return true if all costs in the group can be paid.
      */
     public static boolean canAffordGroup(
@@ -155,7 +158,7 @@ public final class ShopPurchasePolicy {
     /**
      * Resolves the effective unit cost for a {@link CostEntry}.
      *
-     * @param cost payment entry.
+     * @param cost             payment entry.
      * @param actualUnitPrices optional price overrides.
      * @return non-negative unit amount.
      */
@@ -173,7 +176,7 @@ public final class ShopPurchasePolicy {
     /**
      * Reads the player balance or inventory count represented by a cost.
      *
-     * @param cost display cost with its optional backing component.
+     * @param cost   display cost with its optional backing component.
      * @param player local player; null yields no balance and prevents purchase.
      * @return resolved numeric value.
      */

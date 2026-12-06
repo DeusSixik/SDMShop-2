@@ -2,11 +2,10 @@ package dev.sixik.sdmshop2.libs.shop.client.ui.editor.preset;
 
 import dev.sixik.sdmshop2.libs.shop.base.ShopOffer;
 import dev.sixik.sdmshop2.libs.shop.client.ui.ShopScreenController;
+import dev.sixik.sdmshop2.libs.shop.client.ui.editor.ShopEditorIcons;
 import dev.sixik.sdmshop2.libs.shop.client.ui.editor.ShopEditorState;
 import dev.sixik.sdmshop2.libs.shop.client.ui.editor.ShopToastHelper;
-import dev.sixik.sdmshop2.libs.shop.client.ui.editor.unity.UnityIcons;
 import dev.sixik.sdmshop2.libs.shop.client.ui.root.ShopCatalogElement;
-import dev.sixik.sdmshop2.libs.shop.client.ui.theme.ShopEditorStyles;
 import dev.sixik.unigui.api.layout.Align;
 import dev.sixik.unigui.api.layout.Justify;
 import dev.sixik.unigui.api.layout.LayoutContext;
@@ -14,6 +13,7 @@ import dev.sixik.unigui.api.layout.PositionType;
 import dev.sixik.unigui.api.math.MutableColor;
 import dev.sixik.unigui.api.math.MutableRect;
 import dev.sixik.unigui.api.math.RectView;
+import dev.sixik.unigui.editor.style.EditorStyles;
 import dev.sixik.unigui.widgets.containers.Box;
 import dev.sixik.unigui.widgets.containers.HBox;
 import dev.sixik.unigui.widgets.containers.ScrollView;
@@ -23,15 +23,15 @@ import dev.sixik.unigui.widgets.feedback.OverlayHostAware;
 import dev.sixik.unigui.widgets.feedback.OverlayLayer;
 import dev.sixik.unigui.widgets.interaction.Button;
 import dev.sixik.unigui.widgets.interaction.TextField;
-
+import net.minecraft.client.resources.language.I18n;
 import net.minecraft.network.chat.Component;
-
 import org.jetbrains.annotations.Nullable;
 
 import java.util.List;
-import net.minecraft.client.resources.language.I18n;
 
-/** Модальное окно управления и создания пресетов товаров (Offer Presets). */
+/**
+ * Модальное окно управления и создания пресетов товаров (Offer Presets).
+ */
 public class ShopCreatePresetModal extends Box implements OverlayHostAware {
 
     private static final float MODAL_WIDTH = 420.0f;
@@ -89,9 +89,9 @@ public class ShopCreatePresetModal extends Box implements OverlayHostAware {
         window.themeEnabled(false);
         window.boxVisualEnabled(true);
         window.backgroundVisible(true);
-        window.background().set(ShopEditorStyles.BG_WINDOW);
+        window.background().set(EditorStyles.BG_WINDOW);
         window.borderVisible(true);
-        window.border(ShopEditorStyles.BORDER_DEFAULT);
+        window.border(EditorStyles.BORDER_DEFAULT);
         window.borderWidth(1.0f);
         window.radius(4.0f);
 
@@ -106,18 +106,18 @@ public class ShopCreatePresetModal extends Box implements OverlayHostAware {
                                 .flexNone());
 
         Label title = new Label(I18n.get("shop.ui.preset.title"));
-        title.color().set(ShopEditorStyles.TEXT_BOLD);
+        title.color().set(EditorStyles.TEXT_BOLD);
 
-        Button closeBtn = UnityIcons.createCloseButton(this::closeSelf);
+        Button closeBtn = ShopEditorIcons.closeButton(this::closeSelf);
 
         header.addChild(title);
         header.addChild(closeBtn);
         window.addChild(header);
-        window.addChild(ShopEditorStyles.separatorLine());
+        window.addChild(EditorStyles.separatorLine());
 
         // 2. Секция создания нового пресета
         Label createSectionTitle = new Label(I18n.get("shop.ui.preset.save_section"));
-        createSectionTitle.color().set(ShopEditorStyles.TEXT_MUTED);
+        createSectionTitle.color().set(EditorStyles.TEXT_MUTED);
         window.addChild(createSectionTitle);
 
         // Источник пресета
@@ -130,13 +130,13 @@ public class ShopCreatePresetModal extends Box implements OverlayHostAware {
                                 .alignItems(Align.CENTER)
                                 .flexNone());
 
-        Label sourceLabel = ShopEditorStyles.labelMuted("Source:", 60.0f);
+        Label sourceLabel = EditorStyles.labelMuted("Source:", 60.0f);
         String sourceTitleStr =
                 sourceOffer != null
                         ? ShopCatalogElement.resolveTitle(sourceOffer)
                         : "Default Diamond Template";
         Label sourceValLabel = new Label(sourceTitleStr);
-        sourceValLabel.color().set(ShopEditorStyles.SELECTION_BLUE);
+        sourceValLabel.color().set(EditorStyles.SELECTION_BLUE);
         sourceRow.addChild(sourceLabel);
         sourceRow.addChild(sourceValLabel);
         window.addChild(sourceRow);
@@ -151,11 +151,11 @@ public class ShopCreatePresetModal extends Box implements OverlayHostAware {
                                 .alignItems(Align.CENTER)
                                 .flexNone());
 
-        Label nameLabel = ShopEditorStyles.label(I18n.get("shop.ui.preset.name"));
+        Label nameLabel = EditorStyles.label(I18n.get("shop.ui.preset.name"));
         nameLabel.layout(style -> style.width(60.0f));
 
         nameField = new TextField();
-        ShopEditorStyles.styleTextField(nameField);
+        EditorStyles.styleTextInput(nameField);
         nameField.placeholder(I18n.get("shop.ui.preset.name_placeholder"));
         nameField.text(
                 sourceOffer != null
@@ -177,11 +177,11 @@ public class ShopCreatePresetModal extends Box implements OverlayHostAware {
                                 .alignItems(Align.CENTER)
                                 .flexNone());
 
-        Label descLabel = ShopEditorStyles.label(I18n.get("shop.ui.preset.description"));
+        Label descLabel = EditorStyles.label(I18n.get("shop.ui.preset.description"));
         descLabel.layout(style -> style.width(60.0f));
 
         descField = new TextField();
-        ShopEditorStyles.styleTextField(descField);
+        EditorStyles.styleTextInput(descField);
         descField.placeholder(I18n.get("shop.ui.preset.description_placeholder"));
         descField.layout(style -> style.height(20.0f).flexGrow(1.0f));
 
@@ -199,14 +199,14 @@ public class ShopCreatePresetModal extends Box implements OverlayHostAware {
                                 .flexNone());
 
         Button saveBtn = new Button(I18n.get("shop.ui.preset.save"));
-        ShopEditorStyles.styleButton(saveBtn);
-        saveBtn.textColor().set(ShopEditorStyles.TEXT_PRIMARY);
+        EditorStyles.styleButton(saveBtn);
+        saveBtn.textColor().set(EditorStyles.TEXT_PRIMARY);
         saveBtn.layout(style -> style.fixed(95.0f, 20.0f));
         saveBtn.onClick(e -> handleSavePreset());
         saveRow.addChild(saveBtn);
         window.addChild(saveRow);
 
-        window.addChild(ShopEditorStyles.separatorLine());
+        window.addChild(EditorStyles.separatorLine());
 
         // 3. Секция существующих кастомных пресетов
         HBox listHeader = new HBox();
@@ -218,7 +218,7 @@ public class ShopCreatePresetModal extends Box implements OverlayHostAware {
                                 .flexNone());
 
         presetsCountLabel = new Label(I18n.get("shop.ui.preset.saved_section"));
-        presetsCountLabel.color().set(ShopEditorStyles.TEXT_MUTED);
+        presetsCountLabel.color().set(EditorStyles.TEXT_MUTED);
         listHeader.addChild(presetsCountLabel);
         window.addChild(listHeader);
 
@@ -226,15 +226,13 @@ public class ShopCreatePresetModal extends Box implements OverlayHostAware {
         customPresetsBox.layout(style -> style.widthPercent(100.0f).alignItems(Align.STRETCH));
 
         ScrollView presetsScroll = new ScrollView(customPresetsBox);
+        EditorStyles.styleScroll(presetsScroll);
         presetsScroll.scrollStep(20.0f);
-        presetsScroll.scrollbarGap(2.0f);
-        presetsScroll.scrollbarTrackColor().set(ShopEditorStyles.SCROLLBAR_TRACK);
-        presetsScroll.scrollbarThumbColor().set(ShopEditorStyles.SCROLLBAR_THUMB);
         presetsScroll.layout(
                 style -> style.widthPercent(100.0f).height(120.0f).flexGrow(1.0f).flexShrink(1.0f));
         window.addChild(presetsScroll);
 
-        window.addChild(ShopEditorStyles.separatorLine());
+        window.addChild(EditorStyles.separatorLine());
 
         // 4. Нижняя панель с кнопкой закрытия
         HBox footer = new HBox();
@@ -246,7 +244,7 @@ public class ShopCreatePresetModal extends Box implements OverlayHostAware {
                                 .flexNone());
 
         Button footerCloseBtn = new Button(I18n.get("shop.ui.common.close"));
-        ShopEditorStyles.styleButton(footerCloseBtn);
+        EditorStyles.styleButton(footerCloseBtn);
         footerCloseBtn.layout(style -> style.fixed(75.0f, 20.0f));
         footerCloseBtn.onClick(e -> closeSelf());
         footer.addChild(footerCloseBtn);
@@ -283,7 +281,7 @@ public class ShopCreatePresetModal extends Box implements OverlayHostAware {
 
         if (customPresets.isEmpty()) {
             Label emptyLbl = new Label(I18n.get("shop.ui.preset.empty"));
-            emptyLbl.color().set(ShopEditorStyles.TEXT_MUTED);
+            emptyLbl.color().set(EditorStyles.TEXT_MUTED);
             emptyLbl.layout(style -> style.margin(4.0f, 0.0f));
             customPresetsBox.addChild(emptyLbl);
             return;
@@ -303,9 +301,9 @@ public class ShopCreatePresetModal extends Box implements OverlayHostAware {
             card.themeEnabled(false);
             card.boxVisualEnabled(true);
             card.backgroundVisible(true);
-            card.background().set(ShopEditorStyles.BG_INPUT);
+            card.background().set(EditorStyles.BG_INPUT);
             card.borderVisible(true);
-            card.border(ShopEditorStyles.BORDER_DEFAULT);
+            card.border(EditorStyles.BORDER_DEFAULT);
             card.borderWidth(1.0f);
             card.radius(2.0f);
 
@@ -314,12 +312,12 @@ public class ShopCreatePresetModal extends Box implements OverlayHostAware {
             infoBox.layout(style -> style.flexGrow(1.0f).justifyContent(Justify.CENTER));
 
             Label pName = new Label(preset.name());
-            pName.color().set(ShopEditorStyles.TEXT_PRIMARY);
+            pName.color().set(EditorStyles.TEXT_PRIMARY);
 
             infoBox.addChild(pName);
             if (!preset.description().isBlank()) {
                 Label pDesc = new Label(preset.description());
-                pDesc.color().set(ShopEditorStyles.TEXT_MUTED);
+                pDesc.color().set(EditorStyles.TEXT_MUTED);
                 infoBox.addChild(pDesc);
             }
 
@@ -328,7 +326,7 @@ public class ShopCreatePresetModal extends Box implements OverlayHostAware {
             actionsBox.layout(style -> style.alignItems(Align.CENTER).flexNone());
 
             Button useBtn = new Button(I18n.get("shop.ui.preset.use"));
-            ShopEditorStyles.styleButton(useBtn);
+            EditorStyles.styleButton(useBtn);
             useBtn.layout(style -> style.fixed(42.0f, 18.0f));
             useBtn.onClick(
                     e -> {
@@ -337,8 +335,8 @@ public class ShopCreatePresetModal extends Box implements OverlayHostAware {
                     });
 
             Button delBtn = new Button(I18n.get("shop.ui.common.delete"));
-            ShopEditorStyles.styleButton(delBtn);
-            delBtn.textColor().set(ShopEditorStyles.AXIS_X);
+            EditorStyles.styleButton(delBtn);
+            delBtn.textColor().set(EditorStyles.AXIS_X);
             delBtn.layout(style -> style.fixed(48.0f, 18.0f));
             delBtn.onClick(
                     e -> {

@@ -87,5 +87,6 @@ public class ComponentConfigAccess {
             @Nullable ComponentNumberRange numberRange,
             @Nullable ComponentStringRegex stringRegex,
             @Nullable ComponentConfigOptions options
-    ) {}
+    ) {
+    }
 }

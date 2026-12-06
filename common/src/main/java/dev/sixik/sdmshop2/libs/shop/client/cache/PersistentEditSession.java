@@ -69,11 +69,6 @@ public record PersistentEditSession(
         );
     }
 
-    public ShopEditSession restoreSession() {
-        ShopInstance draft = ShopEditSession.copyShop(draftShop);
-        return ShopEditSession.restore(sessionId, baseRevision, author, createdAt, updatedAt, draft, history, draftCurrencies);
-    }
-
     private static JsonElement toJsonElement(PersistentEditSession value) {
         if (value == null || value.draftShop == null) {
             return JsonNull.INSTANCE;
@@ -190,5 +185,10 @@ public record PersistentEditSession(
 
     private static PersistentEditSession readNetwork(FriendlyByteBuf buf) {
         return fromJsonElement(com.google.gson.JsonParser.parseString(buf.readUtf()), null);
+    }
+
+    public ShopEditSession restoreSession() {
+        ShopInstance draft = ShopEditSession.copyShop(draftShop);
+        return ShopEditSession.restore(sessionId, baseRevision, author, createdAt, updatedAt, draft, history, draftCurrencies);
     }
 }

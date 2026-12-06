@@ -8,7 +8,6 @@ import dev.sixik.unigui.api.math.RectView;
 import dev.sixik.unigui.api.widget.Widget;
 import dev.sixik.unigui.widgets.containers.Box;
 import dev.sixik.unigui.widgets.interaction.Button;
-
 import org.jetbrains.annotations.Nullable;
 
 /**
@@ -16,10 +15,14 @@ import org.jetbrains.annotations.Nullable;
  * must not contain interactive controls: its subtree is excluded from hit testing.
  */
 public class ShopContentButton extends Button {
-    /** Decorative content measured and arranged inside the button padding. */
+    /**
+     * Decorative content measured and arranged inside the button padding.
+     */
     private final @Nullable Widget content;
 
-    /** Non-interactive host keeps decorative children visually enabled. */
+    /**
+     * Non-interactive host keeps decorative children visually enabled.
+     */
     private final Box contentHost = new Box();
 
     /**

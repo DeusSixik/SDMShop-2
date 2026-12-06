@@ -40,16 +40,6 @@ public record EditorHistoryEntry(
         sessionId = sessionId == null ? "" : sessionId;
     }
 
-    public boolean matchesEntity(EditorHistoryEntry other) {
-        if (other == null) {
-            return false;
-        }
-        if (entityId != null && other.entityId != null) {
-            return Objects.equals(entityType, other.entityType) && Objects.equals(entityId, other.entityId);
-        }
-        return Objects.equals(entityType, other.entityType) && Objects.equals(summary, other.summary);
-    }
-
     private static JsonElement toJsonElement(EditorHistoryEntry value) {
         if (value == null) {
             return JsonNull.INSTANCE;
@@ -106,5 +96,15 @@ public record EditorHistoryEntry(
         String summary = buf.readUtf();
         String sessionId = buf.readUtf();
         return new EditorHistoryEntry(timestamp, entityType, entityId, summary, sessionId);
+    }
+
+    public boolean matchesEntity(EditorHistoryEntry other) {
+        if (other == null) {
+            return false;
+        }
+        if (entityId != null && other.entityId != null) {
+            return Objects.equals(entityType, other.entityType) && Objects.equals(entityId, other.entityId);
+        }
+        return Objects.equals(entityType, other.entityType) && Objects.equals(summary, other.summary);
     }
 }

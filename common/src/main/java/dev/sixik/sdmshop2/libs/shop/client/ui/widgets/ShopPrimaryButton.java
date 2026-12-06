@@ -13,7 +13,9 @@ import dev.sixik.unigui.widgets.interaction.Button;
  * edge while {@link #primary(boolean) primary}; a muted ghost button otherwise.
  */
 public class ShopPrimaryButton extends Button {
-    /** Whether the button is rendered as the active gold call to action. */
+    /**
+     * Whether the button is rendered as the active gold call to action.
+     */
     private boolean primary = true;
 
     /**
@@ -55,7 +57,9 @@ public class ShopPrimaryButton extends Button {
         return this;
     }
 
-    /** Applies colors of the current appearance. */
+    /**
+     * Applies colors of the current appearance.
+     */
     private void applyVisual() {
         if (primary) {
             background().setArgb(ShopTheme.BUY_BG);
@@ -72,7 +76,9 @@ public class ShopPrimaryButton extends Button {
         }
     }
 
-    /** Draws the glow below and the highlight above the regular button chrome. */
+    /**
+     * Draws the glow below and the highlight above the regular button chrome.
+     */
     @Override
     protected void renderSurface(RenderContext context) {
         RectView b = layoutBounds();

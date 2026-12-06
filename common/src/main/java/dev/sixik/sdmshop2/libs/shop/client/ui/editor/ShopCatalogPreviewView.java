@@ -7,31 +7,29 @@ import dev.sixik.sdmshop2.libs.shop.client.ui.editor.preset.ShopCreatePresetModa
 import dev.sixik.sdmshop2.libs.shop.client.ui.editor.preset.ShopOfferPreset;
 import dev.sixik.sdmshop2.libs.shop.client.ui.editor.preset.ShopOfferPresetManager;
 import dev.sixik.sdmshop2.libs.shop.client.ui.root.ShopCatalogElement;
-import dev.sixik.sdmshop2.libs.shop.client.ui.theme.ShopEditorStyles;
 import dev.sixik.sdmshop2.libs.shop.client.ui.theme.ShopTheme;
 import dev.sixik.unigui.api.core.FrameContext;
 import dev.sixik.unigui.api.event.PointerPressedEvent;
 import dev.sixik.unigui.api.input.PointerButton;
-import dev.sixik.unigui.api.layout.*;
+import dev.sixik.unigui.api.layout.Align;
+import dev.sixik.unigui.api.layout.AlignContent;
+import dev.sixik.unigui.api.layout.Justify;
+import dev.sixik.unigui.api.layout.Overflow;
 import dev.sixik.unigui.api.widget.Widget;
-import dev.sixik.unigui.widgets.containers.GridBox;
-import dev.sixik.unigui.widgets.containers.HBox;
-import dev.sixik.unigui.widgets.containers.LinearBox;
-import dev.sixik.unigui.widgets.containers.ScrollView;
-import dev.sixik.unigui.widgets.containers.VBox;
+import dev.sixik.unigui.editor.ContextMenus;
+import dev.sixik.unigui.editor.style.EditorStyles;
+import dev.sixik.unigui.widgets.containers.*;
 import dev.sixik.unigui.widgets.core.Orientation;
 import dev.sixik.unigui.widgets.display.Label;
 import dev.sixik.unigui.widgets.dnd.DragController;
 import dev.sixik.unigui.widgets.dnd.DragPayload;
 import dev.sixik.unigui.widgets.dnd.DropController;
-import dev.sixik.unigui.widgets.feedback.ContextMenu;
 import dev.sixik.unigui.widgets.feedback.OverlayLayer;
-import dev.sixik.unigui.widgets.interaction.TextInput;
-
+import dev.sixik.unigui.widgets.interaction.TextField;
+import net.minecraft.client.resources.language.I18n;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.*;
-import net.minecraft.client.resources.language.I18n;
 
 /**
  * Центральная рабочая панель «Catalog» (предпросмотр офферов магазина). Поддерживает Drag-and-Drop
@@ -39,24 +37,17 @@ import net.minecraft.client.resources.language.I18n;
  * предпросмотра.
  */
 public class ShopCatalogPreviewView extends LinearBox {
-    /** Editor notification registration released with this view. */
+    /**
+     * Editor notification registration released with this view.
+     */
     private final ShopUiSubscription stateSubscription;
-
-    /** Releases editor notifications before disposing child widgets. */
-    @Override
-    public void dispose() {
-        stateSubscription.close();
-        super.dispose();
-    }
-
-    private static ContextMenu activeContextMenu = null;
-
     private final GridBox itemsGrid = new GridBox();
     private final List<ShopCatalogElement> currentCards = new ArrayList<>();
-    private ScrollView scrollView;
+    private final ScrollView scrollView;
     private float pendingScrollY = -1.0f;
     private long lastRenderedRevision = -1;
     private String searchQuery = "";
+    private ShopOffer pendingScrollOffer;
 
     public ShopCatalogPreviewView() {
         super(Orientation.VERTICAL);
@@ -75,9 +66,8 @@ public class ShopCatalogPreviewView extends LinearBox {
                                 .flexGrow(0.0f)
                                 .flexShrink(0.0f));
 
-        TextInput filterInput = new TextInput("");
+        TextField filterInput = EditorStyles.searchField();
         filterInput.placeholder(I18n.get("shop.ui.catalog_preview.filter"));
-        ShopEditorStyles.styleTextInput(filterInput);
         filterInput.layout(style -> style.width(220.0f).height(20.0f).flexNone());
         filterInput.onTextChanged(
                 e -> {
@@ -87,7 +77,7 @@ public class ShopCatalogPreviewView extends LinearBox {
         topBar.addChild(filterInput);
 
         addChild(topBar);
-        addChild(ShopEditorStyles.separatorLine());
+        addChild(EditorStyles.separatorLine());
 
         // Сетка предложений
         // Адаптивная сетка: столбцов столько, сколько карточек минимальной ширины влезает.
@@ -104,10 +94,8 @@ public class ShopCatalogPreviewView extends LinearBox {
                                 .padding(8.0f));
 
         this.scrollView = new ScrollView(itemsGrid);
+        EditorStyles.styleScroll(this.scrollView);
         this.scrollView.scrollStep(24.0f);
-        this.scrollView.scrollbarGap(2.0f);
-        this.scrollView.scrollbarTrackColor().set(ShopEditorStyles.BORDER_DEFAULT);
-        this.scrollView.scrollbarThumbColor().set(ShopEditorStyles.TEXT_MUTED);
         this.scrollView.layout(
                 style ->
                         style.sizePercent(100.0f, 100.0f)
@@ -119,6 +107,15 @@ public class ShopCatalogPreviewView extends LinearBox {
 
         stateSubscription = ShopEditorState.get().subscribe(this::onEditorStateChanged);
         refreshGrid();
+    }
+
+    /**
+     * Releases editor notifications before disposing child widgets.
+     */
+    @Override
+    public void dispose() {
+        stateSubscription.close();
+        super.dispose();
     }
 
     private void onEditorStateChanged() {
@@ -136,7 +133,7 @@ public class ShopCatalogPreviewView extends LinearBox {
             boolean isSelected = card.getOffer() == currentTarget;
             card.setSelected(isSelected);
             if (isSelected) {
-                card.border(ShopEditorStyles.SELECTION_BLUE);
+                card.border(EditorStyles.SELECTION_BLUE);
                 card.borderWidth(2.0f);
             } else {
                 card.border(ShopTheme.color(ShopTheme.BORDER_SUBTLE));
@@ -186,7 +183,7 @@ public class ShopCatalogPreviewView extends LinearBox {
                     boolean isSelected = offer == currentTarget;
                     card.setSelected(isSelected);
                     if (isSelected) {
-                        card.border(ShopEditorStyles.SELECTION_BLUE);
+                        card.border(EditorStyles.SELECTION_BLUE);
                         card.borderWidth(2.0f);
                     }
 
@@ -214,7 +211,7 @@ public class ShopCatalogPreviewView extends LinearBox {
                             .accepts("shop.offer")
                             .onDragEnter(
                                     e -> {
-                                        card.border(ShopEditorStyles.SELECTION_BLUE);
+                                        card.border(EditorStyles.SELECTION_BLUE);
                                         card.borderWidth(2.0f);
                                     })
                             .onDragLeave(
@@ -222,9 +219,9 @@ public class ShopCatalogPreviewView extends LinearBox {
                                         boolean selected =
                                                 card.getOffer()
                                                         == ShopEditorState.get()
-                                                                .getSelectedTarget();
+                                                        .getSelectedTarget();
                                         if (selected) {
-                                            card.border(ShopEditorStyles.SELECTION_BLUE);
+                                            card.border(EditorStyles.SELECTION_BLUE);
                                             card.borderWidth(2.0f);
                                         } else {
                                             card.border(ShopTheme.color(ShopTheme.BORDER_SUBTLE));
@@ -238,8 +235,8 @@ public class ShopCatalogPreviewView extends LinearBox {
                                             ShopOffer draggedOffer = payload.data(ShopOffer.class);
                                             if (draggedOffer != null
                                                     && !draggedOffer
-                                                            .getUUID()
-                                                            .equals(offer.getUUID())) {
+                                                    .getUUID()
+                                                    .equals(offer.getUUID())) {
                                                 ShopInstance shopInstance =
                                                         ShopEditorState.get().getDraftShop();
                                                 if (shopInstance != null
@@ -299,8 +296,6 @@ public class ShopCatalogPreviewView extends LinearBox {
         }
     }
 
-    private ShopOffer pendingScrollOffer;
-
     public void scrollToOffer(ShopOffer offer) {
         if (offer == null) return;
         if (!scrollToOfferInternal(offer)) {
@@ -313,8 +308,8 @@ public class ShopCatalogPreviewView extends LinearBox {
         for (ShopCatalogElement card : currentCards) {
             if (card.getOffer() == offer
                     || (card.getOffer() != null
-                            && offer.getUUID() != null
-                            && offer.getUUID().equals(card.getOffer().getUUID()))) {
+                    && offer.getUUID() != null
+                    && offer.getUUID().equals(card.getOffer().getUUID()))) {
                 float targetY = card.layoutBounds().y();
                 if (targetY > 0.0f || card.layoutBounds().height() > 0.0f) {
                     scrollView.scrollTo(0.0f, Math.max(0.0f, targetY - 16.0f));
@@ -340,17 +335,6 @@ public class ShopCatalogPreviewView extends LinearBox {
     }
 
     private void openContextMenu(float x, float y, ShopOffer offer) {
-        OverlayLayer layer = findOverlayLayer();
-        if (layer == null) return;
-
-        if (activeContextMenu != null) {
-            try {
-                activeContextMenu.close();
-            } catch (Exception ignored) {
-            }
-            activeContextMenu = null;
-        }
-
         ShopInstance shop = ShopEditorState.get().getDraftShop();
         if (shop == null || shop.getEntries() == null) return;
 
@@ -360,48 +344,16 @@ public class ShopCatalogPreviewView extends LinearBox {
         boolean canMoveUp = index > 0;
         boolean canMoveDown = index >= 0 && index < total - 1;
 
-        float menuWidth = 160.0f;
-        ContextMenu menu = new ContextMenu();
-        ShopEditorStyles.styleContextMenu(menu);
-
-        ShopEditorStyles.addContextMenuItem(
-                menu,
-                "Move Up",
-                canMoveUp,
-                menuWidth,
-                () -> {
-                    ShopEditorState.get().moveOffer(offer, -1);
-                });
-        ShopEditorStyles.addContextMenuItem(
-                menu,
-                "Move Down",
-                canMoveDown,
-                menuWidth,
-                () -> {
-                    ShopEditorState.get().moveOffer(offer, 1);
-                });
-        ShopEditorStyles.addContextMenuSeparator(menu, menuWidth);
-        ShopEditorStyles.addContextMenuItem(
-                menu,
-                "Duplicate",
-                true,
-                menuWidth,
-                () -> {
-                    ShopEditorState.get().duplicateOffer(offer);
-                });
-        ShopEditorStyles.addContextMenuSeparator(menu, menuWidth);
-        ShopEditorStyles.addContextMenuItem(
-                menu,
-                "Delete",
-                true,
-                menuWidth,
-                () -> {
-                    ShopEditorState.get().deleteOffer(offer);
-                });
-
-        menu.openAt(x, y);
-        layer.addOverlay(menu);
-        activeContextMenu = menu;
+        ShopEditorMenus.open(
+                x,
+                y,
+                List.of(
+                        ContextMenus.Entry.of("Move Up", canMoveUp, () -> ShopEditorState.get().moveOffer(offer, -1)),
+                        ContextMenus.Entry.of("Move Down", canMoveDown, () -> ShopEditorState.get().moveOffer(offer, 1)),
+                        ContextMenus.Entry.separator(),
+                        ContextMenus.Entry.of("Duplicate", () -> ShopEditorState.get().duplicateOffer(offer)),
+                        ContextMenus.Entry.separator(),
+                        ContextMenus.Entry.of("Delete", () -> ShopEditorState.get().deleteOffer(offer))));
     }
 
     private OverlayLayer findOverlayLayer() {
@@ -428,16 +380,16 @@ public class ShopCatalogPreviewView extends LinearBox {
 
         card.boxVisualEnabled(true);
         card.backgroundVisible(true);
-        card.background(ShopEditorStyles.BG_PANEL);
+        card.background(EditorStyles.BG_PANEL);
         card.borderVisible(true);
-        card.border(ShopEditorStyles.SELECTION_BLUE);
+        card.border(EditorStyles.SELECTION_BLUE);
         card.borderWidth(1.0f);
         card.radius(ShopTheme.RADIUS_CARD);
 
         Label plus = new Label("+");
-        plus.color(ShopEditorStyles.SELECTION_BLUE);
+        plus.color(EditorStyles.SELECTION_BLUE);
         Label addLbl = new Label(I18n.get("shop.ui.catalog_preview.add_offer"));
-        addLbl.color(ShopEditorStyles.TEXT_PRIMARY);
+        addLbl.color(EditorStyles.TEXT_PRIMARY);
 
         card.addChild(plus);
         card.addChild(addLbl);
@@ -463,12 +415,12 @@ public class ShopCatalogPreviewView extends LinearBox {
                 .accepts("shop.offer")
                 .onDragEnter(
                         e -> {
-                            card.border(ShopEditorStyles.SELECTION_BLUE);
+                            card.border(EditorStyles.SELECTION_BLUE);
                             card.borderWidth(2.0f);
                         })
                 .onDragLeave(
                         e -> {
-                            card.border(ShopEditorStyles.SELECTION_BLUE);
+                            card.border(EditorStyles.SELECTION_BLUE);
                             card.borderWidth(1.0f);
                         })
                 .onDrop(
@@ -484,12 +436,12 @@ public class ShopCatalogPreviewView extends LinearBox {
                                                 ShopEditorState.get().getDraftShop();
                                         int count =
                                                 (shopInstance != null
-                                                                && shopInstance.getEntries()
-                                                                        != null)
+                                                        && shopInstance.getEntries()
+                                                        != null)
                                                         ? shopInstance
-                                                                .getEntries()
-                                                                .getEntryMap()
-                                                                .size()
+                                                        .getEntries()
+                                                        .getEntryMap()
+                                                        .size()
                                                         : 0;
                                         ShopEditorState.get()
                                                 .moveOfferToIndex(
@@ -503,76 +455,29 @@ public class ShopCatalogPreviewView extends LinearBox {
     }
 
     private void openPresetContextMenu(float x, float y, boolean atBeginning) {
-        OverlayLayer layer = findOverlayLayer();
-        if (layer == null) return;
-
-        if (activeContextMenu != null) {
-            try {
-                activeContextMenu.close();
-                layer.removeOverlay(activeContextMenu);
-            } catch (Exception ignored) {
-            }
-            activeContextMenu = null;
-        }
-
-        float menuWidth = 190.0f;
-        ContextMenu menu = new ContextMenu();
-        ShopEditorStyles.styleContextMenu(menu);
-
+        List<ContextMenus.Entry> entries = new ArrayList<>();
         // 1. Встроенные пресеты
         for (ShopOfferPreset preset : ShopOfferPresetManager.getBuiltInPresets()) {
-            ShopEditorStyles.addContextMenuItem(
-                    menu,
-                    preset.name(),
-                    true,
-                    menuWidth,
-                    () -> {
-                        ShopEditorState.get().createOfferFromPreset(preset, atBeginning);
-                    });
+            entries.add(ContextMenus.Entry.of(preset.name(),
+                    () -> ShopEditorState.get().createOfferFromPreset(preset, atBeginning)));
         }
-
         // 2. Пользовательские пресеты
         List<ShopOfferPreset> customPresets = ShopOfferPresetManager.getCustomPresets();
         if (!customPresets.isEmpty()) {
-            ShopEditorStyles.addContextMenuSeparator(menu, menuWidth);
+            entries.add(ContextMenus.Entry.separator());
             for (ShopOfferPreset preset : customPresets) {
-                ShopEditorStyles.addContextMenuItem(
-                        menu,
-                        preset.name(),
-                        true,
-                        menuWidth,
-                        () -> {
-                            ShopEditorState.get().createOfferFromPreset(preset, atBeginning);
-                        });
+                entries.add(ContextMenus.Entry.of(preset.name(),
+                        () -> ShopEditorState.get().createOfferFromPreset(preset, atBeginning)));
             }
         }
-
-        // 3. Раздел создания и управления пресетами
-        ShopEditorStyles.addContextMenuSeparator(menu, menuWidth);
-
+        // 3. Создание и управление пресетами
+        entries.add(ContextMenus.Entry.separator());
         ShopOffer currentOffer =
                 ShopEditorState.get().getSelectedTarget() instanceof ShopOffer o ? o : null;
-        ShopEditorStyles.addContextMenuItem(
-                menu,
-                "Save Selected as Preset...",
-                currentOffer != null,
-                menuWidth,
-                () -> {
-                    openCreatePresetModal(currentOffer);
-                });
-
-        ShopEditorStyles.addContextMenuItem(
-                menu,
-                "Preset Manager...",
-                true,
-                menuWidth,
-                () -> {
-                    openCreatePresetModal(null);
-                });
-
-        menu.openAt(x, y);
-        layer.addOverlay(menu);
-        activeContextMenu = menu;
+        entries.add(ContextMenus.Entry.of("Save Selected as Preset...", currentOffer != null,
+                () -> openCreatePresetModal(currentOffer)));
+        entries.add(ContextMenus.Entry.of("Preset Manager...", () -> openCreatePresetModal(null)));
+        ShopEditorMenus.open(x, y, entries);
     }
 
     private void openCreatePresetModal(@Nullable ShopOffer sourceOffer) {

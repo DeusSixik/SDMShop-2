@@ -1,11 +1,9 @@
 package dev.sixik.sdmshop2.libs.shop.client.ui.editor;
 
-import dev.sixik.sdmshop2.utils.McCompat;
-
 import dev.sixik.sdmshop2.libs.shop.client.ui.ShopScreenController;
-import dev.sixik.sdmshop2.libs.shop.client.ui.theme.ShopEditorStyles;
 import dev.sixik.sdmshop2.libs.shop.client.ui.widgets.ShopItemWidget;
 import dev.sixik.sdmshop2.libs.shop.components.api.annotation.ComponentNumberRange;
+import dev.sixik.sdmshop2.utils.McCompat;
 import dev.sixik.unigui.api.event.EventPhase;
 import dev.sixik.unigui.api.event.PointerEnteredEvent;
 import dev.sixik.unigui.api.event.PointerExitedEvent;
@@ -14,17 +12,19 @@ import dev.sixik.unigui.api.input.PointerButton;
 import dev.sixik.unigui.api.layout.Align;
 import dev.sixik.unigui.api.widget.CheckboxState;
 import dev.sixik.unigui.api.widget.Widget;
+import dev.sixik.unigui.editor.style.EditorStyles;
 import dev.sixik.unigui.widgets.containers.HBox;
 import dev.sixik.unigui.widgets.display.Label;
 import dev.sixik.unigui.widgets.feedback.OverlayLayer;
-import dev.sixik.unigui.widgets.interaction.*;
-
+import dev.sixik.unigui.widgets.interaction.Checkbox;
+import dev.sixik.unigui.widgets.interaction.ComboBox;
+import dev.sixik.unigui.widgets.interaction.NumberField;
+import dev.sixik.unigui.widgets.interaction.TextInput;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
-
 import org.jetbrains.annotations.Nullable;
 
 import java.util.ArrayList;
@@ -33,84 +33,71 @@ import java.util.function.Consumer;
 import java.util.function.DoubleConsumer;
 
 /**
- * Фабрика стандартных строк свойств в инспекторе магазина в стиле Unity Inspector. Поля ввода
- * занимают всё доступное пространство до правого края Inspector и не выходят за его границы.
+ * Фабрика строк свойств инспектора магазина. Строки собираются через {@link EditorStyles#propertyRow}
+ * и стили полей UniGUI Editor Toolkit; своё здесь только поле выбора предмета.
  */
 public final class ShopPropertyRows {
 
-    public static final float ROW_HEIGHT = ShopEditorStyles.ROW_HEIGHT;
-    public static final float LABEL_WIDTH = ShopEditorStyles.LABEL_WIDTH;
+    public static final float ROW_HEIGHT = EditorStyles.ROW_HEIGHT;
+    public static final float LABEL_WIDTH = EditorStyles.LABEL_WIDTH;
 
-    private ShopPropertyRows() {}
+    private ShopPropertyRows() {
+    }
 
     public static Label label(String text) {
-        Label label = new Label(text != null ? text : "");
-        label.color(ShopEditorStyles.TEXT_LABEL);
-        label.layout(style -> style.width(LABEL_WIDTH).height(ROW_HEIGHT).flexNone());
+        Label label = EditorStyles.label(text != null ? text : "");
+        label.layout(style -> style.flexNone());
         return label;
     }
 
+    /**
+     * Строка свойства тулкита: подпись фиксированной ширины и поле на всю оставшуюся ширину.
+     */
+    private static HBox row(String labelText, Widget field) {
+        HBox row = EditorStyles.propertyRow(labelText != null ? labelText : "", field);
+        row.layout(style -> style.alignItems(Align.CENTER).flexGrow(0.0f));
+        return row;
+    }
+
     public static void styleTextInput(TextInput input) {
-        ShopEditorStyles.styleTextInput(input);
+        EditorStyles.styleTextInput(input);
     }
 
     public static void styleNumberField(NumberField field) {
-        ShopEditorStyles.styleNumberField(field);
+        EditorStyles.styleNumberField(field);
     }
 
     public static void styleCheckbox(Checkbox checkbox) {
-        ShopEditorStyles.styleCheckbox(checkbox);
+        EditorStyles.styleCheckbox(checkbox);
     }
 
     public static void styleComboBox(ComboBox combo) {
-        ShopEditorStyles.styleComboBox(combo);
+        EditorStyles.styleComboBox(combo);
     }
 
-    /** Строка ввода строки (String / ResourceLocation). */
+    /**
+     * Строка ввода строки (String / ResourceLocation).
+     */
     public static HBox stringRow(String labelText, String initialValue, Consumer<String> onChange) {
-        HBox row = new HBox();
-        row.spacing(6.0f);
-        row.layout(
-                style ->
-                        style.widthPercent(100.0f)
-                                .height(ROW_HEIGHT)
-                                .alignItems(Align.CENTER)
-                                .flexGrow(0.0f)
-                                .flexShrink(0.0f));
-
-        row.addChild(label(labelText));
-
-        TextInput input = new TextInput(initialValue != null ? initialValue : "");
-        styleTextInput(input);
+        TextInput input = EditorStyles.textField(initialValue);
         input.layout(
                 style -> style.height(ROW_HEIGHT).flexGrow(1.0f).flexShrink(1.0f).minWidth(0.0f));
         if (onChange != null) {
             input.onTextChanged(event -> onChange.accept(event.newText()));
         }
 
-        row.addChild(input);
-        return row;
+        return row(labelText, input);
     }
 
-    /** Строка ввода числа (int, long, double, float). */
+    /**
+     * Строка ввода числа (int, long, double, float).
+     */
     public static HBox numberRow(
             String labelText,
             double initialValue,
             boolean isInteger,
             @Nullable ComponentNumberRange range,
             DoubleConsumer onChange) {
-        HBox row = new HBox();
-        row.spacing(6.0f);
-        row.layout(
-                style ->
-                        style.widthPercent(100.0f)
-                                .height(ROW_HEIGHT)
-                                .alignItems(Align.CENTER)
-                                .flexGrow(0.0f)
-                                .flexShrink(0.0f));
-
-        row.addChild(label(labelText));
-
         NumberField field = new NumberField();
         styleNumberField(field);
         field.value(initialValue);
@@ -127,24 +114,13 @@ public final class ShopPropertyRows {
             field.onValueChanged(event -> onChange.accept(event.newValue()));
         }
 
-        row.addChild(field);
-        return row;
+        return row(labelText, field);
     }
 
-    /** Строка переключателя Boolean (Checkbox). */
+    /**
+     * Строка переключателя Boolean (Checkbox).
+     */
     public static HBox booleanRow(String labelText, boolean checked, Consumer<Boolean> onChange) {
-        HBox row = new HBox();
-        row.spacing(6.0f);
-        row.layout(
-                style ->
-                        style.widthPercent(100.0f)
-                                .height(ROW_HEIGHT)
-                                .alignItems(Align.CENTER)
-                                .flexGrow(0.0f)
-                                .flexShrink(0.0f));
-
-        row.addChild(label(labelText));
-
         Checkbox checkbox = new Checkbox();
         styleCheckbox(checkbox);
         checkbox.checked(checked);
@@ -155,26 +131,18 @@ public final class ShopPropertyRows {
                     event -> onChange.accept(event.newState() == CheckboxState.CHECKED));
         }
 
-        row.addChild(checkbox);
+        HBox row = row(labelText, checkbox);
+        // Флажок не растягивается на всю строку, в отличие от остальных полей.
+        checkbox.layout(style -> style.flexGrow(0.0f).flexShrink(0.0f));
         return row;
     }
 
-    /** Строка перечисления Enum (ComboBox). */
+    /**
+     * Строка перечисления Enum (ComboBox).
+     */
     @SuppressWarnings({"unchecked", "rawtypes"})
     public static HBox enumRow(
             String labelText, Enum<?> current, Class<?> enumClass, Consumer<Object> onChange) {
-        HBox row = new HBox();
-        row.spacing(6.0f);
-        row.layout(
-                style ->
-                        style.widthPercent(100.0f)
-                                .height(ROW_HEIGHT)
-                                .alignItems(Align.CENTER)
-                                .flexGrow(0.0f)
-                                .flexShrink(0.0f));
-
-        row.addChild(label(labelText));
-
         Object[] constants = enumClass.getEnumConstants();
         List<String> names = new ArrayList<>();
         int selectedIndex = 0;
@@ -189,10 +157,10 @@ public final class ShopPropertyRows {
             }
         }
 
-        ComboBox combo = new ComboBox();
+        ComboBox combo = EditorStyles.combo();
         combo.items(names);
         combo.selectedIndex(selectedIndex);
-        styleComboBox(combo);
+        EditorStyles.restyle(combo);
         combo.layout(
                 style -> style.height(ROW_HEIGHT).flexGrow(1.0f).flexShrink(1.0f).minWidth(0.0f));
 
@@ -206,8 +174,7 @@ public final class ShopPropertyRows {
                     });
         }
 
-        row.addChild(combo);
-        return row;
+        return row(labelText, combo);
     }
 
     /**
@@ -231,8 +198,8 @@ public final class ShopPropertyRows {
 
         final ItemStack currentStack = stack != null ? stack : ItemStack.EMPTY;
         ShopItemWidget slot = new ShopItemWidget(currentStack, 16.0f).asSlot(20.0f, 20.0f);
-        slot.background().set(ShopEditorStyles.BG_INPUT);
-        slot.borderColor().set(ShopEditorStyles.BORDER_INPUT);
+        slot.background().set(EditorStyles.BG_INPUT);
+        slot.borderColor().set(EditorStyles.BORDER_INPUT);
         slot.borderWidth(1.0f);
         slot.radius(2.0f);
         slot.layout(style -> style.fixed(20.0f, 20.0f).flexNone());
@@ -240,13 +207,13 @@ public final class ShopPropertyRows {
         slot.on(
                 PointerEnteredEvent.TYPE,
                 event -> {
-                    slot.borderColor().set(ShopEditorStyles.BORDER_INPUT_FOCUS);
+                    slot.borderColor().set(EditorStyles.BORDER_INPUT_FOCUS);
                     slot.borderWidth(1.5f);
                 });
         slot.on(
                 PointerExitedEvent.TYPE,
                 event -> {
-                    slot.borderColor().set(ShopEditorStyles.BORDER_INPUT);
+                    slot.borderColor().set(EditorStyles.BORDER_INPUT);
                     slot.borderWidth(1.0f);
                 });
 
@@ -256,7 +223,7 @@ public final class ShopPropertyRows {
         idInput.layout(
                 style -> style.height(ROW_HEIGHT).flexGrow(1.0f).flexShrink(1.0f).minWidth(0.0f));
 
-        final boolean[] updatingFromPicker = new boolean[] {false};
+        final boolean[] updatingFromPicker = new boolean[]{false};
 
         slot.on(
                 PointerPressedEvent.TYPE,
@@ -339,31 +306,21 @@ public final class ShopPropertyRows {
         return null;
     }
 
-    /** Строка вариантов (options) через выпадающий ComboBox или ввод строки. */
+    /**
+     * Строка вариантов (options) через выпадающий ComboBox или ввод строки.
+     */
     public static HBox optionsRow(
             String labelText,
             String initialValue,
             List<String> options,
             boolean allowCustom,
             Consumer<String> onChange) {
-        HBox row = new HBox();
-        row.spacing(6.0f);
-        row.layout(
-                style ->
-                        style.widthPercent(100.0f)
-                                .height(ROW_HEIGHT)
-                                .alignItems(Align.CENTER)
-                                .flexGrow(0.0f)
-                                .flexShrink(0.0f));
-
-        row.addChild(label(labelText));
-
         if (options != null && !options.isEmpty()) {
             int selectedIdx = Math.max(0, options.indexOf(initialValue));
-            ComboBox combo = new ComboBox();
+            ComboBox combo = EditorStyles.combo();
             combo.items(options);
             combo.selectedIndex(selectedIdx);
-            styleComboBox(combo);
+            EditorStyles.restyle(combo);
             combo.layout(
                     style ->
                             style.height(ROW_HEIGHT)
@@ -381,10 +338,9 @@ public final class ShopPropertyRows {
                         });
             }
 
-            row.addChild(combo);
+            return row(labelText, combo);
         } else {
-            TextInput input = new TextInput(initialValue != null ? initialValue : "");
-            styleTextInput(input);
+            TextInput input = EditorStyles.textField(initialValue);
             input.layout(
                     style ->
                             style.height(ROW_HEIGHT)
@@ -394,9 +350,7 @@ public final class ShopPropertyRows {
             if (onChange != null) {
                 input.onTextChanged(event -> onChange.accept(event.newText()));
             }
-            row.addChild(input);
+            return row(labelText, input);
         }
-
-        return row;
     }
 }

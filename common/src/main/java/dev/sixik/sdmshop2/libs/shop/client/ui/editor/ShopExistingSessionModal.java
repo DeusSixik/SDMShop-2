@@ -2,8 +2,6 @@ package dev.sixik.sdmshop2.libs.shop.client.ui.editor;
 
 import dev.sixik.sdmshop2.libs.shop.client.cache.PersistentEditSession;
 import dev.sixik.sdmshop2.libs.shop.client.ui.ShopScreenController;
-import dev.sixik.sdmshop2.libs.shop.client.ui.editor.unity.UnityIcons;
-import dev.sixik.sdmshop2.libs.shop.client.ui.theme.ShopEditorStyles;
 import dev.sixik.unigui.api.layout.Align;
 import dev.sixik.unigui.api.layout.Justify;
 import dev.sixik.unigui.api.layout.LayoutContext;
@@ -11,6 +9,7 @@ import dev.sixik.unigui.api.layout.PositionType;
 import dev.sixik.unigui.api.math.MutableColor;
 import dev.sixik.unigui.api.math.MutableRect;
 import dev.sixik.unigui.api.math.RectView;
+import dev.sixik.unigui.editor.style.EditorStyles;
 import dev.sixik.unigui.widgets.containers.Box;
 import dev.sixik.unigui.widgets.containers.HBox;
 import dev.sixik.unigui.widgets.containers.VBox;
@@ -18,9 +17,8 @@ import dev.sixik.unigui.widgets.display.Label;
 import dev.sixik.unigui.widgets.feedback.OverlayHostAware;
 import dev.sixik.unigui.widgets.feedback.OverlayLayer;
 import dev.sixik.unigui.widgets.interaction.Button;
-
-import net.minecraft.resources.ResourceLocation;
 import net.minecraft.client.resources.language.I18n;
+import net.minecraft.resources.ResourceLocation;
 
 /**
  * Модальное окно разрешения конфликта сессий. Отображается, если в локальном кэше сохранена сессия
@@ -82,9 +80,9 @@ public class ShopExistingSessionModal extends Box implements OverlayHostAware {
         window.themeEnabled(false);
         window.boxVisualEnabled(true);
         window.backgroundVisible(true);
-        window.background().set(ShopEditorStyles.BG_WINDOW);
+        window.background().set(EditorStyles.BG_WINDOW);
         window.borderVisible(true);
-        window.border(ShopEditorStyles.BORDER_DEFAULT);
+        window.border(EditorStyles.BORDER_DEFAULT);
         window.borderWidth(1.0f);
         window.radius(4.0f);
 
@@ -99,9 +97,9 @@ public class ShopExistingSessionModal extends Box implements OverlayHostAware {
                                 .flexNone());
 
         Label title = new Label(I18n.get("shop.ui.editor.session_conflict.title"));
-        title.color().set(ShopEditorStyles.TEXT_BOLD);
+        title.color().set(EditorStyles.TEXT_BOLD);
 
-        Button closeBtn = UnityIcons.createCloseButton(this::closeSelf);
+        Button closeBtn = ShopEditorIcons.closeButton(this::closeSelf);
 
         header.addChild(title);
         header.addChild(closeBtn);
@@ -113,7 +111,7 @@ public class ShopExistingSessionModal extends Box implements OverlayHostAware {
         messageBox.layout(style -> style.alignItems(Align.CENTER));
 
         Label warning = new Label(I18n.get("shop.ui.editor.session_conflict.warning"));
-        warning.color().set(ShopEditorStyles.AUDIO_GOLD);
+        warning.color().set(EditorStyles.AUDIO_GOLD);
 
         String savedStr =
                 savedSession != null && savedSession.shopId() != null
@@ -121,7 +119,7 @@ public class ShopExistingSessionModal extends Box implements OverlayHostAware {
                         : I18n.get("shop.ui.common.unknown");
         String currStr = currentShopId != null ? currentShopId.toString() : I18n.get("shop.ui.common.unknown");
         Label details = new Label(I18n.get("shop.ui.editor.session_conflict.details", savedStr, currStr));
-        details.color().set(ShopEditorStyles.TEXT_LABEL);
+        details.color().set(EditorStyles.TEXT_LABEL);
 
         messageBox.addChild(warning);
         messageBox.addChild(details);
@@ -138,7 +136,7 @@ public class ShopExistingSessionModal extends Box implements OverlayHostAware {
                                 .flexNone());
 
         Button clearOldBtn = new Button(I18n.get("shop.ui.editor.session_conflict.clear_old"));
-        ShopEditorStyles.styleButton(clearOldBtn);
+        EditorStyles.styleButton(clearOldBtn);
         clearOldBtn.layout(style -> style.fixed(120.0f, 24.0f));
         clearOldBtn.onClick(
                 event -> {
@@ -148,7 +146,7 @@ public class ShopExistingSessionModal extends Box implements OverlayHostAware {
                 });
 
         Button continueOldBtn = new Button(I18n.get("shop.ui.editor.session_conflict.continue_old"));
-        ShopEditorStyles.styleButton(continueOldBtn);
+        EditorStyles.styleButton(continueOldBtn);
         continueOldBtn.layout(style -> style.fixed(120.0f, 24.0f));
         continueOldBtn.onClick(
                 event -> {

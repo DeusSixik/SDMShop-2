@@ -1,20 +1,15 @@
 package dev.sixik.sdmshop2.libs.shop.client.ui.editor;
 
 import dev.sixik.sdmshop2.libs.shop.client.ui.ShopScreenController;
-import dev.sixik.sdmshop2.libs.shop.client.ui.editor.unity.UnityIcons;
-import dev.sixik.sdmshop2.libs.shop.client.ui.theme.ShopEditorStyles;
 import dev.sixik.sdmshop2.libs.shop.client.ui.widgets.ShopItemWidget;
-import dev.sixik.unigui.api.event.EventPhase;
-import dev.sixik.unigui.api.event.PointerEnteredEvent;
-import dev.sixik.unigui.api.event.PointerExitedEvent;
-import dev.sixik.unigui.api.event.PointerPressedEvent;
-import dev.sixik.unigui.api.event.PointerReleasedEvent;
+import dev.sixik.unigui.api.event.*;
 import dev.sixik.unigui.api.input.PointerButton;
 import dev.sixik.unigui.api.layout.*;
 import dev.sixik.unigui.api.math.MutableColor;
 import dev.sixik.unigui.api.math.MutableRect;
 import dev.sixik.unigui.api.math.RectView;
 import dev.sixik.unigui.api.widget.Widget;
+import dev.sixik.unigui.editor.style.EditorStyles;
 import dev.sixik.unigui.widgets.containers.*;
 import dev.sixik.unigui.widgets.display.Label;
 import dev.sixik.unigui.widgets.feedback.OverlayHostAware;
@@ -22,15 +17,13 @@ import dev.sixik.unigui.widgets.feedback.OverlayLayer;
 import dev.sixik.unigui.widgets.interaction.Button;
 import dev.sixik.unigui.widgets.interaction.TextField;
 import dev.sixik.unigui.widgets.minecraft.MinecraftItemTooltip;
-
+import net.minecraft.client.resources.language.I18n;
 import net.minecraft.world.item.ItemStack;
-
 import org.jetbrains.annotations.Nullable;
 
 import java.util.ArrayList;
 import java.util.List;
 import java.util.function.Consumer;
-import net.minecraft.client.resources.language.I18n;
 
 /**
  * Модальное окно выбора предмета (Select Item) в стиле Unity Dark со скроллбаром. Позволяет
@@ -40,29 +33,19 @@ public class ShopItemPickerModal extends Box implements OverlayHostAware {
 
     private static final float MODAL_WIDTH = 560.0f;
     private static final float MAX_MODAL_HEIGHT = 440.0f;
-
-    public enum ItemSourceTab {
-        ALL_ITEMS,
-        INVENTORY
-    }
-
     private final ItemStack initialStack;
     private final Consumer<ItemStack> onSelect;
     private final VBox windowCard = new VBox();
-
     private ItemSourceTab currentTab = ItemSourceTab.ALL_ITEMS;
     private String searchQuery = "";
     private boolean closing = false;
-
     private Button tabAllBtn;
     private Button tabInvBtn;
     private VBox gridHost;
     private ScrollView scroll;
     private Label itemsCountLabel;
-
     private List<ItemStack> currentFilteredList = new ArrayList<>();
     private @Nullable MinecraftItemTooltip activeTooltip = null;
-
     public ShopItemPickerModal(@Nullable ItemStack initialStack, Consumer<ItemStack> onSelect) {
         this.initialStack = initialStack != null ? initialStack : ItemStack.EMPTY;
         this.onSelect = onSelect;
@@ -126,9 +109,9 @@ public class ShopItemPickerModal extends Box implements OverlayHostAware {
         windowCard.themeEnabled(false);
         windowCard.boxVisualEnabled(true);
         windowCard.backgroundVisible(true);
-        windowCard.background().set(ShopEditorStyles.BG_WINDOW);
+        windowCard.background().set(EditorStyles.BG_WINDOW);
         windowCard.borderVisible(true);
-        windowCard.borderColor().set(ShopEditorStyles.BORDER_DEFAULT);
+        windowCard.borderColor().set(EditorStyles.BORDER_DEFAULT);
         windowCard.borderWidth(1.0f);
         windowCard.radius(4.0f);
         windowCard.spacing(6.0f);
@@ -155,7 +138,7 @@ public class ShopItemPickerModal extends Box implements OverlayHostAware {
         titleGroup.layout(style -> style.height(22.0f).alignItems(Align.CENTER).flexGrow(1.0f));
 
         Label title = new Label(I18n.get("shop.ui.item_selector.title"));
-        title.color().set(ShopEditorStyles.TEXT_BOLD);
+        title.color().set(EditorStyles.TEXT_BOLD);
         titleGroup.addChild(title);
 
         if (!initialStack.isEmpty()) {
@@ -165,11 +148,11 @@ public class ShopItemPickerModal extends Box implements OverlayHostAware {
 
             String curName = initialStack.getHoverName().getString();
             Label curLabel = new Label(I18n.get("shop.ui.item_selector.current", curName));
-            curLabel.color().set(ShopEditorStyles.TEXT_MUTED);
+            curLabel.color().set(EditorStyles.TEXT_MUTED);
             titleGroup.addChild(curLabel);
         }
 
-        Button closeBtn = UnityIcons.createCloseButton(this::closeSelf);
+        Button closeBtn = ShopEditorIcons.closeButton(this::closeSelf);
 
         header.addChild(titleGroup);
         header.addChild(closeBtn);
@@ -186,7 +169,7 @@ public class ShopItemPickerModal extends Box implements OverlayHostAware {
                                 .flexNone());
 
         tabAllBtn = new Button(I18n.get("shop.ui.item_selector.all"));
-        ShopEditorStyles.styleButton(tabAllBtn);
+        EditorStyles.styleButton(tabAllBtn);
         tabAllBtn.layout(style -> style.height(22.0f).padding(12.0f, 0.0f).flexNone());
         tabAllBtn.onClick(
                 e -> {
@@ -199,7 +182,7 @@ public class ShopItemPickerModal extends Box implements OverlayHostAware {
                 });
 
         tabInvBtn = new Button(I18n.get("shop.ui.item_selector.inventory"));
-        ShopEditorStyles.styleButton(tabInvBtn);
+        EditorStyles.styleButton(tabInvBtn);
         tabInvBtn.layout(style -> style.height(22.0f).padding(12.0f, 0.0f).flexNone());
         tabInvBtn.onClick(
                 e -> {
@@ -226,18 +209,9 @@ public class ShopItemPickerModal extends Box implements OverlayHostAware {
                                 .alignItems(Align.CENTER)
                                 .flexNone());
 
-        TextField searchField = new TextField();
+        TextField searchField = EditorStyles.searchField();
         searchField.placeholder(I18n.get("shop.ui.item_selector.search.long"));
-        searchField.themeEnabled(false);
-        searchField.boxVisualEnabled(true);
-        searchField.backgroundVisible(true);
-        searchField.background().set(ShopEditorStyles.BG_INPUT);
-        searchField.borderVisible(true);
-        searchField.borderColor().set(ShopEditorStyles.BORDER_INPUT);
-        searchField.borderWidth(1.0f);
-        searchField.radius(2.0f);
-        searchField.textColor().set(ShopEditorStyles.TEXT_PRIMARY);
-        searchField.placeholderColor().set(ShopEditorStyles.TEXT_MUTED);
+        searchField.placeholderColor().set(EditorStyles.TEXT_MUTED);
         searchField.layout(style -> style.height(20.0f).flexGrow(1.0f));
         searchField.onTextChanged(
                 event -> {
@@ -261,13 +235,8 @@ public class ShopItemPickerModal extends Box implements OverlayHostAware {
                                 .flexShrink(0.0f));
 
         scroll = new ScrollView(gridHost);
+        EditorStyles.styleScroll(scroll);
         scroll.scrollStep(34.0f);
-        scroll.scrollbarSize(6.0f);
-        scroll.scrollbarGap(2.0f);
-        scroll.scrollbarTrackColor().set(ShopEditorStyles.BG_INPUT);
-        scroll.scrollbarThumbColor().set(ShopEditorStyles.TEXT_MUTED);
-        scroll.scrollbarThumbHoverColor().set(ShopEditorStyles.TEXT_PRIMARY);
-        scroll.overlayScrollBars(false);
         scroll.tickCullingEnabled(true);
         scroll.layout(
                 layout ->
@@ -290,7 +259,7 @@ public class ShopItemPickerModal extends Box implements OverlayHostAware {
                                 .flexNone());
 
         Button clearBtn = new Button(I18n.get("shop.ui.item_selector.clear"));
-        ShopEditorStyles.styleButton(clearBtn);
+        EditorStyles.styleButton(clearBtn);
         clearBtn.layout(style -> style.height(22.0f).padding(8.0f, 0.0f).flexNone());
         clearBtn.onClick(
                 e -> {
@@ -304,11 +273,11 @@ public class ShopItemPickerModal extends Box implements OverlayHostAware {
                 });
 
         itemsCountLabel = new Label(I18n.get("shop.ui.item_selector.count", "0"));
-        itemsCountLabel.color().set(ShopEditorStyles.TEXT_MUTED);
+        itemsCountLabel.color().set(EditorStyles.TEXT_MUTED);
         itemsCountLabel.layout(style -> style.alignSelf(Align.CENTER).flexNone());
 
         Button cancelBtn = new Button(I18n.get("shop.ui.common.cancel"));
-        ShopEditorStyles.styleButton(cancelBtn);
+        EditorStyles.styleButton(cancelBtn);
         cancelBtn.layout(style -> style.height(22.0f).padding(10.0f, 0.0f).flexNone());
         cancelBtn.onClick(e -> closeSelf());
 
@@ -326,20 +295,20 @@ public class ShopItemPickerModal extends Box implements OverlayHostAware {
         if (tabAllBtn == null || tabInvBtn == null) return;
         if (currentTab == ItemSourceTab.ALL_ITEMS) {
             tabAllBtn.background().set(new MutableColor(0.24f, 0.38f, 0.58f, 1.0f));
-            tabAllBtn.textColor().set(ShopEditorStyles.TEXT_BOLD);
-            tabAllBtn.borderColor().set(ShopEditorStyles.BORDER_INPUT_FOCUS);
+            tabAllBtn.textColor().set(EditorStyles.TEXT_BOLD);
+            tabAllBtn.borderColor().set(EditorStyles.BORDER_INPUT_FOCUS);
 
-            tabInvBtn.background().set(ShopEditorStyles.BG_INPUT);
-            tabInvBtn.textColor().set(ShopEditorStyles.TEXT_MUTED);
-            tabInvBtn.borderColor().set(ShopEditorStyles.BORDER_INPUT);
+            tabInvBtn.background().set(EditorStyles.BG_INPUT);
+            tabInvBtn.textColor().set(EditorStyles.TEXT_MUTED);
+            tabInvBtn.borderColor().set(EditorStyles.BORDER_INPUT);
         } else {
             tabInvBtn.background().set(new MutableColor(0.24f, 0.38f, 0.58f, 1.0f));
-            tabInvBtn.textColor().set(ShopEditorStyles.TEXT_BOLD);
-            tabInvBtn.borderColor().set(ShopEditorStyles.BORDER_INPUT_FOCUS);
+            tabInvBtn.textColor().set(EditorStyles.TEXT_BOLD);
+            tabInvBtn.borderColor().set(EditorStyles.BORDER_INPUT_FOCUS);
 
-            tabAllBtn.background().set(ShopEditorStyles.BG_INPUT);
-            tabAllBtn.textColor().set(ShopEditorStyles.TEXT_MUTED);
-            tabAllBtn.borderColor().set(ShopEditorStyles.BORDER_INPUT);
+            tabAllBtn.background().set(EditorStyles.BG_INPUT);
+            tabAllBtn.textColor().set(EditorStyles.TEXT_MUTED);
+            tabAllBtn.borderColor().set(EditorStyles.BORDER_INPUT);
         }
     }
 
@@ -373,7 +342,7 @@ public class ShopItemPickerModal extends Box implements OverlayHostAware {
                             currentTab == ItemSourceTab.INVENTORY
                                     ? "No items in player inventory"
                                     : "No matching items found");
-            empty.color().set(ShopEditorStyles.TEXT_MUTED);
+            empty.color().set(EditorStyles.TEXT_MUTED);
             empty.layout(style -> style.margin(24.0f).alignSelf(Align.CENTER));
             gridHost.addChild(empty);
             return;
@@ -388,15 +357,15 @@ public class ShopItemPickerModal extends Box implements OverlayHostAware {
             final ItemStack stack = itemStack;
             ShopItemWidget slot = new ShopItemWidget(stack, 18.0f).asSlot(30.0f, 30.0f);
             slot.decorations(true);
-            slot.background().set(ShopEditorStyles.BG_INPUT);
-            slot.borderColor().set(ShopEditorStyles.BORDER_INPUT);
+            slot.background().set(EditorStyles.BG_INPUT);
+            slot.borderColor().set(EditorStyles.BORDER_INPUT);
             slot.radius(3.0f);
             slot.layout(style -> style.fixed(30.0f, 30.0f).flexNone());
 
             slot.on(
                     PointerEnteredEvent.TYPE,
                     event -> {
-                        slot.borderColor().set(ShopEditorStyles.BORDER_INPUT_FOCUS);
+                        slot.borderColor().set(EditorStyles.BORDER_INPUT_FOCUS);
                         slot.borderWidth(1.5f);
                         slot.background().set(new MutableColor(0.22f, 0.24f, 0.28f, 1.0f));
                         showTooltip(slot, stack);
@@ -405,9 +374,9 @@ public class ShopItemPickerModal extends Box implements OverlayHostAware {
             slot.on(
                     PointerExitedEvent.TYPE,
                     event -> {
-                        slot.borderColor().set(ShopEditorStyles.BORDER_INPUT);
+                        slot.borderColor().set(EditorStyles.BORDER_INPUT);
                         slot.borderWidth(1.0f);
-                        slot.background().set(ShopEditorStyles.BG_INPUT);
+                        slot.background().set(EditorStyles.BG_INPUT);
                         hideTooltip();
                     });
 
@@ -480,5 +449,10 @@ public class ShopItemPickerModal extends Box implements OverlayHostAware {
         } else {
             ShopScreenController.closeModal(this);
         }
+    }
+
+    public enum ItemSourceTab {
+        ALL_ITEMS,
+        INVENTORY
     }
 }

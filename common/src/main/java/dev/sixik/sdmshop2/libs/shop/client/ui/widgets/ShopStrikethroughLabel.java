@@ -9,7 +9,6 @@ import dev.sixik.unigui.api.render.DrawScope;
 import dev.sixik.unigui.api.render.RenderContext;
 import dev.sixik.unigui.api.widget.Visibility;
 import dev.sixik.unigui.impl.widget.WidgetBase;
-
 import net.minecraft.client.Minecraft;
 
 /**
@@ -34,7 +33,7 @@ public final class ShopStrikethroughLabel extends WidgetBase {
     /**
      * Creates a strikethrough label with a specific text color.
      *
-     * @param text displayed text.
+     * @param text  displayed text.
      * @param color foreground and strike color.
      */
     public ShopStrikethroughLabel(String text, ColorView color) {

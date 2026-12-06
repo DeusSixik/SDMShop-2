@@ -4,8 +4,6 @@ import dev.sixik.sdmshop2.libs.sdmeconomy.CurrencyDraft;
 import dev.sixik.sdmshop2.libs.sdmeconomy.ICurrency;
 import dev.sixik.sdmshop2.libs.shop.base.ShopOffer;
 import dev.sixik.sdmshop2.libs.shop.client.ui.api.ShopUiSubscription;
-import dev.sixik.sdmshop2.libs.shop.client.ui.editor.unity.UnityIcons;
-import dev.sixik.sdmshop2.libs.shop.client.ui.theme.ShopEditorStyles;
 import dev.sixik.sdmshop2.libs.shop.components.api.ShopComponent;
 import dev.sixik.sdmshop2.libs.shop.components.misc.CatalogComponent;
 import dev.sixik.sdmshop2.libs.shop.components.misc.NameComponent;
@@ -13,6 +11,11 @@ import dev.sixik.unigui.api.core.FrameContext;
 import dev.sixik.unigui.api.layout.Align;
 import dev.sixik.unigui.api.layout.Overflow;
 import dev.sixik.unigui.api.text.TextOverflowMode;
+import dev.sixik.unigui.editor.style.EditorIcons;
+import dev.sixik.unigui.editor.style.EditorStyles;
+import dev.sixik.unigui.editor.style.FlatField;
+import dev.sixik.unigui.editor.style.ToolButton;
+import dev.sixik.unigui.editorkit.EditorInspector;
 import dev.sixik.unigui.widgets.containers.HBox;
 import dev.sixik.unigui.widgets.containers.LinearBox;
 import dev.sixik.unigui.widgets.containers.ScrollView;
@@ -20,57 +23,49 @@ import dev.sixik.unigui.widgets.containers.VBox;
 import dev.sixik.unigui.widgets.core.Orientation;
 import dev.sixik.unigui.widgets.display.CanvasWidget;
 import dev.sixik.unigui.widgets.display.Label;
-import dev.sixik.unigui.widgets.dnd.ReorderController;
 import dev.sixik.unigui.widgets.feedback.OverlayLayer;
-import dev.sixik.unigui.widgets.interaction.Button;
-import dev.sixik.unigui.widgets.interaction.Checkbox;
 import dev.sixik.unigui.widgets.interaction.ComboBox;
-import dev.sixik.unigui.widgets.interaction.TextInput;
-
+import net.minecraft.client.resources.language.I18n;
 import net.minecraft.resources.ResourceLocation;
 
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.WeakHashMap;
-import net.minecraft.client.resources.language.I18n;
 
 /**
  * Панель Inspector в стиле Unity Dark Inspector (1 в 1 с редактором Unity). Отображает свойства и
  * компоненты выбранного объекта (ShopOffer, CatalogComponent, CurrencyDraft).
  */
 public class ShopInspectorView extends LinearBox {
-    /** Editor notification registration released with this view. */
+    /**
+     * Editor notification registration released with this view.
+     */
     private final ShopUiSubscription stateSubscription;
-
-    /** Releases editor notifications before disposing child widgets. */
-    @Override
-    public void dispose() {
-        stateSubscription.close();
-        super.dispose();
-    }
-
     private final VBox scrollContent = new VBox();
     private final OverlayLayer overlayLayer;
-    private ScrollView scrollView;
+    private final Map<ShopComponent, Boolean> componentExpandedState = new WeakHashMap<>();
+    private final ScrollView scrollView;
     private Object lastTarget;
     private float pendingScrollY = -1.0f;
-    private final Map<ShopComponent, Boolean> componentExpandedState = new WeakHashMap<>();
     private boolean selfUpdating = false;
-
+    /**
+     * Контейнер секций компонентов текущего товара: даёт перетаскивание и порядок компонентов.
+     */
+    private EditorInspector<ShopOffer> componentInspector;
     public ShopInspectorView(OverlayLayer overlayLayer) {
         super(Orientation.VERTICAL);
         this.overlayLayer = overlayLayer;
         spacing(0.0f);
         themeEnabled(false);
         backgroundVisible(true);
-        background().set(ShopEditorStyles.BG_WINDOW);
+        background().set(EditorStyles.BG_WINDOW);
         layout(style -> style.sizePercent(100.0f, 100.0f).flexGrow(1.0f).flexShrink(1.0f));
 
         scrollContent.spacing(0.0f);
         scrollContent.themeEnabled(false);
         scrollContent.backgroundVisible(true);
-        scrollContent.background().set(ShopEditorStyles.BG_WINDOW);
+        scrollContent.background().set(EditorStyles.BG_WINDOW);
         scrollContent.layout(
                 style ->
                         style.widthPercent(100.0f)
@@ -79,11 +74,9 @@ public class ShopInspectorView extends LinearBox {
                                 .flexShrink(0.0f));
 
         this.scrollView = new ScrollView(scrollContent);
-        this.scrollView.scrollStep(18.0f);
+        EditorStyles.styleScroll(this.scrollView);
+        // styleScroll включает overlay-полосы поверх контента; резервируем под полосу отдельную колонку.
         this.scrollView.overlayScrollBars(false);
-        this.scrollView.scrollbarGap(2.0f);
-        this.scrollView.scrollbarTrackColor().set(ShopEditorStyles.BORDER_DEFAULT);
-        this.scrollView.scrollbarThumbColor().set(ShopEditorStyles.TEXT_MUTED);
         this.scrollView.layout(
                 style ->
                         style.sizePercent(100.0f, 100.0f)
@@ -97,6 +90,37 @@ public class ShopInspectorView extends LinearBox {
         refreshInspector();
     }
 
+    /**
+     * Кнопка удаления объекта в шапке инспектора.
+     */
+    private static ToolButton deleteButton(Runnable action) {
+        ToolButton button =
+                new ToolButton(EditorIcons.CLEAR, I18n.get("shop.ui.common.delete"), ToolButton.Variant.SOLID);
+        button.iconColor(EditorStyles.ERROR_RED);
+        button.layout(style -> style.height(18.0f).flexNone());
+        button.onClick(e -> action.run());
+        return button;
+    }
+
+    private static OverlayLayer findOverlayLayer(dev.sixik.unigui.api.widget.Widget start) {
+        dev.sixik.unigui.api.widget.Widget current = start;
+        while (current != null) {
+            if (current instanceof OverlayLayer layer) return layer;
+            current = current.parent();
+        }
+        return null;
+    }
+
+    /**
+     * Releases editor notifications before disposing child widgets.
+     */
+    @Override
+    public void dispose() {
+        stateSubscription.close();
+        if (componentInspector != null) componentInspector.close();
+        super.dispose();
+    }
+
     public void refreshInspector() {
         if (selfUpdating) return;
         float prevScrollY = scrollView != null ? scrollView.scrollY() : 0.0f;
@@ -104,6 +128,10 @@ public class ShopInspectorView extends LinearBox {
         boolean sameTarget = Objects.equals(target, lastTarget);
         lastTarget = target;
 
+        if (componentInspector != null) {
+            componentInspector.close();
+            componentInspector = null;
+        }
         scrollContent.clearChildren();
 
         if (target instanceof ShopOffer offer) {
@@ -141,7 +169,7 @@ public class ShopInspectorView extends LinearBox {
         goHeader.spacing(4.0f);
         goHeader.themeEnabled(false);
         goHeader.backgroundVisible(true);
-        goHeader.background().set(ShopEditorStyles.BG_WINDOW);
+        goHeader.background().set(EditorStyles.BG_WINDOW);
         goHeader.layout(
                 style ->
                         style.widthPercent(100.0f)
@@ -161,51 +189,36 @@ public class ShopInspectorView extends LinearBox {
                                 .flexGrow(0.0f)
                                 .flexShrink(0.0f));
 
-        // Иконка 3D синего куба Unity
-        CanvasWidget cubeIcon = UnityIcons.gameObjectCube(16.0f);
-        topRow.addChild(cubeIcon);
+        topRow.addChild(ShopEditorIcons.typeIcon(ShopEditorIcons.ShopObjectType.OFFER, 16.0f));
 
-        // Чекбокс активности
-        Checkbox activeCheck = new Checkbox("");
-        activeCheck.checked(true);
-        ShopEditorStyles.styleCheckbox(activeCheck);
-        topRow.addChild(activeCheck);
-
-        // Поле ввода имени оффера
+        // Имя товара правится на месте и применяется по Enter или при потере фокуса.
         NameComponent nameComp = offer.getComponent(NameComponent.class).orElse(null);
         String nameStr = nameComp != null ? nameComp.getName() : "Unnamed Offer";
-        TextInput nameInput = new TextInput(nameStr);
-        ShopEditorStyles.styleTextInput(nameInput);
-        nameInput.layout(
-                style -> style.height(18.0f).flexGrow(1.0f).flexShrink(1.0f).minWidth(0.0f));
-        nameInput.onTextChanged(
-                e -> {
-                    String newName = e.newText();
-                    if (nameComp != null) {
-                        try {
-                            var f = NameComponent.class.getDeclaredField("name");
-                            f.setAccessible(true);
-                            f.set(nameComp, newName);
-                        } catch (Exception ignored) {
-                        }
-                    } else {
-                        offer.addComponent(new NameComponent(newName));
-                    }
-                    selfUpdating = true;
-                    try {
-                        ShopEditorState.get().markDirty();
-                    } finally {
-                        selfUpdating = false;
-                    }
-                });
+        FlatField nameInput =
+                new FlatField(
+                        nameStr,
+                        newName -> {
+                            if (nameComp != null) {
+                                try {
+                                    var f = NameComponent.class.getDeclaredField("name");
+                                    f.setAccessible(true);
+                                    f.set(nameComp, newName);
+                                } catch (Exception ignored) {
+                                }
+                            } else {
+                                offer.addComponent(new NameComponent(newName));
+                            }
+                            selfUpdating = true;
+                            try {
+                                ShopEditorState.get().markDirty();
+                            } finally {
+                                selfUpdating = false;
+                            }
+                        })
+                        .boxed();
         topRow.addChild(nameInput);
 
-        Button deleteBtn = new Button(I18n.get("shop.ui.common.delete"));
-        ShopEditorStyles.styleButton(deleteBtn);
-        deleteBtn.textColor().set(ShopEditorStyles.AXIS_X);
-        deleteBtn.layout(style -> style.height(18.0f).padding(6.0f, 0.0f).flexNone());
-        deleteBtn.onClick(e -> ShopEditorState.get().deleteOffer(offer));
-        topRow.addChild(deleteBtn);
+        topRow.addChild(deleteButton(() -> ShopEditorState.get().deleteOffer(offer)));
 
         goHeader.addChild(topRow);
 
@@ -221,47 +234,39 @@ public class ShopInspectorView extends LinearBox {
                                 .flexShrink(0.0f));
 
         Label tagLbl = new Label(I18n.get("shop.ui.inspector.tag_offer"));
-        tagLbl.color().set(ShopEditorStyles.TEXT_MUTED);
+        tagLbl.color().set(EditorStyles.TEXT_MUTED);
         Label uuidLbl = new Label(I18n.get("shop.ui.inspector.uuid", offer.getUUID().toString().substring(0, 8)));
-        uuidLbl.color().set(ShopEditorStyles.TEXT_MUTED);
+        uuidLbl.color().set(EditorStyles.TEXT_MUTED);
 
         metaRow.addChild(tagLbl);
         metaRow.addChild(uuidLbl);
         goHeader.addChild(metaRow);
 
         scrollContent.addChild(goHeader);
-        scrollContent.addChild(ShopEditorStyles.separatorLine());
+        scrollContent.addChild(EditorStyles.separatorLine());
 
-        // --- 2. Секции компонентов с Drag-and-drop перетаскиванием (Unity DnD) ---
-        VBox componentsHost = new VBox();
+        // --- 2. Секции компонентов: EditorInspector тулкита перетаскивает их за шапку ---
+        EditorInspector<ShopOffer> inspector = new EditorInspector<>();
+        componentInspector = inspector;
+        VBox componentsHost = inspector.content();
         componentsHost.spacing(0.0f);
-        componentsHost.themeEnabled(false);
-        componentsHost.boxVisualEnabled(false);
         componentsHost.layout(style -> style.widthPercent(100.0f).flexGrow(0.0f).flexShrink(0.0f));
 
+        int index = 0;
         for (ShopComponent component : offer.getComponents()) {
             boolean isExp = componentExpandedState.getOrDefault(component, true);
-            ShopComponentSection section =
-                    new ShopComponentSection(offer, component, overlayLayer, isExp);
+            ShopComponentSection section = new ShopComponentSection(offer, component, overlayLayer, isExp);
             section.onExpandChanged(exp -> componentExpandedState.put(component, exp));
-            componentsHost.addChild(section);
+            inspector.insertComponent(index++, section);
         }
 
-        ReorderController.attach(componentsHost)
-                .accepts("unity.component")
-                .orientation(Orientation.VERTICAL)
-                .indicator(ShopEditorStyles.BORDER_INPUT_FOCUS, 2.0f, 6.0f)
-                .itemFilter(child -> child instanceof ShopComponentSection sec && sec.isDraggable())
-                .onReorder(
-                        (from, to) -> {
-                            if (from != null && to != null && !from.equals(to)) {
-                                List<ShopComponent> list = offer.getComponents();
-                                if (from >= 0 && from < list.size()) {
-                                    ShopComponent comp = list.get(from);
-                                    ShopEditorState.get().moveComponentToIndex(offer, comp, to);
-                                }
-                            }
-                        });
+        inspector.onComponentMoved(
+                move -> {
+                    if (move.component() instanceof ShopComponentSection section) {
+                        ShopEditorState.get()
+                                .moveComponentToIndex(offer, section.getComponent(), move.toIndex());
+                    }
+                });
 
         scrollContent.addChild(componentsHost);
 
@@ -275,8 +280,8 @@ public class ShopInspectorView extends LinearBox {
                                 .flexGrow(0.0f)
                                 .flexShrink(0.0f));
 
-        Button addCompBtn = new Button(I18n.get("shop.ui.inspector.add_component"));
-        ShopEditorStyles.styleButton(addCompBtn);
+        ToolButton addCompBtn =
+                new ToolButton(EditorIcons.PLUS, I18n.get("shop.ui.inspector.add_component"), ToolButton.Variant.SOLID);
         addCompBtn.layout(style -> style.width(200.0f).height(24.0f));
         addCompBtn.onClick(
                 event -> {
@@ -288,7 +293,8 @@ public class ShopInspectorView extends LinearBox {
     }
 
     private void openComponentPicker(ShopOffer offer) {
-        OverlayLayer targetOverlay = overlayLayer != null ? overlayLayer : findOverlayLayer(this);
+        OverlayLayer targetOverlay = overlayLayer != null ? overlayLayer : ShopEditorScreen.getActiveOverlay();
+        if (targetOverlay == null) targetOverlay = findOverlayLayer(this);
         if (targetOverlay != null) {
             for (dev.sixik.unigui.api.widget.Widget w : targetOverlay.children()) {
                 if (w instanceof ShopComponentPickerModal) return;
@@ -297,21 +303,12 @@ public class ShopInspectorView extends LinearBox {
         }
     }
 
-    private static OverlayLayer findOverlayLayer(dev.sixik.unigui.api.widget.Widget start) {
-        dev.sixik.unigui.api.widget.Widget current = start;
-        while (current != null) {
-            if (current instanceof OverlayLayer layer) return layer;
-            current = current.parent();
-        }
-        return null;
-    }
-
     private void buildCategoryInspector(CatalogComponent category) {
         VBox header = new VBox();
         header.spacing(4.0f);
         header.themeEnabled(false);
         header.backgroundVisible(true);
-        header.background().set(ShopEditorStyles.BG_WINDOW);
+        header.background().set(EditorStyles.BG_WINDOW);
         header.layout(
                 style ->
                         style.widthPercent(100.0f)
@@ -328,8 +325,7 @@ public class ShopInspectorView extends LinearBox {
                                 .alignItems(Align.CENTER)
                                 .overflowX(Overflow.HIDDEN));
 
-        CanvasWidget icon =
-                UnityIcons.gameObjectIcon(14.0f, () -> UnityIcons.ShopObjectType.CATEGORY);
+        CanvasWidget icon = ShopEditorIcons.typeIcon(ShopEditorIcons.ShopObjectType.CATEGORY, 14.0f);
         topRow.addChild(icon);
 
         String catId =
@@ -337,21 +333,16 @@ public class ShopInspectorView extends LinearBox {
                         ? category.getId()
                         : "unnamed";
         Label title = new Label(I18n.get("shop.ui.inspector.category", catId));
-        title.color().set(ShopEditorStyles.TEXT_BOLD);
+        title.color().set(EditorStyles.TEXT_BOLD);
         title.overflowMode(TextOverflowMode.MARQUEE_ON_HOVER);
         title.layout(s -> s.height(18.0f).expand().margin(0.0f, 0.0f, 4.0f, 0.0f));
         topRow.addChild(title);
 
-        Button deleteBtn = new Button(I18n.get("shop.ui.common.delete"));
-        ShopEditorStyles.styleButton(deleteBtn);
-        deleteBtn.textColor().set(ShopEditorStyles.AXIS_X);
-        deleteBtn.layout(style -> style.height(18.0f).padding(6.0f, 0.0f).flexNone());
-        deleteBtn.onClick(e -> ShopEditorState.get().deleteCategory(category));
-        topRow.addChild(deleteBtn);
+        topRow.addChild(deleteButton(() -> ShopEditorState.get().deleteCategory(category)));
 
         header.addChild(topRow);
         scrollContent.addChild(header);
-        scrollContent.addChild(ShopEditorStyles.separatorLine());
+        scrollContent.addChild(EditorStyles.separatorLine());
 
         VBox props = new VBox();
         props.spacing(3.0f);
@@ -445,7 +436,7 @@ public class ShopInspectorView extends LinearBox {
     }
 
     private void buildCurrencyDraftInspector(CurrencyDraft initialCurrency) {
-        final ResourceLocation[] currentId = new ResourceLocation[] {initialCurrency.id()};
+        final ResourceLocation[] currentId = new ResourceLocation[]{initialCurrency.id()};
         CurrencyDraft currency = ShopEditorState.get().findCurrencyDraft(currentId[0]);
         if (currency == null) currency = initialCurrency;
 
@@ -453,7 +444,7 @@ public class ShopInspectorView extends LinearBox {
         header.spacing(4.0f);
         header.themeEnabled(false);
         header.backgroundVisible(true);
-        header.background().set(ShopEditorStyles.BG_WINDOW);
+        header.background().set(EditorStyles.BG_WINDOW);
         header.layout(
                 style ->
                         style.widthPercent(100.0f)
@@ -470,8 +461,7 @@ public class ShopInspectorView extends LinearBox {
                                 .alignItems(Align.CENTER)
                                 .overflowX(Overflow.HIDDEN));
 
-        CanvasWidget icon =
-                UnityIcons.gameObjectIcon(14.0f, () -> UnityIcons.ShopObjectType.CURRENCY);
+        CanvasWidget icon = ShopEditorIcons.typeIcon(ShopEditorIcons.ShopObjectType.CURRENCY, 14.0f);
         topRow.addChild(icon);
 
         String currName =
@@ -479,30 +469,26 @@ public class ShopInspectorView extends LinearBox {
                         ? currency.displayName()
                         : (currency.id() != null ? currency.id().toString() : "Draft");
         Label title = new Label(I18n.get("shop.ui.inspector.currency", currName));
-        title.color().set(ShopEditorStyles.TEXT_BOLD);
+        title.color().set(EditorStyles.TEXT_BOLD);
         title.overflowMode(TextOverflowMode.MARQUEE_ON_HOVER);
         title.layout(s -> s.height(18.0f).expand().margin(0.0f, 0.0f, 4.0f, 0.0f));
         topRow.addChild(title);
 
         boolean isDefault = ShopEditorState.get().isDefaultCurrency(currency.id());
         if (!isDefault) {
-            Button deleteBtn = new Button(I18n.get("shop.ui.common.delete"));
-            ShopEditorStyles.styleButton(deleteBtn);
-            deleteBtn.textColor().set(ShopEditorStyles.AXIS_X);
-            deleteBtn.layout(style -> style.height(18.0f).padding(6.0f, 0.0f).flexNone());
-            deleteBtn.onClick(
-                    e -> {
-                        CurrencyDraft cur = ShopEditorState.get().findCurrencyDraft(currentId[0]);
-                        if (cur != null) {
-                            ShopEditorState.get().deleteCurrency(cur);
-                        }
-                    });
-            topRow.addChild(deleteBtn);
+            topRow.addChild(
+                    deleteButton(
+                            () -> {
+                                CurrencyDraft cur = ShopEditorState.get().findCurrencyDraft(currentId[0]);
+                                if (cur != null) {
+                                    ShopEditorState.get().deleteCurrency(cur);
+                                }
+                            }));
         }
 
         header.addChild(topRow);
         scrollContent.addChild(header);
-        scrollContent.addChild(ShopEditorStyles.separatorLine());
+        scrollContent.addChild(EditorStyles.separatorLine());
 
         VBox props = new VBox();
         props.spacing(3.0f);
@@ -578,8 +564,8 @@ public class ShopInspectorView extends LinearBox {
                                 title.text(
                                         "Currency: "
                                                 + (newName != null && !newName.isBlank()
-                                                        ? newName
-                                                        : cur.id().toString()));
+                                                ? newName
+                                                : cur.id().toString()));
                             }
                         }));
 
@@ -599,7 +585,7 @@ public class ShopInspectorView extends LinearBox {
         if (currency.kind() == CurrencyDraft.Kind.ITEM) selectedTypeIdx = 1;
         else if (currency.kind() == CurrencyDraft.Kind.TEXTURE) selectedTypeIdx = 2;
         combo.selectedIndex(selectedTypeIdx);
-        ShopPropertyRows.styleComboBox(combo);
+        EditorStyles.styleComboBox(combo);
         combo.layout(
                 style ->
                         style.height(ShopPropertyRows.ROW_HEIGHT)
@@ -732,9 +718,9 @@ public class ShopInspectorView extends LinearBox {
                 style -> style.widthPercent(100.0f).padding(40.0f, 10.0f).alignItems(Align.CENTER));
 
         Label label = new Label(I18n.get("shop.ui.inspector.empty.line1"));
-        label.color().set(ShopEditorStyles.TEXT_MUTED);
+        label.color().set(EditorStyles.TEXT_MUTED);
         Label subLabel = new Label(I18n.get("shop.ui.inspector.empty.line2"));
-        subLabel.color().set(ShopEditorStyles.TEXT_MUTED);
+        subLabel.color().set(EditorStyles.TEXT_MUTED);
 
         emptyBox.addChild(label);
         emptyBox.addChild(subLabel);

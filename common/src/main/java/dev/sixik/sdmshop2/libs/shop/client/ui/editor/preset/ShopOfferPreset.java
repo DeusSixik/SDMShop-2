@@ -4,12 +4,10 @@ import com.google.gson.JsonElement;
 import com.google.gson.JsonNull;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
-
 import dev.sixik.sdmshop2.libs.shop.base.ShopOffer;
 import dev.sixik.sdmshop2.libs.shop.components.misc.CatalogComponent;
 import dev.sixik.sdmshop2.libs.shop.components.misc.NameComponent;
 import dev.sixik.sdmshop2.libs.shop.serializer.codec.FieldCodec;
-
 import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.world.item.Items;
 
@@ -40,32 +38,6 @@ public record ShopOfferPreset(
         name = name == null ? "Custom Preset" : name;
         description = description == null ? "" : description;
         templateJson = templateJson == null ? new JsonObject() : templateJson;
-    }
-
-    public ShopOffer createOffer() {
-        UUID newUuid = UUID.randomUUID();
-        ShopOffer offer = ShopOffer.create(newUuid, false);
-        if (templateJson != null && templateJson.size() > 0) {
-            try {
-                JsonObject copy = templateJson.deepCopy();
-                copy.addProperty("uuid", newUuid.toString());
-                offer.deserialize(copy);
-            } catch (Exception e) {
-                e.printStackTrace();
-            }
-        }
-
-        if (offer.getComponent(NameComponent.class).isEmpty()) {
-            offer.addComponent(new NameComponent(name.isBlank() ? "New Offer" : name));
-        }
-        if (offer.getComponent(CatalogComponent.class).isEmpty()) {
-            CatalogComponent cat = new CatalogComponent("resources");
-            cat.setIconType(CatalogComponent.IconType.ITEM);
-            cat.setIconItem(Items.DIAMOND.getDefaultInstance());
-            offer.addComponent(cat);
-        }
-
-        return offer;
     }
 
     private static JsonElement toJsonElement(ShopOfferPreset value) {
@@ -109,7 +81,7 @@ public record ShopOfferPreset(
         ShopOfferPreset safe =
                 value == null
                         ? new ShopOfferPreset(
-                                UUID.randomUUID().toString(), "", "", false, new JsonObject())
+                        UUID.randomUUID().toString(), "", "", false, new JsonObject())
                         : value;
         buf.writeUtf(safe.id);
         buf.writeUtf(safe.name);
@@ -131,5 +103,31 @@ public record ShopOfferPreset(
             template = new JsonObject();
         }
         return new ShopOfferPreset(id, name, desc, builtIn, template);
+    }
+
+    public ShopOffer createOffer() {
+        UUID newUuid = UUID.randomUUID();
+        ShopOffer offer = ShopOffer.create(newUuid, false);
+        if (templateJson != null && templateJson.size() > 0) {
+            try {
+                JsonObject copy = templateJson.deepCopy();
+                copy.addProperty("uuid", newUuid.toString());
+                offer.deserialize(copy);
+            } catch (Exception e) {
+                e.printStackTrace();
+            }
+        }
+
+        if (offer.getComponent(NameComponent.class).isEmpty()) {
+            offer.addComponent(new NameComponent(name.isBlank() ? "New Offer" : name));
+        }
+        if (offer.getComponent(CatalogComponent.class).isEmpty()) {
+            CatalogComponent cat = new CatalogComponent("resources");
+            cat.setIconType(CatalogComponent.IconType.ITEM);
+            cat.setIconItem(Items.DIAMOND.getDefaultInstance());
+            offer.addComponent(cat);
+        }
+
+        return offer;
     }
 }

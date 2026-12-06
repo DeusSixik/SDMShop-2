@@ -14,11 +14,9 @@ import dev.sixik.sdmshop2.libs.shop.components.api.ShopComponent;
 import dev.sixik.sdmshop2.libs.shop.components.misc.CatalogComponent;
 import dev.sixik.sdmshop2.libs.shop.editor.ShopEditSession;
 import dev.sixik.sdmshop2.libs.shop.network.ShopNetworkManager;
-
 import net.minecraft.client.Minecraft;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
-
 import org.jetbrains.annotations.Nullable;
 
 import java.util.*;
@@ -31,18 +29,20 @@ import java.util.concurrent.CopyOnWriteArrayList;
  */
 public final class ShopEditorState {
 
-    public enum EditorTab {
-        OFFERS,
-        CATEGORIES,
-        CURRENCIES
-    }
-
     private static final ShopEditorState INSTANCE = new ShopEditorState();
-
-    public static ShopEditorState get() {
-        return INSTANCE;
-    }
-
+    private final List<Runnable> listeners = new CopyOnWriteArrayList<>();
+    /**
+     * Commands bound to this editor state.
+     */
+    private final ShopOfferEditor offerEditor = new ShopOfferEditor(this);
+    /**
+     * Commands bound to this editor state.
+     */
+    private final ShopCategoryEditor categoryEditor = new ShopCategoryEditor(this);
+    /**
+     * Commands bound to this editor state.
+     */
+    private final ShopCurrencyEditor currencyEditor = new ShopCurrencyEditor(this);
     private boolean editorMode = false;
     private @Nullable ShopEditSession session = null;
     private @Nullable ShopInstance draftShop = null;
@@ -50,10 +50,21 @@ public final class ShopEditorState {
     private @Nullable Object selectedTarget = null;
     private long revision = 0;
 
-    private final List<Runnable> listeners = new CopyOnWriteArrayList<>();
+    private ShopEditorState() {
+    }
 
-    /** Commands bound to this editor state. */
-    private final ShopOfferEditor offerEditor = new ShopOfferEditor(this);
+    public static ShopEditorState get() {
+        return INSTANCE;
+    }
+
+    /**
+     * Creates independent editor state for embedding and tests.
+     *
+     * @return empty editor state with its own commands and subscriptions.
+     */
+    public static ShopEditorState create() {
+        return new ShopEditorState();
+    }
 
     /**
      * Returns session-scoped editing commands.
@@ -64,9 +75,6 @@ public final class ShopEditorState {
         return offerEditor;
     }
 
-    /** Commands bound to this editor state. */
-    private final ShopCategoryEditor categoryEditor = new ShopCategoryEditor(this);
-
     /**
      * Returns session-scoped editing commands.
      *
@@ -75,9 +83,6 @@ public final class ShopEditorState {
     public ShopCategoryEditor categoryEditor() {
         return categoryEditor;
     }
-
-    /** Commands bound to this editor state. */
-    private final ShopCurrencyEditor currencyEditor = new ShopCurrencyEditor(this);
 
     /**
      * Returns session-scoped editing commands.
@@ -106,17 +111,6 @@ public final class ShopEditorState {
     void setSelectionSilently(@Nullable Object target) {
         selectedTarget = target;
     }
-
-    /**
-     * Creates independent editor state for embedding and tests.
-     *
-     * @return empty editor state with its own commands and subscriptions.
-     */
-    public static ShopEditorState create() {
-        return new ShopEditorState();
-    }
-
-    private ShopEditorState() {}
 
     public boolean isEditorMode() {
         return editorMode;
@@ -193,7 +187,9 @@ public final class ShopEditorState {
         }
     }
 
-    /** Запуск режима редактирования. Проверяет сохраненную сессию в кэше. */
+    /**
+     * Запуск режима редактирования. Проверяет сохраненную сессию в кэше.
+     */
     public void startEditor(boolean clearOldSession) {
         ShopInstance liveShop = SDMShopClient.Shop;
         if (liveShop == null) {
@@ -249,7 +245,9 @@ public final class ShopEditorState {
         ShopScreenController.invokeRefreshAll();
     }
 
-    /** Прямая инициализация сессии (для тестирования или внешнего внедрения). */
+    /**
+     * Прямая инициализация сессии (для тестирования или внешнего внедрения).
+     */
     public void startSession(ShopEditSession session, ShopInstance draftShop) {
         this.session = session;
         this.draftShop = draftShop;
@@ -266,7 +264,9 @@ public final class ShopEditorState {
         notifyListeners();
     }
 
-    /** Выход из режима редактора (переход в режим обычного просмотра). */
+    /**
+     * Выход из режима редактора (переход в режим обычного просмотра).
+     */
     public void exitEditor() {
         this.editorMode = false;
         this.selectedTarget = null;
@@ -275,7 +275,9 @@ public final class ShopEditorState {
         ShopScreenController.invokeRefreshAll();
     }
 
-    /** Сброс текущей сессии к актуальному состоянию с сервера. */
+    /**
+     * Сброс текущей сессии к актуальному состоянию с сервера.
+     */
     public void resetSession() {
         ShopInstance liveShop = SDMShopClient.Shop;
         if (liveShop != null && session != null) {
@@ -297,7 +299,9 @@ public final class ShopEditorState {
         ShopToastHelper.info(Component.translatable("shop.ui.toast.edit_session_reset_to_server"));
     }
 
-    /** Отправка изменений на сервер. */
+    /**
+     * Отправка изменений на сервер.
+     */
     public void sendChanges() {
         if (draftShop == null || session == null) {
             return;
@@ -391,8 +395,6 @@ public final class ShopEditorState {
         }
     }
 
-    // --- Управление товарами (Offers) ---
-
     /**
      * Delegates to {@link ShopOfferEditor}.
      *
@@ -401,6 +403,8 @@ public final class ShopEditorState {
     public ShopOffer createNewOffer() {
         return offerEditor.createNewOffer();
     }
+
+    // --- Управление товарами (Offers) ---
 
     /**
      * Delegates to {@link ShopOfferEditor}.
@@ -415,7 +419,7 @@ public final class ShopEditorState {
     /**
      * Delegates to {@link ShopOfferEditor}.
      *
-     * @param preset preset used by this operation.
+     * @param preset      preset used by this operation.
      * @param atBeginning atBeginning used by this operation.
      * @return the operation result; absent objects may be null.
      */
@@ -435,7 +439,7 @@ public final class ShopEditorState {
     /**
      * Delegates to {@link ShopOfferEditor}.
      *
-     * @param offer offer used by this operation.
+     * @param offer  offer used by this operation.
      * @param offset offset used by this operation.
      * @return the operation result; absent objects may be null.
      */
@@ -446,7 +450,7 @@ public final class ShopEditorState {
     /**
      * Delegates to {@link ShopOfferEditor}.
      *
-     * @param offer offer used by this operation.
+     * @param offer       offer used by this operation.
      * @param targetIndex targetIndex used by this operation.
      * @return the operation result; absent objects may be null.
      */
@@ -468,7 +472,7 @@ public final class ShopEditorState {
      * Delegates to {@link ShopOfferEditor}.
      *
      * @param offer offer used by this operation.
-     * @param type type used by this operation.
+     * @param type  type used by this operation.
      */
     public void addComponent(ShopOffer offer, IComponentType<?> type) {
         offerEditor.addComponent(offer, type);
@@ -486,7 +490,7 @@ public final class ShopEditorState {
     /**
      * Delegates to {@link ShopOfferEditor}.
      *
-     * @param offer offer used by this operation.
+     * @param offer     offer used by this operation.
      * @param component component used by this operation.
      * @return the operation result; absent objects may be null.
      */
@@ -497,7 +501,7 @@ public final class ShopEditorState {
     /**
      * Delegates to {@link ShopOfferEditor}.
      *
-     * @param offer offer used by this operation.
+     * @param offer     offer used by this operation.
      * @param component component used by this operation.
      * @return the operation result; absent objects may be null.
      */
@@ -508,7 +512,7 @@ public final class ShopEditorState {
     /**
      * Delegates to {@link ShopOfferEditor}.
      *
-     * @param offer offer used by this operation.
+     * @param offer     offer used by this operation.
      * @param component component used by this operation.
      */
     public void removeComponent(ShopOffer offer, ShopComponent component) {
@@ -518,9 +522,9 @@ public final class ShopEditorState {
     /**
      * Delegates to {@link ShopOfferEditor}.
      *
-     * @param offer offer used by this operation.
+     * @param offer     offer used by this operation.
      * @param component component used by this operation.
-     * @param offset offset used by this operation.
+     * @param offset    offset used by this operation.
      * @return the operation result; absent objects may be null.
      */
     public boolean moveComponent(ShopOffer offer, ShopComponent component, int offset) {
@@ -530,8 +534,8 @@ public final class ShopEditorState {
     /**
      * Delegates to {@link ShopOfferEditor}.
      *
-     * @param offer offer used by this operation.
-     * @param component component used by this operation.
+     * @param offer       offer used by this operation.
+     * @param component   component used by this operation.
      * @param targetIndex targetIndex used by this operation.
      * @return the operation result; absent objects may be null.
      */
@@ -542,7 +546,7 @@ public final class ShopEditorState {
     /**
      * Delegates to {@link ShopOfferEditor}.
      *
-     * @param offer offer used by this operation.
+     * @param offer     offer used by this operation.
      * @param component component used by this operation.
      * @return the operation result; absent objects may be null.
      */
@@ -581,7 +585,7 @@ public final class ShopEditorState {
     /**
      * Delegates to {@link ShopCategoryEditor}.
      *
-     * @param cat cat used by this operation.
+     * @param cat    cat used by this operation.
      * @param offset offset used by this operation.
      * @return the operation result; absent objects may be null.
      */
@@ -592,7 +596,7 @@ public final class ShopEditorState {
     /**
      * Delegates to {@link ShopCategoryEditor}.
      *
-     * @param cat cat used by this operation.
+     * @param cat         cat used by this operation.
      * @param targetIndex targetIndex used by this operation.
      * @return the operation result; absent objects may be null.
      */
@@ -715,5 +719,11 @@ public final class ShopEditorState {
      */
     public CurrencyDraft duplicateCurrency(dev.sixik.sdmshop2.libs.sdmeconomy.ICurrency currency) {
         return currencyEditor.duplicateCurrency(currency);
+    }
+
+    public enum EditorTab {
+        OFFERS,
+        CATEGORIES,
+        CURRENCIES
     }
 }

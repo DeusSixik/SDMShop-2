@@ -7,19 +7,24 @@ import dev.sixik.unigui.widgets.display.Separator;
 import dev.sixik.unigui.widgets.interaction.Button;
 import dev.sixik.unigui.widgets.interaction.TextInput;
 
-/** Explicit shop styles, insulated from UniGUI's default widget theme. */
+/**
+ * Explicit shop styles, insulated from UniGUI's default widget theme.
+ */
 public final class ShopStyles {
-    /** Prevents instantiation. */
-    private ShopStyles() {}
+    /**
+     * Prevents instantiation.
+     */
+    private ShopStyles() {
+    }
 
     /**
      * Applies a surface without changing its layout.
      *
-     * @param widget target surface.
+     * @param widget     target surface.
      * @param background ARGB fill color.
-     * @param border ARGB border color.
-     * @param radius corner radius in logical UI pixels.
-     * @param <T> surface type.
+     * @param border     ARGB border color.
+     * @param radius     corner radius in logical UI pixels.
+     * @param <T>        surface type.
      * @return the styled widget.
      */
     public static <T extends SurfaceWidget<?>> T surface(
@@ -54,7 +59,7 @@ public final class ShopStyles {
     /**
      * Creates a muted section caption used above sidebar lists.
      *
-     * @param text caption text.
+     * @param text      caption text.
      * @param colorArgb ARGB text color.
      * @return configured label.
      */
@@ -68,8 +73,8 @@ public final class ShopStyles {
     /**
      * Applies toggle pill styling for toolbar filters and compact selectors.
      *
-     * @param button target button.
-     * @param active whether the toggle is currently active.
+     * @param button     target button.
+     * @param active     whether the toggle is currently active.
      * @param accentArgb ARGB accent color for border/text when active.
      * @return the styled button.
      */
@@ -91,7 +96,7 @@ public final class ShopStyles {
      * Styles a single-line input field in dark Obsidian & Gold colors.
      *
      * @param input target input field.
-     * @param <T> input widget type.
+     * @param <T>   input widget type.
      * @return the styled input field.
      */
     public static <T extends TextInput> T textInput(T input) {
@@ -115,7 +120,7 @@ public final class ShopStyles {
     /**
      * Styles scrollbars to match the dark Obsidian theme rather than UniGUI's bright default.
      *
-     * @param scroll target scroll view.
+     * @param scroll        target scroll view.
      * @param scrollbarSize track thickness in logical pixels.
      * @return the styled scroll view.
      */

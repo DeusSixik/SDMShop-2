@@ -3,22 +3,28 @@ package dev.sixik.sdmshop2.libs.shop.client.ui.editor;
 import dev.sixik.sdmshop2.libs.shop.base.ShopOffer;
 import dev.sixik.sdmshop2.libs.shop.components.misc.CatalogComponent;
 import dev.sixik.sdmshop2.libs.shop.components.misc.ShopCategoriesContainerComponent;
-
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.item.Items;
 
-import java.util.*;
+import java.util.UUID;
 
-/** Session-scoped commands for category editing. */
+/**
+ * Session-scoped commands for category editing.
+ */
 public final class ShopCategoryEditor {
     /**
+     * State owning the draft and notifications.
+     */
+    private final ShopEditorState state;
+
+    /**
      * Binds commands to an editor session.
+     *
      * @param state state owning this command service.
      */
-    ShopCategoryEditor(ShopEditorState state) { this.state = state; }
-
-    /** State owning the draft and notifications. */
-    private final ShopEditorState state;
+    ShopCategoryEditor(ShopEditorState state) {
+        this.state = state;
+    }
 
     /**
      * Adds a new category to the draft and selects it.
@@ -80,8 +86,8 @@ public final class ShopCategoryEditor {
                     boolean match =
                             (catUuid != null && catUuid.equals(oCat.getUuid()))
                                     || (catId != null
-                                            && !catId.isBlank()
-                                            && catId.equalsIgnoreCase(oCat.getId()));
+                                    && !catId.isBlank()
+                                    && catId.equalsIgnoreCase(oCat.getId()));
                     if (match) {
                         oCat.setId(fallbackCatId);
                         oCat.setUuid(fallbackCatUuid != null ? fallbackCatUuid : UUID.randomUUID());
@@ -154,7 +160,7 @@ public final class ShopCategoryEditor {
     /**
      * Moves a category relative to its current position.
      *
-     * @param cat category belonging to the draft shop.
+     * @param cat    category belonging to the draft shop.
      * @param offset signed relative index change; negative moves toward the beginning.
      * @return true when the requested operation or check succeeds.
      */
@@ -183,7 +189,7 @@ public final class ShopCategoryEditor {
     /**
      * Moves a category to an absolute position.
      *
-     * @param cat category belonging to the draft shop.
+     * @param cat         category belonging to the draft shop.
      * @param targetIndex absolute zero-based destination index.
      * @return true when the requested operation or check succeeds.
      */

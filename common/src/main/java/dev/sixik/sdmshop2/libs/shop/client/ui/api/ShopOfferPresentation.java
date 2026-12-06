@@ -1,7 +1,5 @@
 package dev.sixik.sdmshop2.libs.shop.client.ui.api;
 
-import dev.sixik.sdmshop2.utils.McCompat;
-
 import dev.sixik.sdmshop2.libs.shop.base.ShopOffer;
 import dev.sixik.sdmshop2.libs.shop.client.ui.api.ShopOfferView.CostEntry;
 import dev.sixik.sdmshop2.libs.shop.client.ui.api.ShopOfferView.CostGroup;
@@ -9,12 +7,7 @@ import dev.sixik.sdmshop2.libs.shop.components.CommandRewardComponent;
 import dev.sixik.sdmshop2.libs.shop.components.ItemCostComponent;
 import dev.sixik.sdmshop2.libs.shop.components.ItemRewardComponent;
 import dev.sixik.sdmshop2.libs.shop.components.ItemTagCostComponent;
-import dev.sixik.sdmshop2.libs.shop.components.api.CostComponent;
-import dev.sixik.sdmshop2.libs.shop.components.api.PromoComponent;
-import dev.sixik.sdmshop2.libs.shop.components.api.PromoEffectComponent;
-import dev.sixik.sdmshop2.libs.shop.components.api.PromoPriceContext;
-import dev.sixik.sdmshop2.libs.shop.components.api.RewardComponent;
-import dev.sixik.sdmshop2.libs.shop.components.api.ShopComponent;
+import dev.sixik.sdmshop2.libs.shop.components.api.*;
 import dev.sixik.sdmshop2.libs.shop.components.conditions.CooldownConditionComponent;
 import dev.sixik.sdmshop2.libs.shop.components.misc.NameComponent;
 import dev.sixik.sdmshop2.libs.shop.components.money.MoneyCostComponent;
@@ -24,36 +17,28 @@ import dev.sixik.sdmshop2.libs.shop.components.promo.conditions.PromoTriggerComp
 import dev.sixik.sdmshop2.libs.shop.components.promo.conditions.PromoWeeklyTimeComponent;
 import dev.sixik.sdmshop2.libs.shop.components.promo.effects.DiscountComponent;
 import dev.sixik.sdmshop2.libs.shop.components.promo.effects.PriceModifierPromoEffectComponent;
-
+import dev.sixik.sdmshop2.utils.McCompat;
 import it.unimi.dsi.fastutil.objects.ObjectArrayList;
-
 import net.minecraft.client.resources.language.I18n;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
-
 import org.jetbrains.annotations.Nullable;
 
 import java.time.DayOfWeek;
 import java.time.format.TextStyle;
 import java.util.*;
 
-/** Resolves display data, local/server promo pricing, and offer metadata without widget state. */
+/**
+ * Resolves display data, local/server promo pricing, and offer metadata without widget state.
+ */
 public final class ShopOfferPresentation {
-    /** Prevents instantiation. */
-    private ShopOfferPresentation() {}
-
-    /** Price comparison summary for one payment group. */
-    public record GroupPriceSummary(
-            double baseTotal,
-            double actualTotal,
-            double changePercent,
-            boolean hasDiscount,
-            boolean hasSurcharge) {}
-
-    /** Human-readable promotion status line shown in the purchase modal. */
-    public record PromoLine(String label, boolean active, boolean positiveDiscount) {}
+    /**
+     * Prevents instantiation.
+     */
+    private ShopOfferPresentation() {
+    }
 
     /**
      * Captures factories for all non-payment components, including add-on types. Payment components
@@ -68,8 +53,8 @@ public final class ShopOfferPresentation {
             if (component instanceof CostComponent) continue;
             if (component instanceof CommandRewardComponent cmd
                     && (cmd.getDisplayName() == null
-                            || cmd.getDisplayName().isBlank()
-                            || CommandRewardComponent.EMPTY.equals(cmd.getDisplayName().trim()))) {
+                    || cmd.getDisplayName().isBlank()
+                    || CommandRewardComponent.EMPTY.equals(cmd.getDisplayName().trim()))) {
                 continue;
             }
             elements.add(component::createRender);
@@ -206,7 +191,7 @@ public final class ShopOfferPresentation {
 
     /**
      * @return true for built-in numeric costs whose amount text can display strikethrough promo
-     *     adjustments without breaking custom add-on renderers.
+     * adjustments without breaking custom add-on renderers.
      */
     public static boolean isStandardCostComponent(@Nullable CostComponent component) {
         return component instanceof MoneyCostComponent
@@ -218,9 +203,9 @@ public final class ShopOfferPresentation {
      * Computes unit prices for a payment group using server overrides when available, falling back
      * to safe client-side promo evaluation when offline or in preview mode.
      *
-     * @param offer source offer, or null for previews.
-     * @param player local player, or null in headless tests.
-     * @param groupId chosen payment group identifier.
+     * @param offer           source offer, or null for previews.
+     * @param player          local player, or null in headless tests.
+     * @param groupId         chosen payment group identifier.
      * @param serverOverrides authoritative server prices keyed by component, or null.
      * @return map of cost components in the group to their effective unit price.
      */
@@ -280,7 +265,7 @@ public final class ShopOfferPresentation {
     /**
      * Summarizes base vs actual totals across a single payment group.
      *
-     * @param group payment group to summarize.
+     * @param group        payment group to summarize.
      * @param actualPrices effective unit prices, or null to use base amounts.
      * @return summary with discount/surcharge percentage.
      */
@@ -318,7 +303,7 @@ public final class ShopOfferPresentation {
     /**
      * Checks whether an offer has any active discount (for filtering or card badges).
      *
-     * @param offer offer to inspect.
+     * @param offer  offer to inspect.
      * @param player local player.
      * @return true when any payment group has a discounted price or positive discount component.
      */
@@ -337,9 +322,9 @@ public final class ShopOfferPresentation {
     /**
      * Collects human-readable promotion status lines for the purchase modal.
      *
-     * @param offer offer to inspect.
-     * @param player local player.
-     * @param groupId selected payment group.
+     * @param offer        offer to inspect.
+     * @param player       local player.
+     * @param groupId      selected payment group.
      * @param priceSummary optional computed summary for server-synced price changes.
      * @return ordered list of promo descriptions; empty when no promo components are attached.
      */
@@ -371,15 +356,15 @@ public final class ShopOfferPresentation {
                 String label = formatModifierLabel(mod);
                 boolean isDiscount =
                         mod.getOperation() == PriceModifierPromoEffectComponent.Operation.ADD_PERCENT
-                                        && mod.getValue() < 0
+                                && mod.getValue() < 0
                                 || mod.getOperation()
-                                                == PriceModifierPromoEffectComponent.Operation
-                                                        .ADD_FLAT
-                                        && mod.getValue() < 0
+                                == PriceModifierPromoEffectComponent.Operation
+                                .ADD_FLAT
+                                && mod.getValue() < 0
                                 || mod.getOperation()
-                                                == PriceModifierPromoEffectComponent.Operation
-                                                        .MULTIPLY
-                                        && mod.getValue() < 1.0;
+                                == PriceModifierPromoEffectComponent.Operation
+                                .MULTIPLY
+                                && mod.getValue() < 1.0;
                 lines.add(new PromoLine(label, isActive, isDiscount));
             }
         }
@@ -411,7 +396,7 @@ public final class ShopOfferPresentation {
     /**
      * Returns the longest active cooldown remaining on this offer in milliseconds, or 0 if ready.
      *
-     * @param offer offer to inspect.
+     * @param offer  offer to inspect.
      * @param player local player.
      * @return remaining cooldown in milliseconds, or 0.
      */
@@ -486,10 +471,9 @@ public final class ShopOfferPresentation {
     private static String formatModifierLabel(PriceModifierPromoEffectComponent mod) {
         String val = formatAmount(mod.getValue());
         return switch (mod.getOperation()) {
-            case ADD_PERCENT ->
-                    (mod.getValue() < 0
-                            ? I18n.get("shop.ui.offer.tooltip.discount", val + "%")
-                            : I18n.get("shop.ui.offer.tooltip.price_increase", "+" + val + "%"));
+            case ADD_PERCENT -> (mod.getValue() < 0
+                    ? I18n.get("shop.ui.offer.tooltip.discount", val + "%")
+                    : I18n.get("shop.ui.offer.tooltip.price_increase", "+" + val + "%"));
             case ADD_FLAT -> (mod.getValue() >= 0 ? "+" : "") + val;
             case MULTIPLY -> "×" + val;
             case SET -> "= " + val;
@@ -528,5 +512,22 @@ public final class ShopOfferPresentation {
             return 0.0;
         }
         return price;
+    }
+
+    /**
+     * Price comparison summary for one payment group.
+     */
+    public record GroupPriceSummary(
+            double baseTotal,
+            double actualTotal,
+            double changePercent,
+            boolean hasDiscount,
+            boolean hasSurcharge) {
+    }
+
+    /**
+     * Human-readable promotion status line shown in the purchase modal.
+     */
+    public record PromoLine(String label, boolean active, boolean positiveDiscount) {
     }
 }

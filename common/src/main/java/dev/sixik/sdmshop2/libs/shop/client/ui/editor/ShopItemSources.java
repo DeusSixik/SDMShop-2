@@ -1,8 +1,5 @@
 package dev.sixik.sdmshop2.libs.shop.client.ui.editor;
 
-import dev.sixik.unigui.api.layout.*;
-import dev.sixik.unigui.widgets.containers.*;
-
 import net.minecraft.client.Minecraft;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.ResourceLocation;
@@ -14,13 +11,20 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 
-/** Item data sources shared by picker views. */
+/**
+ * Item data sources shared by picker views.
+ */
 public final class ShopItemSources {
-    /** Registry snapshot, created lazily on the client thread. */
+    /**
+     * Registry snapshot, created lazily on the client thread.
+     */
     private static List<ItemStack> CACHED_REGISTRY_ITEMS;
 
-    /** Prevents instantiation. */
-    private ShopItemSources() {}
+    /**
+     * Prevents instantiation.
+     */
+    private ShopItemSources() {
+    }
 
     /**
      * Matches a stack against its registry identifier, display name or description key.

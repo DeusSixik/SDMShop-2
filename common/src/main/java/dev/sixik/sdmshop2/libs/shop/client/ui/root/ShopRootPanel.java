@@ -1,7 +1,5 @@
 package dev.sixik.sdmshop2.libs.shop.client.ui.root;
 
-import dev.sixik.sdmshop2.utils.McCompat;
-
 import dev.sixik.sdmshop2.libs.shop.base.ShopInstance;
 import dev.sixik.sdmshop2.libs.shop.base.ShopOffer;
 import dev.sixik.sdmshop2.libs.shop.client.SDMShopClient;
@@ -20,25 +18,16 @@ import dev.sixik.sdmshop2.libs.shop.client.ui.widgets.ShopItemWidget;
 import dev.sixik.sdmshop2.libs.shop.components.api.CostComponent;
 import dev.sixik.sdmshop2.libs.shop.components.misc.CatalogComponent;
 import dev.sixik.sdmshop2.libs.shop.network.ShopNetworkManager;
-import dev.sixik.unigui.api.layout.Align;
-import dev.sixik.unigui.api.layout.AlignContent;
-import dev.sixik.unigui.api.layout.Alignment;
-import dev.sixik.unigui.api.layout.Justify;
-import dev.sixik.unigui.api.layout.Overflow;
+import dev.sixik.sdmshop2.utils.McCompat;
+import dev.sixik.unigui.api.layout.*;
 import dev.sixik.unigui.api.render.SimpleTextureHandle;
 import dev.sixik.unigui.api.text.TextOverflowMode;
 import dev.sixik.unigui.api.widget.Widget;
-import dev.sixik.unigui.widgets.containers.Box;
-import dev.sixik.unigui.widgets.containers.GridBox;
-import dev.sixik.unigui.widgets.containers.HBox;
-import dev.sixik.unigui.widgets.containers.PanelWidget;
-import dev.sixik.unigui.widgets.containers.ScrollView;
-import dev.sixik.unigui.widgets.containers.VBox;
+import dev.sixik.unigui.widgets.containers.*;
 import dev.sixik.unigui.widgets.display.ImageView;
 import dev.sixik.unigui.widgets.display.Label;
 import dev.sixik.unigui.widgets.feedback.OverlayLayer;
 import dev.sixik.unigui.widgets.interaction.Button;
-
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.resources.language.I18n;
 import net.minecraft.network.chat.Component;
@@ -46,7 +35,6 @@ import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
-
 import org.jetbrains.annotations.Nullable;
 
 import java.util.*;
@@ -57,14 +45,31 @@ import java.util.*;
  * - Центральная область: Адаптивная витрина предложений магазина
  */
 public class ShopRootPanel implements ShopScreenElement {
-    /** Actions and overlays of the owning window; null uses the compatibility facade. */
+    public static final String CAT_ALL = "ALL";
+    /**
+     * Actions and overlays of the owning window; null uses the compatibility facade.
+     */
     private final ShopUiContext context;
-
-    /** Creates a standalone panel using the default window actions. */
+    private final Map<String, Button> categoryButtons = new LinkedHashMap<>();
+    private final List<ShopCatalogElement> currentCards = new ArrayList<>();
+    private String selectedCategoryId = CAT_ALL;
+    private String currentSearchQuery = "";
+    private boolean favoritesFirst = false;
+    private boolean discountsOnly = false;
+    private boolean affordableOnly = false;
+    private int totalOfferCount = 0;
+    private int filteredOfferCount = 0;
+    private VBox categoriesPanel;
+    private ShopCurrencyPanel moneyPanel;
+    private ScrollView catalogScroll;
+    private GridBox itemsGrid;
+    private long priceFetchGeneration = 0L;
+    /**
+     * Creates a standalone panel using the default window actions.
+     */
     public ShopRootPanel() {
         this(null);
     }
-
     /**
      * Creates a panel for a specific window.
      *
@@ -74,65 +79,45 @@ public class ShopRootPanel implements ShopScreenElement {
         this.context = context;
     }
 
+    /**
+     * Creates a quiet section caption: a small colored dot followed by muted text.
+     *
+     * @param title      caption text.
+     * @param accentArgb ARGB color of the leading dot.
+     * @return header row.
+     */
+    private static HBox createSectionHeader(String title, int accentArgb) {
+        HBox header = new HBox();
+        header.layout(
+                style ->
+                        style.height(22.0f)
+                                .widthPercent(100.0f)
+                                .padding(10.0f, 0.0f)
+                                .gap(6.0f)
+                                .alignItems(Align.CENTER)
+                                .flexNone());
+        Box dot = new Box();
+        ShopStyles.surface(dot, accentArgb, ShopTheme.withAlpha(accentArgb, 0.35f), 2.5f);
+        dot.layout(style -> style.fixed(5.0f, 5.0f).flexNone());
+        header.addChild(dot);
+        header.addChild(ShopStyles.caption(title, ShopTheme.TEXT_SECONDARY));
+        return header;
+    }
+
+    private static boolean hasVisibleCategoryIcon(CategoryEntry entry) {
+        if (entry.iconType() == CatalogComponent.IconType.ITEM
+                && entry.iconItem() != null
+                && !entry.iconItem().isEmpty()) {
+            return true;
+        }
+        return entry.iconType() == CatalogComponent.IconType.TEXTURE
+                && entry.iconTexture() != null
+                && !CatalogComponent.isEmptyIconTexture(entry.iconTexture());
+    }
+
     private ShopUiContext context() {
         return context != null ? context : ShopScreenController.context();
     }
-
-    public static final String CAT_ALL = "ALL";
-
-    public record CategoryEntry(
-            String id,
-            String displayName,
-            CatalogComponent.IconType iconType,
-            @Nullable ItemStack iconItem,
-            @Nullable ResourceLocation iconTexture,
-            int offerCount) {
-        public CategoryEntry(String id, String displayName) {
-            this(id, displayName, CatalogComponent.IconType.NONE, null, null, 0);
-        }
-
-        public CategoryEntry(
-                String id,
-                String displayName,
-                CatalogComponent.IconType iconType,
-                @Nullable ItemStack iconItem,
-                @Nullable ResourceLocation iconTexture) {
-            this(id, displayName, iconType, iconItem, iconTexture, 0);
-        }
-    }
-
-    /** Compatibility model; new integrations may use {@link ShopCatalogItem}. */
-    public static class CatalogItemModel extends ShopCatalogItem {
-        public CatalogItemModel(ShopOffer offer) {
-            super(offer);
-        }
-
-        public CatalogItemModel(
-                UUID uuid,
-                String categoryId,
-                String title,
-                List<ItemStack> rewards,
-                List<ShopCatalogElement.CostGroup> costGroups,
-                double discountPercent) {
-            super(uuid, categoryId, title, rewards, costGroups, discountPercent);
-        }
-    }
-
-    private String selectedCategoryId = CAT_ALL;
-    private String currentSearchQuery = "";
-    private boolean favoritesFirst = false;
-    private boolean discountsOnly = false;
-    private boolean affordableOnly = false;
-    private int totalOfferCount = 0;
-    private int filteredOfferCount = 0;
-
-    private VBox categoriesPanel;
-    private final Map<String, Button> categoryButtons = new LinkedHashMap<>();
-    private ShopCurrencyPanel moneyPanel;
-    private ScrollView catalogScroll;
-    private GridBox itemsGrid;
-    private final List<ShopCatalogElement> currentCards = new ArrayList<>();
-    private long priceFetchGeneration = 0L;
 
     @Override
     public Widget initWidget(PanelWidget root) {
@@ -257,65 +242,6 @@ public class ShopRootPanel implements ShopScreenElement {
         return mainContainer;
     }
 
-    /**
-     * Creates a quiet section caption: a small colored dot followed by muted text.
-     *
-     * @param title caption text.
-     * @param accentArgb ARGB color of the leading dot.
-     * @return header row.
-     */
-    private static HBox createSectionHeader(String title, int accentArgb) {
-        HBox header = new HBox();
-        header.layout(
-                style ->
-                        style.height(22.0f)
-                                .widthPercent(100.0f)
-                                .padding(10.0f, 0.0f)
-                                .gap(6.0f)
-                                .alignItems(Align.CENTER)
-                                .flexNone());
-        Box dot = new Box();
-        ShopStyles.surface(dot, accentArgb, ShopTheme.withAlpha(accentArgb, 0.35f), 2.5f);
-        dot.layout(style -> style.fixed(5.0f, 5.0f).flexNone());
-        header.addChild(dot);
-        header.addChild(ShopStyles.caption(title, ShopTheme.TEXT_SECONDARY));
-        return header;
-    }
-
-    /** Category row with decorative content and one pointer target. */
-    public static class CategoryButton extends ShopContentButton {
-        private final Label label;
-        private @Nullable Box accentIndicator;
-        private @Nullable Label countLabel;
-
-        public CategoryButton(Widget content, Label label) {
-            this(content, label, null, null);
-        }
-
-        public CategoryButton(
-                Widget content,
-                Label label,
-                @Nullable Box accentIndicator,
-                @Nullable Label countLabel) {
-            super(content);
-            this.label = label;
-            this.accentIndicator = accentIndicator;
-            this.countLabel = countLabel;
-        }
-
-        public Label getLabel() {
-            return label;
-        }
-
-        public @Nullable Box getAccentIndicator() {
-            return accentIndicator;
-        }
-
-        public @Nullable Label getCountLabel() {
-            return countLabel;
-        }
-    }
-
     public void buildCategoriesList() {
         if (categoriesPanel == null) return;
         categoriesPanel.clearChildren();
@@ -343,8 +269,8 @@ public class ShopRootPanel implements ShopScreenElement {
         ShopInstance shop = SDMShopClient.Shop;
         if (shop != null
                 && shop.hasComponent(
-                        dev.sixik.sdmshop2.libs.shop.components.misc.ShopCategoriesContainerComponent
-                                .class)
+                dev.sixik.sdmshop2.libs.shop.components.misc.ShopCategoriesContainerComponent
+                        .class)
                 && shop.getCategories() != null) {
             List<CatalogComponent> comps = shop.getCategories().getCatalogsComponents();
             if (comps != null && !comps.isEmpty()) {
@@ -385,17 +311,6 @@ public class ShopRootPanel implements ShopScreenElement {
             categoryButtons.put(cat.id(), btn);
             categoriesPanel.addChild(btn);
         }
-    }
-
-    private static boolean hasVisibleCategoryIcon(CategoryEntry entry) {
-        if (entry.iconType() == CatalogComponent.IconType.ITEM
-                && entry.iconItem() != null
-                && !entry.iconItem().isEmpty()) {
-            return true;
-        }
-        return entry.iconType() == CatalogComponent.IconType.TEXTURE
-                && entry.iconTexture() != null
-                && !CatalogComponent.isEmptyIconTexture(entry.iconTexture());
     }
 
     private Button createCategoryBtn(CategoryEntry entry, boolean reserveIconSpace) {
@@ -610,7 +525,9 @@ public class ShopRootPanel implements ShopScreenElement {
         }
     }
 
-    /** Refreshes the reusable currency balance view when mounted. */
+    /**
+     * Refreshes the reusable currency balance view when mounted.
+     */
     public void refreshCurrencies() {
         if (moneyPanel == null) return;
         moneyPanel.refreshCurrencies();
@@ -679,7 +596,9 @@ public class ShopRootPanel implements ShopScreenElement {
         return !currentSearchQuery.isEmpty() || discountsOnly || affordableOnly;
     }
 
-    /** Clears the search query and narrowing filters while keeping the selected category. */
+    /**
+     * Clears the search query and narrowing filters while keeping the selected category.
+     */
     public void clearFilters() {
         this.currentSearchQuery = "";
         this.discountsOnly = false;
@@ -758,9 +677,9 @@ public class ShopRootPanel implements ShopScreenElement {
                                     }
                                 };
                         if (mc == null) action.run();
-                        //? if >=26.1 {
-                        /*else mc.schedule(action);
-                        *///?} else {
+                            //? if >=26.1 {
+                            /*else mc.schedule(action);
+                             *///?} else {
                         else mc.tell(action);
                         //?}
                     });
@@ -808,8 +727,8 @@ public class ShopRootPanel implements ShopScreenElement {
         ShopInstance shop = SDMShopClient.Shop;
         if (shop != null
                 && shop.hasComponent(
-                        dev.sixik.sdmshop2.libs.shop.components.misc.ShopOffersContainerComponent
-                                .class)
+                dev.sixik.sdmshop2.libs.shop.components.misc.ShopOffersContainerComponent
+                        .class)
                 && shop.getEntries() != null) {
             Map<UUID, ShopOffer> entryMap = shop.getEntries().getEntryMap();
             if (entryMap != null && !entryMap.isEmpty()) {
@@ -842,7 +761,9 @@ public class ShopRootPanel implements ShopScreenElement {
         return Collections.unmodifiableMap(categoryButtons);
     }
 
-    /** Releases all card tooltips before the window overlay is discarded. */
+    /**
+     * Releases all card tooltips before the window overlay is discarded.
+     */
     @Override
     public void dispose() {
         priceFetchGeneration++;
@@ -862,5 +783,81 @@ public class ShopRootPanel implements ShopScreenElement {
     @Override
     public int priority() {
         return 0;
+    }
+
+    public record CategoryEntry(
+            String id,
+            String displayName,
+            CatalogComponent.IconType iconType,
+            @Nullable ItemStack iconItem,
+            @Nullable ResourceLocation iconTexture,
+            int offerCount) {
+        public CategoryEntry(String id, String displayName) {
+            this(id, displayName, CatalogComponent.IconType.NONE, null, null, 0);
+        }
+
+        public CategoryEntry(
+                String id,
+                String displayName,
+                CatalogComponent.IconType iconType,
+                @Nullable ItemStack iconItem,
+                @Nullable ResourceLocation iconTexture) {
+            this(id, displayName, iconType, iconItem, iconTexture, 0);
+        }
+    }
+
+    /**
+     * Compatibility model; new integrations may use {@link ShopCatalogItem}.
+     */
+    public static class CatalogItemModel extends ShopCatalogItem {
+        public CatalogItemModel(ShopOffer offer) {
+            super(offer);
+        }
+
+        public CatalogItemModel(
+                UUID uuid,
+                String categoryId,
+                String title,
+                List<ItemStack> rewards,
+                List<ShopCatalogElement.CostGroup> costGroups,
+                double discountPercent) {
+            super(uuid, categoryId, title, rewards, costGroups, discountPercent);
+        }
+    }
+
+    /**
+     * Category row with decorative content and one pointer target.
+     */
+    public static class CategoryButton extends ShopContentButton {
+        private final Label label;
+        private final @Nullable Box accentIndicator;
+        private final @Nullable Label countLabel;
+
+        public CategoryButton(Widget content, Label label) {
+            this(content, label, null, null);
+        }
+
+        public CategoryButton(
+                Widget content,
+                Label label,
+                @Nullable Box accentIndicator,
+                @Nullable Label countLabel) {
+            super(content);
+            this.label = label;
+            this.accentIndicator = accentIndicator;
+            this.countLabel = countLabel;
+        }
+
+        public Label getLabel() {
+            return label;
+        }
+
+        public @Nullable Box getAccentIndicator() {
+            return accentIndicator;
+        }
+
+        public @Nullable Label getCountLabel() {
+            return countLabel;
+        }
     }
 }

@@ -7,14 +7,9 @@ import dev.sixik.unigui.api.layout.AlignContent;
 import dev.sixik.unigui.api.layout.Justify;
 import dev.sixik.unigui.api.layout.Overflow;
 import dev.sixik.unigui.api.widget.Widget;
-import dev.sixik.unigui.widgets.containers.HBox;
-import dev.sixik.unigui.widgets.containers.LinearBox;
-import dev.sixik.unigui.widgets.containers.PanelWidget;
-import dev.sixik.unigui.widgets.containers.ScrollView;
-import dev.sixik.unigui.widgets.containers.WrapPanel;
+import dev.sixik.unigui.widgets.containers.*;
 import dev.sixik.unigui.widgets.core.Orientation;
 import dev.sixik.unigui.widgets.feedback.OverlayLayer;
-
 import org.jetbrains.annotations.Nullable;
 
 import java.util.ArrayList;
@@ -26,17 +21,22 @@ import java.util.List;
  * grids for bundles with 4+ components.
  */
 public final class ShopComponentPanel extends LinearBox {
-    /** Prevents repeated container disposal from disposing add-on widgets twice. */
-    private boolean disposed;
-
-    /** Content host (HBox for 1-3 elements, WrapPanel for 4+ bundle elements). */
+    /**
+     * Content host (HBox for 1-3 elements, WrapPanel for 4+ bundle elements).
+     */
     private final PanelWidget content;
-
-    /** Badges mounted below the products and above the separator. */
+    /**
+     * Badges mounted below the products and above the separator.
+     */
     private final WrapPanel badges = new WrapPanel().spacing(3).lineSpacing(3);
-
-    /** Number of non-badge component widgets mounted in this panel. */
+    /**
+     * Number of non-badge component widgets mounted in this panel.
+     */
     private final int contentCount;
+    /**
+     * Prevents repeated container disposal from disposing add-on widgets twice.
+     */
+    private boolean disposed;
 
     /**
      * Creates a fresh widget for every visible element in encounter order.
@@ -50,7 +50,7 @@ public final class ShopComponentPanel extends LinearBox {
     /**
      * Mounts content horizontally or wrapped and routes component-owned badges to the requested area.
      *
-     * @param elements component factories; null widgets are skipped.
+     * @param elements  component factories; null widgets are skipped.
      * @param badgeHost separator area, or null to display badges above this panel's content.
      */
     public ShopComponentPanel(List<ShopRenderElement> elements, @Nullable PanelWidget badgeHost) {
@@ -60,8 +60,8 @@ public final class ShopComponentPanel extends LinearBox {
     /**
      * Creates a component view with an optional fixed-height adaptive viewport.
      *
-     * @param elements factories creating fresh component widgets.
-     * @param badgeHost separate badge row, or null to include badges in this panel.
+     * @param elements       factories creating fresh component widgets.
+     * @param badgeHost      separate badge row, or null to include badges in this panel.
      * @param viewportHeight viewport height in logical pixels; zero uses natural content size.
      */
     public ShopComponentPanel(
@@ -195,6 +195,21 @@ public final class ShopComponentPanel extends LinearBox {
     }
 
     /**
+     * Walks a complete widget tree, including queued children created by add-ons.
+     *
+     * @param widget subtree root.
+     * @param owner  tooltip overlay, or null to detach.
+     */
+    private static void visit(Widget widget, @Nullable OverlayLayer owner) {
+        if (widget instanceof PanelWidget panel) panel.applyQueuedMutations();
+        if (widget instanceof ShopItemWidget item) {
+            if (owner == null) item.detachTooltip(null);
+            else item.attachTooltip(owner);
+        }
+        for (Widget child : widget.children()) visit(child, owner);
+    }
+
+    /**
      * @return number of non-badge content widgets mounted in this panel.
      */
     public int getContentCount() {
@@ -213,21 +228,8 @@ public final class ShopComponentPanel extends LinearBox {
     }
 
     /**
-     * Walks a complete widget tree, including queued children created by add-ons.
-     *
-     * @param widget subtree root.
-     * @param owner tooltip overlay, or null to detach.
+     * Detaches nested tooltips and disposes every component-owned widget.
      */
-    private static void visit(Widget widget, @Nullable OverlayLayer owner) {
-        if (widget instanceof PanelWidget panel) panel.applyQueuedMutations();
-        if (widget instanceof ShopItemWidget item) {
-            if (owner == null) item.detachTooltip(null);
-            else item.attachTooltip(owner);
-        }
-        for (Widget child : widget.children()) visit(child, owner);
-    }
-
-    /** Detaches nested tooltips and disposes every component-owned widget. */
     @Override
     public void dispose() {
         if (disposed) return;

@@ -9,13 +9,20 @@ import dev.sixik.unigui.widgets.feedback.OverlayLayer;
 import java.util.LinkedHashSet;
 import java.util.UUID;
 
-/** Compatibility entry point for network/cache callbacks and the default shop window. */
+/**
+ * Compatibility entry point for network/cache callbacks and the default shop window.
+ */
 public final class ShopScreenController {
-    /** Default window; each open replaces it with a fresh instance. */
+    /**
+     * Default window; each open replaces it with a fresh instance.
+     */
     private static ShopScreen current = new ShopScreen();
 
-    /** Prevents instantiation. */
-    private ShopScreenController() {}
+    /**
+     * Prevents instantiation.
+     */
+    private ShopScreenController() {
+    }
 
     /**
      * @return actions for the default shop window.
@@ -38,7 +45,9 @@ public final class ShopScreenController {
         return current.toolPanel();
     }
 
-    /** Opens a fresh default window. */
+    /**
+     * Opens a fresh default window.
+     */
     public static void openShop() {
         current.close();
         current = new ShopScreen();
@@ -73,12 +82,16 @@ public final class ShopScreenController {
         current.search(query);
     }
 
-    /** Toggles favorite-first ordering and updates the toolbar. */
+    /**
+     * Toggles favorite-first ordering and updates the toolbar.
+     */
     public static void toggleFavoritesFirst() {
         current.toggleFavorites();
     }
 
-    /** Refreshes visible currency balances. */
+    /**
+     * Refreshes visible currency balances.
+     */
     public static void invokeRefreshCurrencies() {
         getRootPanel().refreshCurrencies();
     }
@@ -86,21 +99,25 @@ public final class ShopScreenController {
     /**
      * Updates the visible favorite state.
      *
-     * @param offerId affected offer identifier.
+     * @param offerId  affected offer identifier.
      * @param favorite new favorite state.
-     * @param uuids cache snapshot retained for compatibility.
+     * @param uuids    cache snapshot retained for compatibility.
      */
     public static void invokeFavoritesChanged(
             UUID offerId, boolean favorite, LinkedHashSet<UUID> uuids) {
         getRootPanel().onFavoritesChanged(offerId, favorite);
     }
 
-    /** Refreshes the visible catalog. */
+    /**
+     * Refreshes the visible catalog.
+     */
     public static void invokeRefreshOffers() {
         getRootPanel().refreshOffers();
     }
 
-    /** Refreshes categories, catalog and balances. */
+    /**
+     * Refreshes categories, catalog and balances.
+     */
     public static void invokeRefreshAll() {
         getRootPanel().buildCategoriesList();
         getRootPanel().refreshOffers();

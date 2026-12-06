@@ -4,25 +4,31 @@ import dev.sixik.sdmshop2.libs.shop.client.ui.theme.ShopStyles;
 import dev.sixik.sdmshop2.libs.shop.client.ui.theme.ShopTheme;
 import dev.sixik.unigui.widgets.feedback.OverlayLayer;
 import dev.sixik.unigui.widgets.feedback.Toast;
-
 import org.jetbrains.annotations.Nullable;
 
 import java.util.Map;
 import java.util.WeakHashMap;
 
-/** Short purchase/sale feedback notifications shown in the bottom-right corner of a shop window. */
+/**
+ * Short purchase/sale feedback notifications shown in the bottom-right corner of a shop window.
+ */
 public final class ShopToasts {
-    /** Last toast per window overlay, replaced when a new notification arrives. */
+    /**
+     * Last toast per window overlay, replaced when a new notification arrives.
+     */
     private static final Map<OverlayLayer, Toast> ACTIVE = new WeakHashMap<>();
 
-    /** Prevents instantiation. */
-    private ShopToasts() {}
+    /**
+     * Prevents instantiation.
+     */
+    private ShopToasts() {
+    }
 
     /**
      * Shows a themed notification, replacing the previous one in the same overlay.
      *
-     * @param layer window overlay; null or a closed window silently skips the notification.
-     * @param text message text.
+     * @param layer   window overlay; null or a closed window silently skips the notification.
+     * @param text    message text.
      * @param success true for the green success style, false for the red failure style.
      */
     public static void show(@Nullable OverlayLayer layer, String text, boolean success) {

@@ -3,68 +3,83 @@ package dev.sixik.sdmshop2.libs.shop.client.ui.editor;
 import dev.sixik.sdmshop2.libs.shop.base.ShopInstance;
 import dev.sixik.sdmshop2.libs.shop.base.ShopOffer;
 import dev.sixik.sdmshop2.libs.shop.client.ui.ShopScreenController;
-import dev.sixik.sdmshop2.libs.shop.client.ui.editor.unity.UnityIcons;
-import dev.sixik.sdmshop2.libs.shop.client.ui.theme.ShopEditorStyles;
+import dev.sixik.sdmshop2.libs.shop.client.ui.api.ShopUiSubscription;
 import dev.sixik.sdmshop2.libs.shop.components.misc.CatalogComponent;
 import dev.sixik.sdmshop2.utils.ShopUtils;
 import dev.sixik.unigui.api.core.UnityLikeUIScaleProvider;
-import dev.sixik.unigui.api.layout.Align;
-import dev.sixik.unigui.api.layout.Overflow;
+import dev.sixik.unigui.api.math.MutableColor;
+import dev.sixik.unigui.api.render.UiIcon;
 import dev.sixik.unigui.api.render.UiRenderPolicy;
 import dev.sixik.unigui.api.screen.UniScreen;
 import dev.sixik.unigui.api.text.Fonts;
 import dev.sixik.unigui.api.widget.Widget;
+import dev.sixik.unigui.editor.*;
+import dev.sixik.unigui.editor.style.EditorIcons;
+import dev.sixik.unigui.editor.style.EditorStyles;
+import dev.sixik.unigui.editor.style.ToolButton;
 import dev.sixik.unigui.impl.core.DefaultUIContext;
-import dev.sixik.unigui.widgets.containers.*;
-import dev.sixik.unigui.widgets.display.CanvasWidget;
 import dev.sixik.unigui.widgets.display.Label;
-import dev.sixik.unigui.widgets.docking.*;
+import dev.sixik.unigui.widgets.docking.DockingRoot;
 import dev.sixik.unigui.widgets.feedback.ContextMenu;
 import dev.sixik.unigui.widgets.feedback.OverlayLayer;
 import dev.sixik.unigui.widgets.interaction.Button;
-
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.resources.language.I18n;
 import net.minecraft.world.entity.player.Player;
 
-import java.util.HashMap;
 import java.util.List;
-import java.util.Map;
-import net.minecraft.client.resources.language.I18n;
 
 /**
- * Полноэкранный редактор магазина SDMShop-2 в стиле Unity Editor. Воспроизводит компоновку Unity: -
- * Сверху: Toolbar с выпадающими меню (File, Window), заголовком и быстрыми действиями - Слева:
- * Hierarchy (поиск и дерево категорий, товаров, валют) - По центру: 3 вкладки вместо Scene/Game —
- * Catalog, Category, Money - Справа: Inspector (компоненты, свойства и кнопка Add Component)
+ * Полноэкранный редактор магазина SDMShop-2 на каркасе {@link EditorShell} из UniGUI Editor
+ * Toolkit.
+ *
+ * <p>Каркас строит строку меню (File, Window), панель инструментов и область докинга; редактор
+ * только регистрирует панели, раскладку и команды: слева Hierarchy, по центру вкладки Catalog,
+ * Category и Money, справа Inspector.
  */
 public final class ShopEditorScreen {
 
-    private enum MenuId {
-        FILE,
-        WINDOW
-    }
+    /**
+     * Идентификаторы панелей; на них ссылаются раскладка, меню Window и навигация.
+     */
+    public static final String HIERARCHY = "hierarchy";
 
-    /** Whether the current description was opened through the game backend. */
+    public static final String CATALOG = "catalog";
+    public static final String CATEGORY = "category";
+    public static final String MONEY = "money";
+    public static final String INSPECTOR = "inspector";
+
+    /**
+     * Все панели редактора в порядке регистрации.
+     */
+    public static final List<String> PANEL_IDS = List.of(HIERARCHY, CATALOG, CATEGORY, MONEY, INSPECTOR);
+
+    private static final String DEFAULT_LAYOUT = "Default";
+    /**
+     * Имя меню Window фиксировано в каркасе; подпись кнопки переводит {@link LocalizedTheme}.
+     */
+    private static final String WINDOW_MENU = "Window";
+
+    /**
+     * Whether the current description was opened through the game backend.
+     */
     private static boolean guiOpened;
 
     private static UniScreen currentScreen;
-    private static OverlayLayer activeOverlay;
+    private static EditorShell shell;
     private static ShopHierarchyView hierarchyView;
     private static ShopCatalogPreviewView catalogView;
     private static ShopCategoryWorkspaceView categoryView;
     private static ShopMoneyWorkspaceView moneyView;
     private static ShopInspectorView inspectorView;
-    private static DockingRoot dockingRoot;
-    private static final Map<String, DockPane> paneRegistry = new HashMap<>();
 
-    /** Toolbar listener registration owned by the current editor window. */
-    private static dev.sixik.sdmshop2.libs.shop.client.ui.api.ShopUiSubscription
-            toolbarSubscription;
+    /**
+     * Toolbar listener registration owned by the current editor window.
+     */
+    private static ShopUiSubscription toolbarSubscription;
 
-    private static ContextMenu activeMenu = null;
-    private static MenuId lastOpenedMenuId = null;
-
-    private ShopEditorScreen() {}
+    private ShopEditorScreen() {
+    }
 
     public static void open() {
         Minecraft mc = Minecraft.getInstance();
@@ -76,7 +91,9 @@ public final class ShopEditorScreen {
         guiOpened = true;
     }
 
-    /** Closes the backend GUI and releases its UI resources. */
+    /**
+     * Closes the backend GUI and releases its UI resources.
+     */
     public static void close() {
         UniScreen closing = currentScreen;
         if (closing != null) {
@@ -91,7 +108,9 @@ public final class ShopEditorScreen {
         }
     }
 
-    /** Releases subscriptions and widgets without invoking the game backend. */
+    /**
+     * Releases subscriptions and widgets without invoking the game backend.
+     */
     private static void disposeUi() {
         guiOpened = false;
         closeActiveMenu();
@@ -102,7 +121,7 @@ public final class ShopEditorScreen {
         UniScreen closing = currentScreen;
         currentScreen = null;
         if (hierarchyView != null) hierarchyView.setOnTabSwitchRequested(null);
-        // Hidden docking panes are not necessarily children of the mounted root.
+        // Закрытые панели не входят в дерево корня, поэтому освобождаем их явно.
         if (hierarchyView != null) hierarchyView.dispose();
         if (catalogView != null) catalogView.dispose();
         if (categoryView != null) categoryView.dispose();
@@ -112,18 +131,33 @@ public final class ShopEditorScreen {
             closing.onClose(null);
             closing.root().dispose();
         }
-        activeOverlay = null;
+        shell = null;
         hierarchyView = null;
         catalogView = null;
         categoryView = null;
         moneyView = null;
         inspectorView = null;
-        dockingRoot = null;
-        paneRegistry.clear();
     }
 
+    /**
+     * @return слой оверлея редактора для модальных окон и меню или {@code null}, если редактор закрыт
+     */
     public static OverlayLayer getActiveOverlay() {
-        return activeOverlay;
+        return shell != null ? shell.overlay() : null;
+    }
+
+    /**
+     * @return контекст тулкита (команды, тема, оверлей) или {@code null}, если редактор закрыт
+     */
+    public static EditorContext editorContext() {
+        return shell != null ? shell.context() : null;
+    }
+
+    /**
+     * @return каркас открытого редактора или {@code null}
+     */
+    public static EditorShell getShell() {
+        return shell;
     }
 
     public static ShopHierarchyView getHierarchyView() {
@@ -147,34 +181,17 @@ public final class ShopEditorScreen {
     }
 
     public static DockingRoot getDockingRoot() {
-        return dockingRoot;
-    }
-
-    public static Map<String, DockPane> getPaneRegistry() {
-        return java.util.Collections.unmodifiableMap(paneRegistry);
+        return shell != null ? shell.dock() : null;
     }
 
     public static void closeActiveMenu() {
-        if (activeMenu != null) {
-            ContextMenu m = activeMenu;
-            activeMenu = null;
-            lastOpenedMenuId = null;
-            try {
-                m.close();
-            } catch (Exception ignored) {
-            }
-            if (activeOverlay != null) {
-                try {
-                    activeOverlay.removeOverlay(m);
-                } catch (Exception ignored) {
-                }
-            }
-        }
+        ShopEditorMenus.closeActive();
     }
 
     public static void openResetSessionModal() {
-        if (activeOverlay != null) {
-            activeOverlay.addOverlay(new ShopResetSessionModal());
+        OverlayLayer overlay = getActiveOverlay();
+        if (overlay != null) {
+            overlay.addOverlay(new ShopResetSessionModal());
         } else {
             ShopScreenController.openModal(new ShopResetSessionModal());
         }
@@ -196,12 +213,12 @@ public final class ShopEditorScreen {
                         .scaleRange(0.75f, 6.0f)
                         .userScale(1.8f));
 
-        Widget root = buildRoot();
+        Widget root = buildShell().root();
         // Не-continuous политика рисует весь экран в кэш-текстуру. На 26.x бэкенд UniGui не умеет рисовать
         // ванильные предметы в offscreen-цель и молча их пропускает, поэтому там рисуем экран напрямую.
         //? if >=26.1 {
         /*UiRenderPolicy renderPolicy = UiRenderPolicy.continuous();
-        *///?} else {
+         *///?} else {
         UiRenderPolicy renderPolicy = UiRenderPolicy.vsync();
         //?}
         currentScreen =
@@ -213,223 +230,66 @@ public final class ShopEditorScreen {
         return currentScreen;
     }
 
-    private static Widget buildRoot() {
-        StackPanel viewport = new StackPanel();
-        viewport.layout(style -> style.sizePercent(100.0f, 100.0f).overflow(Overflow.HIDDEN));
-
-        // Фоновый слой #202020
-        Box bg = new Box();
-        bg.themeEnabled(false);
-        bg.backgroundVisible(true);
-        bg.background().set(ShopEditorStyles.BG_WORKSPACE);
-        bg.borderVisible(false);
-        bg.layout(style -> style.sizePercent(100.0f, 100.0f));
-        viewport.addChild(bg);
-
-        // Оверлей для модальных окон
-        activeOverlay = new OverlayLayer();
-        activeOverlay.layout(style -> style.sizePercent(100.0f, 100.0f));
-
-        VBox editorRoot = new VBox();
-        editorRoot.spacing(0.0f);
-        editorRoot.layout(style -> style.sizePercent(100.0f, 100.0f));
-
-        // 1. Создание представлений
+    private static EditorShell buildShell() {
         hierarchyView = new ShopHierarchyView();
         catalogView = new ShopCatalogPreviewView();
         categoryView = new ShopCategoryWorkspaceView();
         moneyView = new ShopMoneyWorkspaceView();
-        inspectorView = new ShopInspectorView(activeOverlay);
-
-        // 2. Создание DockingRoot и настройка темы Unity
-        DockingRoot root = new DockingRoot();
-        root.layout(
-                style ->
-                        style.widthPercent(100.0f)
-                                .heightPercent(100.0f)
-                                .flexGrow(1.0f)
-                                .flexShrink(1.0f));
-
-        DockTheme theme = DockTheme.editor();
-        theme.color(DockColor.STRIP_BACKGROUND).set(ShopEditorStyles.BG_WORKSPACE);
-        theme.color(DockColor.STRIP_BORDER).set(ShopEditorStyles.BORDER_DEFAULT);
-        theme.color(DockColor.TAB_BACKGROUND).set(ShopEditorStyles.BG_TAB_INACTIVE);
-        theme.color(DockColor.TAB_HOVER).set(ShopEditorStyles.BG_TAB_ACTIVE);
-        theme.color(DockColor.TAB_SELECTED).set(ShopEditorStyles.BG_TAB_ACTIVE);
-        theme.color(DockColor.TAB_SELECTED_INACTIVE).set(ShopEditorStyles.BG_TAB_INACTIVE);
-        theme.color(DockColor.TAB_ACCENT).set(ShopEditorStyles.TAB_ACCENT);
-        theme.color(DockColor.TAB_ACCENT_INACTIVE).set(ShopEditorStyles.TAB_ACCENT);
-        theme.color(DockColor.TAB_TEXT).set(ShopEditorStyles.TEXT_PRIMARY);
-        theme.color(DockColor.TAB_TEXT_MUTED).set(ShopEditorStyles.TEXT_MUTED);
-        theme.color(DockColor.CONTENT_BACKGROUND).set(ShopEditorStyles.BG_WINDOW);
-        theme.color(DockColor.PANE_BORDER).set(ShopEditorStyles.BORDER_DEFAULT);
-        theme.color(DockColor.SPLIT).set(ShopEditorStyles.BORDER_DEFAULT);
-        theme.color(DockColor.SPLIT_HOVER).set(ShopEditorStyles.SELECTION_BLUE);
-        theme.color(DockColor.SPLIT_PRESSED).set(ShopEditorStyles.SELECTION_BLUE);
-        theme.splitStyle(DockingRoot.SplitHandleStyle.SEAM);
-        theme.splitThickness(3.0f);
-        theme.tabHeight(22.0f);
-
-        root.theme(theme);
-        root.tabHeight(22.0f);
-        root.splitHandleThickness(3.0f);
-        root.splitHandleStyle(DockingRoot.SplitHandleStyle.SEAM);
-        root.tearOffOnDragOut(false);
-
-        // Регистрация панелей
-        DockPane hierarchyPane =
-                DockPane.tool("hierarchy", "Hierarchy", hierarchyView)
-                        .icon(UnityIcons.HIERARCHY_TAB_ICON);
-        DockPane catalogPane =
-                DockPane.document("catalog", "Catalog", catalogView)
-                        .icon(UnityIcons.SCENE_TAB_ICON);
-        DockPane categoryPane =
-                DockPane.document("category", "Category", categoryView)
-                        .icon(UnityIcons.GAME_TAB_ICON);
-        DockPane moneyPane =
-                DockPane.document("money", "Money", moneyView).icon(UnityIcons.CONSOLE_TAB_ICON);
-        DockPane inspectorPane =
-                DockPane.tool("inspector", "Inspector", inspectorView)
-                        .icon(UnityIcons.INSPECTOR_TAB_ICON);
-
-        dockingRoot = root;
-        paneRegistry.clear();
-        paneRegistry.put("hierarchy", hierarchyPane);
-        paneRegistry.put("catalog", catalogPane);
-        paneRegistry.put("category", categoryPane);
-        paneRegistry.put("money", moneyPane);
-        paneRegistry.put("inspector", inspectorPane);
-
-        dockingRoot.restoreLayout(buildDefaultLayoutSnapshot(), paneRegistry);
-
-        // Связывание Hierarchy с переключением вкладок в центре
-        hierarchyView.setOnTabSwitchRequested(
-                tabId -> {
-                    if (dockingRoot != null && dockingRoot.findPane(tabId) != null) {
-                        dockingRoot.selectPane(tabId);
-                    }
-                });
-
-        // 3. Верхний тулбар Unity
-        editorRoot.addChild(buildTopToolbar());
-        editorRoot.addChild(ShopEditorStyles.separatorLine());
-
-        // 4. Область докинга
-        editorRoot.addChild(dockingRoot);
-
-        activeOverlay.content(editorRoot);
-        viewport.addChild(activeOverlay);
-
-        return viewport;
-    }
-
-    public static DockLayoutSnapshot buildDefaultLayoutSnapshot() {
-        DockLayoutSnapshot.Node centerDocs =
-                new DockLayoutSnapshot.Node(
-                        DockNode.Kind.LEAF,
-                        null,
-                        1.0f,
-                        List.of("catalog", "category", "money"),
-                        "catalog",
-                        null,
-                        null);
-        DockLayoutSnapshot.Node inspectorLeaf =
-                new DockLayoutSnapshot.Node(
-                        DockNode.Kind.LEAF,
-                        null,
-                        1.0f,
-                        List.of("inspector"),
-                        "inspector",
-                        null,
-                        null);
-        DockLayoutSnapshot.Node centerRightSplit =
-                new DockLayoutSnapshot.Node(
-                        DockNode.Kind.SPLIT,
-                        DockSplitOrientation.HORIZONTAL,
-                        0.75f,
-                        List.of(),
-                        "",
-                        centerDocs,
-                        inspectorLeaf);
-        DockLayoutSnapshot.Node hierarchyLeaf =
-                new DockLayoutSnapshot.Node(
-                        DockNode.Kind.LEAF,
-                        null,
-                        1.0f,
-                        List.of("hierarchy"),
-                        "hierarchy",
-                        null,
-                        null);
-        DockLayoutSnapshot.Node rootNode =
-                new DockLayoutSnapshot.Node(
-                        DockNode.Kind.SPLIT,
-                        DockSplitOrientation.HORIZONTAL,
-                        0.20f,
-                        List.of(),
-                        "",
-                        hierarchyLeaf,
-                        centerRightSplit);
-        return new DockLayoutSnapshot(rootNode, "catalog");
-    }
-
-    private static HBox buildTopToolbar() {
-        HBox toolbar = new HBox();
-        toolbar.spacing(8.0f);
-        toolbar.layout(
-                style ->
-                        style.widthPercent(100.0f)
-                                .height(24.0f)
-                                .padding(6.0f, 0.0f, 6.0f, 0.0f)
-                                .alignItems(Align.CENTER)
-                                .flexGrow(0.0f)
-                                .flexShrink(0.0f));
-
-        // Иконка куба Unity / лого магазина
-        CanvasWidget cubeIcon = new CanvasWidget();
-        cubeIcon.layout(style -> style.size(16.0f, 16.0f).flexNone());
-        cubeIcon.onDraw(
-                context -> {
-                    UnityIcons.drawProjectSceneCube(
-                            new dev.sixik.unigui.api.render.DrawScope(
-                                    context, cubeIcon.transform(), cubeIcon.layoutBounds()),
-                            cubeIcon.layoutBounds().x(),
-                            cubeIcon.layoutBounds().y(),
-                            16.0f);
-                });
-        toolbar.addChild(cubeIcon);
-
-        // Кнопка меню File
-        Button fileBtn = new Button(I18n.get("shop.ui.editor.menu.file"));
-        styleToolbarMenuButton(fileBtn);
-        fileBtn.layout(style -> style.height(20.0f).flexNone());
-        fileBtn.onClick(e -> openFileMenu(fileBtn));
-        toolbar.addChild(fileBtn);
-
-        // Кнопка меню Window
-        Button windowBtn = new Button(I18n.get("shop.ui.editor.menu.window"));
-        styleToolbarMenuButton(windowBtn);
-        windowBtn.layout(style -> style.height(20.0f).flexNone());
-        windowBtn.onClick(e -> openWindowMenu(windowBtn));
-        toolbar.addChild(windowBtn);
-
-        // Разделитель между меню и заголовком
-        Box menuDivider = new Box();
-        menuDivider.themeEnabled(false);
-        menuDivider.backgroundVisible(true);
-        menuDivider.background().set(ShopEditorStyles.BORDER_DEFAULT);
-        menuDivider.borderVisible(false);
-        menuDivider.layout(style -> style.width(1.0f).height(14.0f).margin(2.0f, 0.0f).flexNone());
-        toolbar.addChild(menuDivider);
+        inspectorView = new ShopInspectorView(null);
 
         ShopInstance shop = ShopEditorState.get().getDraftShop();
-        String shopIdStr = shop != null && shop.getId() != null ? shop.getId().toString() : I18n.get("shop.ui.editor.shop_fallback");
-        Label titleLbl = new Label(I18n.get("shop.ui.editor.title", shopIdStr));
-        titleLbl.color().set(ShopEditorStyles.TEXT_BOLD);
-        toolbar.addChild(titleLbl);
+        String shopIdStr =
+                shop != null && shop.getId() != null
+                        ? shop.getId().toString()
+                        : I18n.get("shop.ui.editor.shop_fallback");
 
         Label changesBadge = new Label("");
-        changesBadge.color().set(ShopEditorStyles.WARNING_YELLOW);
-        toolbar.addChild(changesBadge);
+        changesBadge.color(EditorStyles.WARNING_YELLOW);
+        changesBadge.layout(style -> style.height(20.0f).flexShrink(0.0f));
+
+        shell =
+                EditorShell.builder()
+                        .theme(new LocalizedTheme(EditorTheme.dark()))
+                        .title(I18n.get("shop.ui.editor.title", shopIdStr))
+                        .menus(I18n.get("shop.ui.editor.menu.file"), WINDOW_MENU)
+                        .panel(panel(HIERARCHY, "Hierarchy", PanelSlot.LEFT, 0.20f, EditorIcons.HIERARCHY, hierarchyView))
+                        .panel(panel(CATALOG, "Catalog", PanelSlot.CENTER, 0.5f, EditorIcons.VIEWPORT, catalogView))
+                        .panel(panel(CATEGORY, "Category", PanelSlot.CENTER, 0.5f, ShopEditorIcons.CATEGORY, categoryView))
+                        .panel(panel(MONEY, "Money", PanelSlot.CENTER, 0.5f, ShopEditorIcons.COIN, moneyView))
+                        .panel(panel(INSPECTOR, "Inspector", PanelSlot.RIGHT, 0.25f, EditorIcons.INSPECTOR, inspectorView))
+                        .layout(
+                                EditorLayout.named(DEFAULT_LAYOUT)
+                                        .left(0.20f, HIERARCHY)
+                                        .right(0.25f, INSPECTOR)
+                                        .center(CATALOG, CATEGORY, MONEY)
+                                        .active(CATALOG)
+                                        .build())
+                        .command(fileCommand("file.send_changes", I18n.get("shop.ui.tool_panel.button.send_changes"), 0, "Ctrl+S",
+                                () -> ShopEditorState.get().sendChanges()))
+                        .command(fileCommand("file.reset_session", I18n.get("shop.ui.tool_panel.button.reset_session"), 1, null,
+                                ShopEditorScreen::openResetSessionModal))
+                        .command(fileCommand("file.close", I18n.get("shop.ui.common.close"), 100, null,
+                                ShopEditorScreen::closeEditor))
+                        .command(
+                                EditorCommand.builder("window.layout.default")
+                                        .title("Restore Default Layout")
+                                        .menu(WINDOW_MENU)
+                                        .order(1000)
+                                        .action(ctx -> restoreDefaultLayout())
+                                        .build())
+                        .menuBarLeading(s -> ShopEditorIcons.iconWidget(EditorIcons.LOGO, 14.0f, EditorStyles.TAB_ACCENT))
+                        .menuBarTrailing(s -> changesBadge)
+                        .toolbar(ToolbarSection.LEFT, s -> createButton())
+                        .toolbar(ToolbarSection.RIGHT, s -> toolbarButton(s, "file.reset_session", EditorIcons.UNDO, ToolButton.Variant.SOLID))
+                        .toolbar(ToolbarSection.RIGHT, s -> toolbarButton(s, "file.send_changes", EditorIcons.EXPORT, ToolButton.Variant.ACCENT))
+                        .toolbar(ToolbarSection.RIGHT, s -> toolbarButton(s, "file.close", EditorIcons.CLOSE, ToolButton.Variant.SOLID))
+                        .build();
+
+        // Панели не отрываются в плавающие окна: на 26.x плавающие окна рисуются через offscreen-цель,
+        // где ванильные предметы не видны.
+        shell.dock().tearOffOnDragOut(false);
+
+        hierarchyView.setOnTabSwitchRequested(ShopEditorScreen::restoreOrFocusPane);
 
         toolbarSubscription =
                 ShopEditorState.get()
@@ -438,162 +298,93 @@ public final class ShopEditorScreen {
                                     int changes = ShopEditorState.get().getChangeCount();
                                     if (changes > 0) {
                                         changesBadge.text(
-                                                changes > 1 ? I18n.get("shop.ui.editor.changes.many", String.valueOf(changes)) : I18n.get("shop.ui.editor.changes.one", String.valueOf(changes)));
+                                                changes > 1
+                                                        ? I18n.get("shop.ui.editor.changes.many", String.valueOf(changes))
+                                                        : I18n.get("shop.ui.editor.changes.one", String.valueOf(changes)));
                                     } else {
                                         changesBadge.text("");
                                     }
                                 });
-
-        // Распорка по центру
-        Box spacer = new Box();
-        spacer.layout(s -> s.expand());
-        toolbar.addChild(spacer);
-
-        // Кнопка Reset Session
-        Button resetBtn = new Button(I18n.get("shop.ui.tool_panel.button.reset_session"));
-        ShopEditorStyles.styleButton(resetBtn);
-        resetBtn.layout(style -> style.height(20.0f).flexNone());
-        resetBtn.onClick(e -> openResetSessionModal());
-        toolbar.addChild(resetBtn);
-
-        // Кнопка Send Changes (обычный цвет текста)
-        Button sendChangesBtn = new Button(I18n.get("shop.ui.tool_panel.button.send_changes"));
-        ShopEditorStyles.styleButton(sendChangesBtn);
-        sendChangesBtn.textColor().set(ShopEditorStyles.TEXT_PRIMARY);
-        sendChangesBtn.layout(style -> style.height(20.0f).flexNone());
-        sendChangesBtn.onClick(e -> ShopEditorState.get().sendChanges());
-        toolbar.addChild(sendChangesBtn);
-
-        // Кнопка Close
-        Button closeBtn = new Button(I18n.get("shop.ui.common.close"));
-        ShopEditorStyles.styleButton(closeBtn);
-        closeBtn.layout(style -> style.height(20.0f).flexNone());
-        closeBtn.onClick(e -> closeEditor());
-        toolbar.addChild(closeBtn);
-
-        return toolbar;
+        return shell;
     }
 
-    private static void styleToolbarMenuButton(Button button) {
-        ShopEditorStyles.styleButton(button);
-        button.borderVisible(false);
-        button.background().set(ShopEditorStyles.BG_WORKSPACE);
-        button.textColor().set(ShopEditorStyles.TEXT_PRIMARY);
+    private static EditorPanel panel(
+            String id, String title, PanelSlot slot, float share, UiIcon icon, Widget content) {
+        return new EditorPanel() {
+            @Override
+            public String id() {
+                return id;
+            }
+
+            @Override
+            public String title() {
+                return title;
+            }
+
+            @Override
+            public Widget create(EditorContext context) {
+                return content;
+            }
+
+            @Override
+            public UiIcon icon() {
+                return icon;
+            }
+
+            @Override
+            public PanelSlot slot() {
+                return slot;
+            }
+
+            @Override
+            public float share() {
+                return share;
+            }
+        };
     }
 
-    private static void openFileMenu(Button anchor) {
-        if (activeMenu != null && lastOpenedMenuId == MenuId.FILE && activeMenu.opened()) {
-            closeActiveMenu();
-            return;
-        }
-        closeActiveMenu();
-
-        float menuWidth = 160.0f;
-        ContextMenu menu = new ContextMenu();
-        ShopEditorStyles.styleContextMenu(menu);
-
-        ShopEditorStyles.addContextMenuItem(
-                menu,
-                "Reset Session",
-                true,
-                menuWidth,
-                () -> {
-                    closeActiveMenu();
-                    openResetSessionModal();
-                });
-
-        ShopEditorStyles.addContextMenuItem(
-                menu,
-                "Send Changes",
-                true,
-                menuWidth,
-                () -> {
-                    closeActiveMenu();
-                    ShopEditorState.get().sendChanges();
-                });
-
-        ShopEditorStyles.addContextMenuSeparator(menu, menuWidth);
-
-        ShopEditorStyles.addContextMenuItem(
-                menu,
-                "Close",
-                true,
-                menuWidth,
-                () -> {
-                    closeActiveMenu();
-                    closeEditor();
-                });
-
-        float rootX = getRootX(anchor);
-        float rootY = getRootY(anchor) + anchor.layoutBounds().height() + 2.0f;
-        menu.openAt(rootX, rootY);
-        if (activeOverlay != null) {
-            activeOverlay.addOverlay(menu);
-        }
-        activeMenu = menu;
-        lastOpenedMenuId = MenuId.FILE;
+    private static EditorCommand fileCommand(
+            String id, String title, int order, String shortcut, Runnable action) {
+        EditorCommand.Builder builder =
+                EditorCommand.builder(id)
+                        .title(title)
+                        .menu(I18n.get("shop.ui.editor.menu.file"))
+                        .order(order)
+                        .action(ctx -> action.run());
+        if (shortcut != null) builder.shortcut(shortcut);
+        return builder.build();
     }
 
-    private static void openWindowMenu(Button anchor) {
-        if (activeMenu != null && lastOpenedMenuId == MenuId.WINDOW && activeMenu.opened()) {
-            closeActiveMenu();
-            return;
-        }
-        closeActiveMenu();
-
-        float menuWidth = 190.0f;
-        ContextMenu menu = new ContextMenu();
-        ShopEditorStyles.styleContextMenu(menu);
-
-        addWindowMenuItem(menu, "Hierarchy", "hierarchy", menuWidth);
-        addWindowMenuItem(menu, "Catalog", "catalog", menuWidth);
-        addWindowMenuItem(menu, "Category", "category", menuWidth);
-        addWindowMenuItem(menu, "Money", "money", menuWidth);
-        addWindowMenuItem(menu, "Inspector", "inspector", menuWidth);
-
-        ShopEditorStyles.addContextMenuSeparator(menu, menuWidth);
-
-        ShopEditorStyles.addContextMenuItem(
-                menu,
-                "Restore Default Layout",
-                true,
-                menuWidth,
-                () -> {
-                    closeActiveMenu();
-                    restoreDefaultLayout();
-                });
-
-        float rootX = getRootX(anchor);
-        float rootY = getRootY(anchor) + anchor.layoutBounds().height() + 2.0f;
-        menu.openAt(rootX, rootY);
-        if (activeOverlay != null) {
-            activeOverlay.addOverlay(menu);
-        }
-        activeMenu = menu;
-        lastOpenedMenuId = MenuId.WINDOW;
+    private static ToolButton toolbarButton(
+            EditorShell owner, String commandId, UiIcon icon, ToolButton.Variant variant) {
+        EditorCommand command = owner.context().commands().find(commandId).orElseThrow();
+        ToolButton button = new ToolButton(icon, command.title(), variant);
+        button.id("toolbar." + commandId);
+        button.onClick(e -> command.run(owner.context()));
+        return button;
     }
 
-    private static void addWindowMenuItem(
-            ContextMenu menu, String title, String paneId, float menuWidth) {
-        boolean isOpen = dockingRoot != null && dockingRoot.findPane(paneId) != null;
-        ShopEditorStyles.addToggleContextMenuItem(
-                menu,
-                title,
-                isOpen,
-                true,
-                menuWidth,
-                () -> {
-                    closeActiveMenu();
-                    togglePane(paneId);
-                });
+    /**
+     * Кнопка «+» панели инструментов: создание товара, категории или валюты.
+     */
+    private static ToolButton createButton() {
+        ToolButton button = new ToolButton(EditorIcons.PLUS, "Create", ToolButton.Variant.GHOST);
+        button.id("toolbar.create");
+        button.onClick(
+                e ->
+                        ShopEditorMenus.open(
+                                button.layoutBounds().x(),
+                                button.layoutBounds().y() + button.layoutBounds().height() + 2.0f,
+                                ShopHierarchyView.createEntries(null)));
+        return button;
     }
 
     public static void togglePane(String paneId) {
-        if (dockingRoot == null) return;
-        if (dockingRoot.findPane(paneId) != null) {
-            dockingRoot.manager().closePane(paneId);
+        if (shell == null) return;
+        if (shell.isOpen(paneId)) {
+            shell.closePanel(paneId);
         } else {
-            restoreOrFocusPane(paneId);
+            shell.openPanel(paneId);
         }
     }
 
@@ -603,12 +394,12 @@ public final class ShopEditorScreen {
 
         String tabId = null;
         if (target instanceof ShopOffer) {
-            tabId = "catalog";
+            tabId = CATALOG;
         } else if (target instanceof CatalogComponent) {
-            tabId = "category";
+            tabId = CATEGORY;
         } else if (target instanceof dev.sixik.sdmshop2.libs.sdmeconomy.ICurrency
                 || target instanceof dev.sixik.sdmshop2.libs.sdmeconomy.CurrencyDraft) {
-            tabId = "money";
+            tabId = MONEY;
         }
 
         if (tabId != null) {
@@ -624,89 +415,86 @@ public final class ShopEditorScreen {
         }
     }
 
+    /**
+     * Открывает панель в её области или выбирает её вкладку, если она уже открыта.
+     */
     public static void restoreOrFocusPane(String paneId) {
-        if (dockingRoot == null) return;
-        DockPane pane = paneRegistry.get(paneId);
-        if (pane == null) return;
-
-        if (dockingRoot.findPane(paneId) != null) {
-            dockingRoot.selectPane(paneId);
-            return;
-        }
-
+        if (shell == null || !PANEL_IDS.contains(paneId)) return;
         try {
-            switch (paneId) {
-                case "hierarchy" -> {
-                    String centerId = findAnyOpenPane("catalog", "category", "money", "inspector");
-                    if (centerId != null) {
-                        dockingRoot.splitPane(centerId, DockArea.LEFT, pane, 0.20f);
-                    } else {
-                        dockingRoot.addPane(pane);
-                    }
-                }
-                case "inspector" -> {
-                    String centerId = findAnyOpenPane("catalog", "category", "money", "hierarchy");
-                    if (centerId != null) {
-                        dockingRoot.splitPane(centerId, DockArea.RIGHT, pane, 0.25f);
-                    } else {
-                        dockingRoot.addPane(pane);
-                    }
-                }
-                case "catalog", "category", "money" -> {
-                    String existingDoc = findAnyOpenPane("catalog", "category", "money");
-                    if (existingDoc != null) {
-                        dockingRoot.tabPane(existingDoc, pane);
-                    } else if (dockingRoot.findPane("hierarchy") != null) {
-                        dockingRoot.splitPane("hierarchy", DockArea.RIGHT, pane, 0.75f);
-                    } else if (dockingRoot.findPane("inspector") != null) {
-                        dockingRoot.splitPane("inspector", DockArea.LEFT, pane, 0.75f);
-                    } else {
-                        dockingRoot.addPane(pane);
-                    }
-                }
-                default -> dockingRoot.addPane(pane);
-            }
-        } catch (Exception e) {
+            shell.openPanel(paneId);
+        } catch (RuntimeException e) {
             restoreDefaultLayout();
         }
-        dockingRoot.selectPane(paneId);
-    }
-
-    private static String findAnyOpenPane(String... candidateIds) {
-        if (dockingRoot == null) return null;
-        for (String id : candidateIds) {
-            if (dockingRoot.findPane(id) != null) {
-                return id;
-            }
-        }
-        return null;
     }
 
     public static void restoreDefaultLayout() {
-        if (dockingRoot != null && !paneRegistry.isEmpty()) {
-            dockingRoot.restoreLayout(buildDefaultLayoutSnapshot(), paneRegistry);
-        }
+        if (shell != null) shell.applyLayout(DEFAULT_LAYOUT);
     }
 
-    private static float getRootX(Widget widget) {
-        float x = 0.0f;
-        Widget cur = widget;
-        while (cur != null) {
-            if (cur instanceof OverlayLayer) break;
-            x += cur.layoutBounds().x();
-            cur = cur.parent();
+    /**
+     * Тема каркаса по умолчанию с переводом подписи меню Window: имя этого меню каркас задаёт сам.
+     */
+    private record LocalizedTheme(EditorTheme delegate) implements EditorTheme {
+        @Override
+        public MutableColor workspaceBackground() {
+            return delegate.workspaceBackground();
         }
-        return x;
-    }
 
-    private static float getRootY(Widget widget) {
-        float y = 0.0f;
-        Widget cur = widget;
-        while (cur != null) {
-            if (cur instanceof OverlayLayer) break;
-            y += cur.layoutBounds().y();
-            cur = cur.parent();
+        @Override
+        public void styleDock(DockingRoot dock) {
+            delegate.styleDock(dock);
         }
-        return y;
+
+        @Override
+        public Widget separator() {
+            return delegate.separator();
+        }
+
+        @Override
+        public Button menuButton(String text) {
+            return delegate.menuButton(
+                    WINDOW_MENU.equals(text) ? I18n.get("shop.ui.editor.menu.window") : text);
+        }
+
+        @Override
+        public Widget title(String text) {
+            return delegate.title(text);
+        }
+
+        @Override
+        public float menuBarHeight() {
+            return delegate.menuBarHeight();
+        }
+
+        @Override
+        public float toolbarHeight() {
+            return delegate.toolbarHeight();
+        }
+
+        @Override
+        public float statusBarHeight() {
+            return delegate.statusBarHeight();
+        }
+
+        @Override
+        public float menuWidth() {
+            return delegate.menuWidth();
+        }
+
+        @Override
+        public void styleMenu(ContextMenu menu) {
+            delegate.styleMenu(menu);
+        }
+
+        @Override
+        public void addMenuItem(
+                ContextMenu menu, String text, String shortcut, boolean enabled, float width, Runnable action) {
+            delegate.addMenuItem(menu, text, shortcut, enabled, width, action);
+        }
+
+        @Override
+        public void addMenuSeparator(ContextMenu menu, float width) {
+            delegate.addMenuSeparator(menu, width);
+        }
     }
 }
