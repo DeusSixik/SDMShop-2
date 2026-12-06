@@ -10,8 +10,6 @@ import dev.ftb.mods.ftbquests.quest.reward.RewardType;
 import dev.sixik.sdmshop2.libs.sdmeconomy.IExternalCurrency;
 import dev.sixik.sdmshop2.libs.sdmeconomy.SDMEconomyServiceClient;
 import dev.sixik.sdmshop2.libs.sdmeconomy.icons.CurrencyIcon;
-import net.fabricmc.api.EnvType;
-import net.fabricmc.api.Environment;
 import net.minecraft.ChatFormatting;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.FriendlyByteBuf;
@@ -88,7 +86,6 @@ public class SDMEconomyCurrencyReward extends Reward {
     }
 
     @Override
-    @Environment(EnvType.CLIENT)
     public void fillConfigGroup(ConfigGroup config) {
         super.fillConfigGroup(config);
         SDMEconomyFTBQuestCurrencyClientSupport.writeCurrencyConfig(config, currencyId, value -> currencyId = value);
@@ -116,7 +113,6 @@ public class SDMEconomyCurrencyReward extends Reward {
     }
 
     @Override
-    @Environment(EnvType.CLIENT)
     public Component getAltTitle() {
         Component currencyName = SDMEconomyFTBQuestCurrencyClientSupport.clientCurrencyDisplayName(currencyId);
         if (randomBonus > 0) {
@@ -137,13 +133,11 @@ public class SDMEconomyCurrencyReward extends Reward {
     }
 
     @Override
-    @Environment(EnvType.CLIENT)
     public Icon getAltIcon() {
         return SDMEconomyFTBQuestCurrencyClientSupport.clientCurrencyIcon(currencyId);
     }
 
     @Override
-    @Environment(EnvType.CLIENT)
     public String getButtonText() {
         if (randomBonus > 0) {
             return SDMEconomyFTBQuestCurrencyClientSupport.formatClientAmount(currencyId, value)

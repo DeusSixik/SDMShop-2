@@ -1,5 +1,7 @@
 package dev.sixik.sdmshop2.libs.shop.components.promo.conditions;
 
+import dev.sixik.sdmshop2.utils.McCompat;
+
 import dev.sixik.sdmshop2.libs.shop.components.api.IComponentType;
 import dev.sixik.sdmshop2.libs.shop.components.api.PromoComponent;
 import dev.sixik.sdmshop2.libs.shop.components.api.annotation.ComponentConfig;
@@ -63,7 +65,7 @@ public class PromoTimeComponent extends PromoComponent {
             }
             case DAY_TIME -> {
                 ServerLevel overworld = server.getLevel(Level.OVERWORLD);
-                if (overworld != null) currentTime = overworld.getDayTime() % 24000;
+                if (overworld != null) currentTime = McCompat.dayTime(overworld) % 24000;
             }
         }
 

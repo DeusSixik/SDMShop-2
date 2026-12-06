@@ -1,6 +1,6 @@
 package dev.sixik.sdmshop2.libs.sdmeconomy;
 
-import dev.architectury.platform.Platform;
+import dev.sixik.sdmshop2.libs.platform.loader.PlatformHooks;
 import dev.sixik.sdmshop2.SDMShop2;
 
 public final class SDMEconomyIntegrations {
@@ -9,7 +9,7 @@ public final class SDMEconomyIntegrations {
     }
 
     public static void init() {
-        if (Platform.isModLoaded("ftbquests")) {
+        if (PlatformHooks.get().isModLoaded("ftbquests")) {
             initFTBQuests();
         }
     }

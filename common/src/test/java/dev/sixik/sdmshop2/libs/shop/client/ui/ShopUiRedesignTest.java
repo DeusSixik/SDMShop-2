@@ -1,5 +1,6 @@
 package dev.sixik.sdmshop2.libs.shop.client.ui;
 
+import dev.sixik.sdmshop2.utils.Ids;
 import static org.junit.jupiter.api.Assertions.*;
 
 import dev.sixik.sdmshop2.libs.shop.base.ShopInstance;
@@ -225,7 +226,7 @@ class ShopUiRedesignTest {
         ShopInstance prev = SDMShopClient.Shop;
         try {
             ShopInstance shop =
-                    ShopInstance.createManager(new ResourceLocation("sdm", "sidebar_bounds"), true);
+                    ShopInstance.createManager(Ids.of("sdm", "sidebar_bounds"), true);
             for (int i = 0; i < 15; i++) {
                 shop.getCategories()
                         .addCategory(

@@ -1,5 +1,6 @@
 package dev.sixik.sdmshop2.libs.shop.client.ui.api;
 
+import dev.sixik.sdmshop2.utils.Ids;
 import dev.sixik.sdmshop2.libs.sdmeconomy.ICurrency;
 import dev.sixik.sdmshop2.libs.sdmeconomy.SDMEconomyServiceClient;
 import dev.sixik.sdmshop2.libs.shop.base.ShopOffer;
@@ -196,7 +197,7 @@ public final class ShopPurchasePolicy {
             return ShopItemHelper.countItem(player.getInventory(), cost.itemIcon(), true, true);
         }
         ICurrency defaultCur =
-                SDMEconomyServiceClient.getCurrency(new ResourceLocation("sdm", "coin"));
+                SDMEconomyServiceClient.getCurrency(Ids.of("sdm", "coin"));
         if (defaultCur != null) {
             java.math.BigDecimal bal = SDMEconomyServiceClient.getBalance(defaultCur, player);
             return bal != null ? bal.doubleValue() : 0.0;

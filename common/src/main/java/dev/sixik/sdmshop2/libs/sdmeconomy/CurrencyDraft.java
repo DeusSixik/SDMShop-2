@@ -1,5 +1,6 @@
 package dev.sixik.sdmshop2.libs.sdmeconomy;
 
+import dev.sixik.sdmshop2.utils.ItemStacks;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import dev.sixik.sdmshop2.libs.sdmeconomy.custom_currency.ExternalItemCurrency;
@@ -117,7 +118,7 @@ public record CurrencyDraft(
         buf.writeEnum(kind);
         buf.writeUtf(displayName);
         buf.writeUtf(iconText);
-        buf.writeItem(itemStack);
+        ItemStacks.write(buf, itemStack);
         buf.writeBoolean(iconTexture != null);
         if (iconTexture != null) {
             buf.writeResourceLocation(iconTexture);
@@ -129,7 +130,7 @@ public record CurrencyDraft(
         Kind kind = buf.readEnum(Kind.class);
         String displayName = buf.readUtf();
         String iconText = buf.readUtf();
-        ItemStack itemStack = buf.readItem();
+        ItemStack itemStack = ItemStacks.read(buf);
         ResourceLocation iconTexture = buf.readBoolean() ? buf.readResourceLocation() : null;
         return new CurrencyDraft(id, kind, displayName, iconText, itemStack, iconTexture);
     }

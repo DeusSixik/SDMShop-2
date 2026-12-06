@@ -26,6 +26,21 @@ public class JsonGenericRepository<K, V> implements Repository<K, V> {
     private static final Logger LOGGER = LoggerFactory.getLogger(JsonGenericRepository.class);
     private final Gson gson = new GsonBuilder().setPrettyPrinting().create();
 
+    /**
+     * Блокировки записи по хешу пути. Одну сущность сохраняют и поток сервера (выгрузка игрока), и
+     * {@code ioExecutor} (асинхронное сохранение после изменения), а временный файл у них общий:
+     * без блокировки один поток переносит чужой {@code .tmp}, второй падает на переносе, а на диске
+     * может остаться более старое состояние. Под блокировкой второй писатель сериализует уже
+     * актуальную сущность.
+     */
+    private static final Object[] WRITE_LOCKS = new Object[64];
+
+    static {
+        for (int i = 0; i < WRITE_LOCKS.length; i++) {
+            WRITE_LOCKS[i] = new Object();
+        }
+    }
+
     private final Path collectionDirectory;
 
     private final Function<K, String> keyToString;
@@ -114,22 +129,28 @@ public class JsonGenericRepository<K, V> implements Repository<K, V> {
     @Override
     public void save(K id, V entity) {
         Path path = getFilePath(id);
-        try {
-            if (path.getParent() != null && !Files.exists(path.getParent())) {
-                Files.createDirectories(path.getParent());
-            }
-
-            final Path tmpPath = path.resolveSibling(path.getFileName() + ".tmp");
-            try (Writer writer = Files.newBufferedWriter(tmpPath)) {
-                gson.toJson(serializer.apply(entity), writer);
-            }
+        final Path tmpPath = path.resolveSibling(path.getFileName() + ".tmp");
+        synchronized (WRITE_LOCKS[Math.floorMod(path.toAbsolutePath().normalize().hashCode(), WRITE_LOCKS.length)]) {
             try {
-                Files.move(tmpPath, path, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
-            } catch (AtomicMoveNotSupportedException ignored) {
-                Files.move(tmpPath, path, StandardCopyOption.REPLACE_EXISTING);
+                if (path.getParent() != null && !Files.exists(path.getParent())) {
+                    Files.createDirectories(path.getParent());
+                }
+
+                try (Writer writer = Files.newBufferedWriter(tmpPath)) {
+                    gson.toJson(serializer.apply(entity), writer);
+                }
+                try {
+                    Files.move(tmpPath, path, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
+                } catch (AtomicMoveNotSupportedException ignored) {
+                    Files.move(tmpPath, path, StandardCopyOption.REPLACE_EXISTING);
+                }
+            } catch (Exception e) {
+                LOGGER.error("Failed to save entity to JSON: {}", path, e);
+                try {
+                    Files.deleteIfExists(tmpPath);
+                } catch (IOException ignored) {
+                }
             }
-        } catch (Exception e) {
-            LOGGER.error("Failed to save entity to JSON: {}", path, e);
         }
     }
 

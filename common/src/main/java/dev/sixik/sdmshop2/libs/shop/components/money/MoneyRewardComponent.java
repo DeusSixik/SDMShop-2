@@ -1,5 +1,6 @@
 package dev.sixik.sdmshop2.libs.shop.components.money;
 
+import dev.sixik.sdmshop2.utils.Ids;
 import dev.sixik.sdmshop2.libs.sdmeconomy.*;
 import dev.sixik.sdmshop2.libs.shop.client.ui.api.ShopOfferPresentation;
 import dev.sixik.sdmshop2.libs.shop.client.ui.widgets.ShopCurrencyWidgets;
@@ -16,8 +17,6 @@ import dev.sixik.unigui.api.widget.Widget;
 
 import lombok.Getter;
 
-import net.fabricmc.api.EnvType;
-import net.fabricmc.api.Environment;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerPlayer;
 
@@ -70,7 +69,7 @@ public class MoneyRewardComponent extends RewardComponent {
         }
 
         SDMEconomyService.getInstance()
-                .getAccount(player.getGameProfile().getId())
+                .getAccount(player.getUUID())
                 .modify(MoneyCostComponent.storedCurrency(moneyId), value);
     }
 
@@ -80,7 +79,6 @@ public class MoneyRewardComponent extends RewardComponent {
     }
 
     @Override
-    @Environment(EnvType.CLIENT)
     public @Nullable Widget createRender() {
         return ShopRenderWidgets.cost(
                 ShopCurrencyWidgets.icon(moneyId), ShopOfferPresentation.formatAmount(amount));
@@ -88,7 +86,7 @@ public class MoneyRewardComponent extends RewardComponent {
 
     private static class Type extends SerializedComponentType<MoneyRewardComponent> {
 
-        private static final ResourceLocation ID = new ResourceLocation("sdm", "reward_money");
+        private static final ResourceLocation ID = Ids.of("sdm", "reward_money");
         private static final ComponentSerializer<MoneyRewardComponent> SERIALIZER =
                 ComponentSerializer.<MoneyRewardComponent>create()
                         .addRequired(

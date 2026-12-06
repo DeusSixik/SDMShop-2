@@ -1,5 +1,6 @@
 package dev.sixik.sdmshop2.libs.shop.client.ui.editor.preset;
 
+import dev.sixik.sdmshop2.utils.Ids;
 import com.google.gson.JsonObject;
 
 import dev.sixik.sdmshop2.libs.sdmeconomy.SDMEconomyServiceClient;
@@ -87,7 +88,7 @@ public final class ShopOfferPresetManager {
 
     private static ResourceLocation getPrimaryCurrencyId() {
         return SDMEconomyServiceClient.getAllCurrencies().isEmpty()
-                ? new ResourceLocation("sdm", "coin")
+                ? Ids.of("sdm", "coin")
                 : SDMEconomyServiceClient.getAllCurrencies().values().iterator().next().getId();
     }
 

@@ -90,14 +90,15 @@ public class ShopCatalogPreviewView extends LinearBox {
         addChild(ShopEditorStyles.separatorLine());
 
         // Сетка предложений
+        // Адаптивная сетка: столбцов столько, сколько карточек минимальной ширины влезает.
         itemsGrid.columns(3);
+        itemsGrid.minColumnWidth(ShopTheme.GRID_CARD_MIN_WIDTH);
+        itemsGrid.maxColumns(ShopTheme.GRID_MAX_COLUMNS);
         itemsGrid.horizontalSpacing(8.0f);
         itemsGrid.verticalSpacing(8.0f);
         itemsGrid.layout(
                 style ->
-                        style.gridTemplateColumns(
-                                        GridTrack.fr(1.0f), GridTrack.fr(1.0f), GridTrack.fr(1.0f))
-                                .alignContent(AlignContent.START)
+                        style.alignContent(AlignContent.START)
                                 .gap(8.0f)
                                 .widthPercent(100.0f)
                                 .padding(8.0f));

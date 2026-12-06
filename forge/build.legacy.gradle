@@ -1,0 +1,88 @@
+import dev.kikugie.stonecutter.controller.task.StonecutterTaskMutexService
+
+// Forge 1.20.1: ModDevGradle legacyforge — ремапит SRG-моды (SDMAL, UniGui) в mojmap и генерирует refmap миксинов.
+plugins {
+    id 'net.neoforged.moddev.legacyforge' version '2.0.148'
+    id 'java-library'
+}
+apply from: rootProject.file('build.gradle')
+
+def mc = stonecutter.current.version
+
+legacyForge {
+    version = "${mc}-${loader_version}"
+    mods {
+        "${mod_id}" { sourceSet sourceSets.main }
+        sdmshop2_gametest { sourceSet sourceSets.gametest }
+    }
+    runs {
+        client { client() }
+        server {
+            server()
+            programArgument '--nogui'
+        }
+        // runGameTestServer: прогоняет игровые тесты (мод sdmshop2_gametest) и завершается.
+        gameTestServer {
+            type = 'gameTestServer'
+            sourceSet = sourceSets.gametest
+            gameDirectory = project.file('run/gametest')
+            systemProperty 'forge.enabledGameTestNamespaces', 'sdmshop2_gametest'
+        }
+    }
+}
+legacyForge.addModdingDependenciesTo(sourceSets.gametest)
+mixin {
+    add sourceSets.main, "${mod_id}.refmap.json"
+    config "${mod_id}.mixins.json"
+}
+dependencies {
+    annotationProcessor 'org.spongepowered:mixin:0.8.5:processor'
+    // Только для dev-запусков. Mixin берёт mixin.refmap.json по умолчанию для конфигов без refmap
+    // (у UniGui его нет, в аннотациях прописаны SRG-имена). Непустой refmap включает ремаппинг
+    // MDG SRG -> mojmap, без него клиентские миксины UniGui не находят цели. В JAR не попадает.
+    additionalRuntimeClasspath files(rootProject.file('forge/dev-runtime'))
+    modImplementation "com.github.DeusSixik.SDM-Advanced-Library:sdmal-forge-${mc}:${sdmal_version}"
+    modImplementation("com.github.DeusSixik.UniGui:unigui-forge-${mc}:v${unigui_version}") { transitive = false }
+
+    def common = rootProject.project(":common:${mc}")
+    def integration = { String notation -> modCompileOnly(notation) { transitive = false } }
+    if ('kubejs' in integrations) {
+        integration "dev.latvian.mods:kubejs-forge:${common.kjs_version}"
+        integration "dev.latvian.mods:rhino-forge:${common.rhino_version}"
+    }
+    if ('crafttweaker' in integrations) {
+        integration "com.blamejared.crafttweaker:${common.crafttweaker_artifact.replace('-common-', '-forge-')}:${common.crafttweaker_version}"
+    }
+    if ('ftbquests' in integrations) {
+        integration "dev.ftb.mods:ftb-quests-forge:${common.ftbquests_version}"
+        integration "dev.ftb.mods:ftb-library-forge:${common.ftblibrary_version}"
+    }
+    if ('kubejs' in integrations || 'ftbquests' in integrations) {
+        // API этих модов ссылается на Architectury в сигнатурах; самому моду Architectury не нужен.
+        integration "dev.architectury:architectury-forge:${common.integration_architectury_version}"
+    }
+
+    ["com.github.ben-manes.caffeine:caffeine:${caffeine_version}",
+     "org.mongodb:mongodb-driver-sync:${mongodb_version}",
+     "org.yaml:snakeyaml:${snakeyaml_version}",
+     "com.github.DeusSixik:YamlConfig:${yamlconfig_version}"].each { String dep ->
+        implementation dep
+        jarJar(dep) { version { strictly dep.tokenize(':').last() } }
+        additionalRuntimeClasspath dep
+    }
+}
+tasks.named('processResources', ProcessResources) {
+    // Refmap нужен только Forge 1.20.1 (production — SRG-имена).
+    filesMatching("${mod_id}.mixins.json") {
+        filter { String line -> line.contains('"package"') ? line + "\n  \"refmap\": \"${mod_id}.refmap.json\"," : line }
+    }
+}
+tasks.named('jar', Jar) {
+    manifest.attributes('MixinConfigs': "${mod_id}.mixins.json")
+}
+tasks.named('createMinecraftArtifacts') {
+    dependsOn 'stonecutterGenerate'
+    usesService(StonecutterTaskMutexService.create(gradle, 'minecraftArtifacts'))
+}
+registerGameTest('runGameTestServer', 'run/gametest')
+registerCollect(tasks.named('reobfJar').flatMap { it.archiveFile })

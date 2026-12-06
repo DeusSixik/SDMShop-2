@@ -1,5 +1,7 @@
 package dev.sixik.sdmshop2.libs.sdmeconomy;
 
+import dev.sixik.sdmshop2.utils.NbtExtern;
+
 import com.google.gson.Gson;
 import com.google.gson.GsonBuilder;
 import com.google.gson.JsonObject;
@@ -486,9 +488,9 @@ public class SDMEconomyCurrencyRegistry {
         for (Tag nbtCurrency : nbtCurrencies) {
             CompoundTag data = (CompoundTag) nbtCurrency;
 
-            ResourceLocation id = ResourceLocation.tryParse(data.getString("key"));
+            ResourceLocation id = ResourceLocation.tryParse(NbtExtern.getString(data, "key"));
             if (id == null) {
-                LOGGER.error("Invalid currency id in network data: {}", data.getString("key"));
+                LOGGER.error("Invalid currency id in network data: {}", NbtExtern.getString(data, "key"));
                 continue;
             }
 
@@ -527,13 +529,13 @@ public class SDMEconomyCurrencyRegistry {
                 continue;
             }
 
-            ResourceLocation id = ResourceLocation.tryParse(data.getString("key"));
+            ResourceLocation id = ResourceLocation.tryParse(NbtExtern.getString(data, "key"));
             if (id == null) {
-                LOGGER.error("Invalid stored currency id in network data: {}", data.getString("key"));
+                LOGGER.error("Invalid stored currency id in network data: {}", NbtExtern.getString(data, "key"));
                 continue;
             }
 
-            IStoredCurrency currency = deserializeTextCurrency(id, data.getCompound("data"));
+            IStoredCurrency currency = deserializeTextCurrency(id, NbtExtern.getCompound(data, "data"));
             if (currency != null) {
                 out.put(id, currency);
             }
@@ -686,7 +688,7 @@ public class SDMEconomyCurrencyRegistry {
             return false;
         }
 
-        return TEXT_TYPE_ID.equals(ResourceLocation.tryParse(data.getString(TYPE_FIELD)));
+        return TEXT_TYPE_ID.equals(ResourceLocation.tryParse(NbtExtern.getString(data, TYPE_FIELD)));
     }
 
     @Nullable
@@ -709,9 +711,9 @@ public class SDMEconomyCurrencyRegistry {
             return null;
         }
 
-        String displayName = tag == null || !tag.contains(DISPLAY_NAME_FIELD) ? id.toString() : tag.getString(DISPLAY_NAME_FIELD);
-        String iconText = tag == null || !tag.contains(ICON_TEXT_FIELD) ? "$" : tag.getString(ICON_TEXT_FIELD);
-        ResourceLocation iconTexture = tag != null && tag.contains("icon_texture") ? ResourceLocation.tryParse(tag.getString("icon_texture")) : null;
+        String displayName = tag == null || !tag.contains(DISPLAY_NAME_FIELD) ? id.toString() : NbtExtern.getString(tag, DISPLAY_NAME_FIELD);
+        String iconText = tag == null || !tag.contains(ICON_TEXT_FIELD) ? "$" : NbtExtern.getString(tag, ICON_TEXT_FIELD);
+        ResourceLocation iconTexture = tag != null && tag.contains("icon_texture") ? ResourceLocation.tryParse(NbtExtern.getString(tag, "icon_texture")) : null;
         return new SimpleTextCurrency(id, displayName, iconText, iconTexture);
     }
 
@@ -770,7 +772,7 @@ public class SDMEconomyCurrencyRegistry {
     @Nullable
     private static ICurrencyType<?> readNetworkCurrencyType(CompoundTag data) {
         if (data.contains(TYPE_FIELD)) {
-            ResourceLocation typeId = ResourceLocation.tryParse(data.getString(TYPE_FIELD));
+            ResourceLocation typeId = ResourceLocation.tryParse(NbtExtern.getString(data, TYPE_FIELD));
             ICurrencyType<?> type = typeId == null ? null : TYPES.get(typeId);
             if (type == null) {
                 LOGGER.error("Unknown currency type: {}", typeId);
@@ -780,14 +782,14 @@ public class SDMEconomyCurrencyRegistry {
 
         if (data.contains(LEGACY_OWNER_FIELD)) {
             try {
-                Class<?> clz = Class.forName(data.getString(LEGACY_OWNER_FIELD));
+                Class<?> clz = Class.forName(NbtExtern.getString(data, LEGACY_OWNER_FIELD));
                 ICurrencyType<?> type = TYPES_BY_CLASS.get(clz);
                 if (type == null) {
                     LOGGER.error("Unknown legacy currency owner type: {}", clz.getName());
                 }
                 return type;
             } catch (ClassNotFoundException e) {
-                LOGGER.error("Unknown legacy currency owner type: {}", data.getString(LEGACY_OWNER_FIELD));
+                LOGGER.error("Unknown legacy currency owner type: {}", NbtExtern.getString(data, LEGACY_OWNER_FIELD));
             }
         }
 

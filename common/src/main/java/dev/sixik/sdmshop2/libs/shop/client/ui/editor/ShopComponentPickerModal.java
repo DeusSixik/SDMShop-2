@@ -1,5 +1,7 @@
 package dev.sixik.sdmshop2.libs.shop.client.ui.editor;
 
+import dev.sixik.sdmshop2.utils.McCompat;
+
 import dev.sixik.sdmshop2.libs.sdmeconomy.icons.CurrencyIcon;
 import dev.sixik.sdmshop2.libs.sdmeconomy.icons.IconType;
 import dev.sixik.sdmshop2.libs.shop.SDMShopConstants;
@@ -128,7 +130,7 @@ public class ShopComponentPickerModal extends Box implements OverlayHostAware {
     }
 
     private static String translateOrFallback(String key, String fallback) {
-        if (key != null && I18n.exists(key)) {
+        if (key != null && McCompat.hasTranslation(key)) {
             return Component.translatable(key).getString();
         }
         return fallback;

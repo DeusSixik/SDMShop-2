@@ -1,5 +1,6 @@
 package dev.sixik.sdmeconomy.api;
 
+import dev.sixik.sdmshop2.utils.Ids;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.*;
 
@@ -95,7 +96,7 @@ class EconomyApiTest {
     void getBalance_storedCurrency_resolvesProfileAndPreservesDecimalPrecision() {
         UUID profileId = UUID.randomUUID();
         Player player = mock(Player.class);
-        when(player.getGameProfile()).thenReturn(new GameProfile(profileId, "account-owner"));
+        when(player.getUUID()).thenReturn(profileId);
         IStoredCurrency currency = storedCurrency("stored", new BigDecimal("25.50"));
         BankAccount account = new BankAccount(profileId);
         SDMEconomyService service = mock(SDMEconomyService.class);
@@ -237,7 +238,7 @@ class EconomyApiTest {
         IStoredCurrency local = storedCurrency("local", BigDecimal.ZERO);
         IStoredCurrency remote = storedCurrency("remote", BigDecimal.ONE);
         IExternalCurrency external = mock(IExternalCurrency.class);
-        ResourceLocation externalId = new ResourceLocation("test", "external");
+        ResourceLocation externalId = Ids.of("test", "external");
         SDMEconomyServiceClient.STORED_CURRENCIES.put(remote.getId(), remote);
         SDMEconomyServiceClient.CURRENCIES.put(externalId, external);
 
@@ -268,7 +269,7 @@ class EconomyApiTest {
     @ValueSource(strings = {"coin", "sdm:coin", "addon:token"})
     void getCurrency_validId_usesSdmDefaultNamespace(String id) {
         ResourceLocation expected =
-                id.equals("coin") ? new ResourceLocation("sdm", "coin") : new ResourceLocation(id);
+                id.equals("coin") ? Ids.of("sdm", "coin") : Ids.parse(id);
         IExternalCurrency currency = mock(IExternalCurrency.class);
         try (MockedStatic<SDMEconomyCurrencyRegistry> registry =
                 mockStatic(SDMEconomyCurrencyRegistry.class, CALLS_REAL_METHODS)) {
@@ -281,7 +282,7 @@ class EconomyApiTest {
 
     private static IStoredCurrency storedCurrency(String path, BigDecimal defaultBalance) {
         IStoredCurrency currency = mock(IStoredCurrency.class);
-        when(currency.getId()).thenReturn(new ResourceLocation("economy_api_test", path));
+        when(currency.getId()).thenReturn(Ids.of("economy_api_test", path));
         when(currency.getDefaultBalance()).thenReturn(defaultBalance);
         return currency;
     }

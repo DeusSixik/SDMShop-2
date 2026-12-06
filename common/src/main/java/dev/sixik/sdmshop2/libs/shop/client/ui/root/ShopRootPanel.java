@@ -1,5 +1,7 @@
 package dev.sixik.sdmshop2.libs.shop.client.ui.root;
 
+import dev.sixik.sdmshop2.utils.McCompat;
+
 import dev.sixik.sdmshop2.libs.shop.base.ShopInstance;
 import dev.sixik.sdmshop2.libs.shop.base.ShopOffer;
 import dev.sixik.sdmshop2.libs.shop.client.SDMShopClient;
@@ -20,7 +22,6 @@ import dev.sixik.sdmshop2.libs.shop.components.misc.CatalogComponent;
 import dev.sixik.sdmshop2.libs.shop.network.ShopNetworkManager;
 import dev.sixik.unigui.api.layout.Align;
 import dev.sixik.unigui.api.layout.AlignContent;
-import dev.sixik.unigui.api.layout.GridTrack;
 import dev.sixik.unigui.api.layout.Justify;
 import dev.sixik.unigui.api.layout.Overflow;
 import dev.sixik.unigui.api.render.SimpleTextureHandle;
@@ -223,15 +224,17 @@ public class ShopRootPanel implements ShopScreenElement {
                 ShopTheme.RADIUS_CARD);
         catalogPanel.layout(style -> style.expand().padding(6.0f).gap(6.0f));
 
+        // Адаптивная сетка: столбцов столько, сколько карточек минимальной ширины влезает в каталог.
+        // На узком экране — 1-2 столбца, на широком — сколько поместится (не больше ShopTheme.GRID_MAX_COLUMNS).
         itemsGrid = new GridBox();
         itemsGrid.columns(3);
+        itemsGrid.minColumnWidth(ShopTheme.GRID_CARD_MIN_WIDTH);
+        itemsGrid.maxColumns(ShopTheme.GRID_MAX_COLUMNS);
         itemsGrid.horizontalSpacing(8.0f);
         itemsGrid.verticalSpacing(8.0f);
         itemsGrid.layout(
                 style ->
-                        style.gridTemplateColumns(
-                                        GridTrack.fr(1.0f), GridTrack.fr(1.0f), GridTrack.fr(1.0f))
-                                .alignContent(AlignContent.START)
+                        style.alignContent(AlignContent.START)
                                 .gap(8.0f)
                                 .widthPercent(100.0f));
 
@@ -341,7 +344,7 @@ public class ShopRootPanel implements ShopScreenElement {
                         String idKey = comp.getId().toLowerCase(Locale.ROOT);
                         if (seenIds.add(idKey)) {
                             String name =
-                                    I18n.exists(comp.getId())
+                                    McCompat.hasTranslation(comp.getId())
                                             ? Component.translatable(comp.getId()).getString()
                                             : comp.getId();
                             CatalogComponent.IconType iconType =
@@ -619,12 +622,15 @@ public class ShopRootPanel implements ShopScreenElement {
                         player);
         this.filteredOfferCount = filtered.size();
 
+        // Пустой каталог — одна ячейка на всю ширину; иначе адаптивные столбцы.
+        itemsGrid.minColumnWidth(filtered.isEmpty() ? 0.0f : ShopTheme.GRID_CARD_MIN_WIDTH);
+        itemsGrid.columns(filtered.isEmpty() ? 1 : 3);
+
         if (filtered.isEmpty()) {
             VBox emptyBox = new VBox();
             emptyBox.layout(
                     s ->
-                            s.gridColumn(1, 3)
-                                    .alignSelf(Align.CENTER)
+                            s.alignSelf(Align.CENTER)
                                     .alignItems(Align.CENTER)
                                     .padding(28.0f));
             Label emptyLbl = new Label(I18n.get("shop.ui.root.empty"));

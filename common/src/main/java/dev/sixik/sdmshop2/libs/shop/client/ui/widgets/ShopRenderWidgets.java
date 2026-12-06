@@ -1,5 +1,7 @@
 package dev.sixik.sdmshop2.libs.shop.client.ui.widgets;
 
+import dev.sixik.sdmshop2.utils.McCompat;
+
 import dev.sixik.sdmshop2.libs.shop.client.ui.api.ShopOfferView.CostEntry;
 import dev.sixik.sdmshop2.libs.shop.client.ui.theme.ShopTheme;
 import dev.sixik.unigui.api.layout.Align;
@@ -101,7 +103,7 @@ public final class ShopRenderWidgets {
         if (icon != null) row.addChild(icon);
         row.addChild(new ShopStrikethroughLabel(baseAmount));
         String displayActual =
-                free && I18n.exists("shop.ui.purchase.free")
+                free && McCompat.hasTranslation("shop.ui.purchase.free")
                         ? I18n.get("shop.ui.purchase.free")
                         : actualAmount;
         Label finalLbl = new Label(displayActual);

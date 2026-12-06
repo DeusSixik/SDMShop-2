@@ -7,8 +7,6 @@ import dev.sixik.sdmshop2.libs.shop.base.ShopOffer;
 import dev.sixik.sdmshop2.libs.shop.components.api.ConditionComponent;
 import dev.sixik.sdmshop2.libs.shop.components.api.CostComponent;
 import dev.sixik.sdmshop2.libs.shop.components.api.ShopComponent;
-import net.fabricmc.api.EnvType;
-import net.fabricmc.api.Environment;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerPlayer;
 import org.jetbrains.annotations.Nullable;
@@ -60,7 +58,6 @@ public class ShopNetworkManager {
     /**
      * Запросить цену для одного товара по конкретной группе оплаты
      */
-    @Environment(EnvType.CLIENT)
     public static CompletableFuture<Map<CostComponent, Double>> getOfferPrice(ShopOffer shopOffer, @Nullable String chosenGroupId) {
         return ShopNetworkManagerNative.getOfferPrice(shopOffer, chosenGroupId);
     }
@@ -68,7 +65,6 @@ public class ShopNetworkManager {
     /**
      * Запросить цены для списка товаров (например, при открытии страницы магазина)
      */
-    @Environment(EnvType.CLIENT)
     public static CompletableFuture<Map<UUID, Map<CostComponent, Double>>> getOffersPrice(Collection<ShopOffer> shopOffers, @Nullable String chosenGroupId) {
         return ShopNetworkManagerNative.getOffersPrice(shopOffers, chosenGroupId);
     }
@@ -76,7 +72,6 @@ public class ShopNetworkManager {
     /**
      * Запросить серверные условия для одного товара
      */
-    @Environment(EnvType.CLIENT)
     public static CompletableFuture<Map<ConditionComponent, Boolean>> fetchServerCondition(ShopOffer shopOffer) {
         return ShopNetworkManagerNative.fetchServerCondition(shopOffer);
     }
@@ -84,37 +79,30 @@ public class ShopNetworkManager {
     /**
      * Запросить серверные условия для списка товаров (батч)
      */
-    @Environment(EnvType.CLIENT)
     public static CompletableFuture<Boolean> purchaseOffer(ShopOffer shopOffer, @Nullable String chosenGroupId, int amount) {
         return ShopNetworkManagerNative.purchaseOffer(shopOffer, chosenGroupId, amount);
     }
 
-    @Environment(EnvType.CLIENT)
     public static CompletableFuture<Map<UUID, Map<ConditionComponent, Boolean>>> fetchServerConditions(Collection<ShopOffer> shopOffers) {
         return ShopNetworkManagerNative.fetchServerConditions(shopOffers);
     }
 
-    @Environment(EnvType.CLIENT)
     public static void requestShop(ResourceLocation shopId) {
         ShopNetworkManagerNative.requestShop(shopId);
     }
 
-    @Environment(EnvType.CLIENT)
     public static void requestShopAndOpen(ResourceLocation shopId) {
         ShopNetworkManagerNative.requestShopAndOpen(shopId);
     }
 
-    @Environment(EnvType.CLIENT)
     public static void requestConfiguredShopOpen() {
         ShopNetworkManagerNative.requestConfiguredShopOpen();
     }
 
-    @Environment(EnvType.CLIENT)
     public static CompletableFuture<Boolean> sendShopChanges(ShopInstance draftShop) {
         return ShopNetworkManagerNative.sendShopChanges(draftShop);
     }
 
-    @Environment(EnvType.CLIENT)
     public static CompletableFuture<Boolean> sendCurrencyChanges(Collection<CurrencyDraft> currencyDrafts) {
         return ShopNetworkManagerNative.sendCurrencyChanges(currencyDrafts);
     }

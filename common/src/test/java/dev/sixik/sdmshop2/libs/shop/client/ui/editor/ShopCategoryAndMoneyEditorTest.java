@@ -1,5 +1,6 @@
 package dev.sixik.sdmshop2.libs.shop.client.ui.editor;
 
+import dev.sixik.sdmshop2.utils.Ids;
 import static org.junit.jupiter.api.Assertions.*;
 
 import dev.sixik.sdmshop2.libs.sdmeconomy.CurrencyDraft;
@@ -47,7 +48,7 @@ public class ShopCategoryAndMoneyEditorTest {
 
     @BeforeEach
     void setUp() {
-        shop = ShopInstance.createManager(new ResourceLocation("sdm", "test_shop_cat_money"), true);
+        shop = ShopInstance.createManager(Ids.of("sdm", "test_shop_cat_money"), true);
 
         cat1 = new CatalogComponent("cat_1");
         cat1.setUuid(UUID.randomUUID());
@@ -186,7 +187,7 @@ public class ShopCategoryAndMoneyEditorTest {
 
     @Test
     void testDefaultCurrencyCannotBeDeleted() {
-        ResourceLocation coinId = new ResourceLocation("sdm", "coin");
+        ResourceLocation coinId = Ids.of("sdm", "coin");
         assertTrue(ShopEditorState.get().isDefaultCurrency(coinId));
 
         CurrencyDraft coinDraft = CurrencyDraft.text(coinId, "Coin", "$");
@@ -210,7 +211,7 @@ public class ShopCategoryAndMoneyEditorTest {
 
     @Test
     void testServerCurrencyDeletionQueuesDeleteDraft() {
-        ResourceLocation customId = new ResourceLocation("sdm", "silver_coins");
+        ResourceLocation customId = Ids.of("sdm", "silver_coins");
         SimpleTextCurrency serverCurrency = new SimpleTextCurrency(customId, "Silver Coins", "S");
         SDMEconomyCurrencyRegistry.registerStoredCurrency(serverCurrency);
 
@@ -232,7 +233,7 @@ public class ShopCategoryAndMoneyEditorTest {
 
     @Test
     void testCurrencyEditingPromotesToDraftAndUpdates() {
-        ResourceLocation bronzeId = new ResourceLocation("sdm", "bronze_coins");
+        ResourceLocation bronzeId = Ids.of("sdm", "bronze_coins");
         SimpleTextCurrency bronzeCurrency = new SimpleTextCurrency(bronzeId, "Bronze Coins", "B");
         SDMEconomyCurrencyRegistry.registerStoredCurrency(bronzeCurrency);
 

@@ -1,7 +1,7 @@
 package dev.sixik.sdmshop2.libs.sdmeconomy;
 
-import dev.architectury.event.events.common.PlayerEvent;
-import dev.architectury.platform.Platform;
+import dev.sixik.sdmshop2.libs.platform.loader.PlatformEvents;
+import dev.sixik.sdmshop2.libs.platform.loader.PlatformHooks;
 import dev.sixik.sdmshop2.libs.platform.SDMPlatform;
 import dev.sixik.sdmshop2.libs.platform.ServerOperation;
 import dev.sixik.sdmshop2.libs.platform.utils.repositoryManager.JsonRepositoryManager;
@@ -45,12 +45,12 @@ public class SDMEconomyPlatform {
         if (instance == null) {
             final var config = SDMEconomyPlatform.getDataStorageConfig();
             instance = switch (config.storageType) {
-                case JSON -> new JsonRepositoryManager(SDMPlatform.resolveSdmDir(Platform.getConfigFolder(), "economy"));
+                case JSON -> new JsonRepositoryManager(SDMPlatform.resolveSdmDir(PlatformHooks.get().configDir(), "economy"));
                 case MONGODB -> new MongoRepositoryManager(config.mongodb.uri, config.mongodb.database, config.mongodb.serverName);
                 case CUSTOM -> RepositoryManagerRegistry.createOrDefault(
                         "sdm_economy",
                         server,
-                        () -> new JsonRepositoryManager(SDMPlatform.resolveSdmDir(Platform.getConfigFolder(), "economy"))
+                        () -> new JsonRepositoryManager(SDMPlatform.resolveSdmDir(PlatformHooks.get().configDir(), "economy"))
                 );
             };
         }
@@ -108,14 +108,14 @@ public class SDMEconomyPlatform {
             }
         });
 
-        SDMEconomyPlatform.loadConfigDir(Platform.getConfigFolder());
+        SDMEconomyPlatform.loadConfigDir(PlatformHooks.get().configDir());
         SDMEconomyCurrencyRegistry.registerStoredCurrency(BasicCoinCurrency.CURRENCY);
         SDMEconomyCurrencyRegistry.registerType(ResourceLocation.tryBuild("minecraft", "item"), ExternalItemCurrency.TYPE);
         shutdownHook();
 
         SDMEconomyNetwork.init();
-        PlayerEvent.PLAYER_JOIN.register(SDMEconomyPlatform::onPlayerJoin);
-        PlayerEvent.PLAYER_QUIT.register(SDMEconomyPlatform::onPlayerLeft);
+        PlatformEvents.onPlayerJoin(SDMEconomyPlatform::onPlayerJoin);
+        PlatformEvents.onPlayerQuit(SDMEconomyPlatform::onPlayerLeft);
 
         SDMEconomyIntegrations.init();
     }
@@ -145,7 +145,7 @@ public class SDMEconomyPlatform {
     public static void onPlayerLeft(ServerPlayer player) {
         SDMEconomyService service = SDMEconomyService.getInstance();
         if (service != null) {
-            service.unloadPlayer(player.getGameProfile().getId());
+            service.unloadPlayer(player.getUUID());
         }
     }
 
@@ -184,16 +184,14 @@ public class SDMEconomyPlatform {
         }
 
         final CompoundTag nbt = SDMEconomyCurrencyRegistry.serializeCurrencies();
-        final SendDynamicCurrencyS2C packet = new SendDynamicCurrencyS2C(nbt);
+        final SendDynamicCurrencyS2C packet = SendDynamicCurrencyS2C.of(nbt);
 
-        for (ServerPlayer player : current.getPlayerList().getPlayers()) {
-            packet.sendTo(player);
-        }
+        packet.send(current.getPlayerList().getPlayers());
     }
 
     public static void onPlayerJoin(ServerPlayer player) {
-        new SendDynamicCurrencyS2C().sendTo(player);
-        new SendPlayerAccountS2C(player).sendTo(player);
+        SendDynamicCurrencyS2C.current().send(player);
+        SendPlayerAccountS2C.of(player).send(player);
     }
 
     /**
@@ -213,6 +211,6 @@ public class SDMEconomyPlatform {
             return;
         }
 
-        new SendPlayerAccountS2C(player).sendTo(player);
+        SendPlayerAccountS2C.of(player).send(player);
     }
 }

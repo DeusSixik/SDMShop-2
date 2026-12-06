@@ -1,5 +1,7 @@
 package dev.sixik.sdmshop2.libs.shop.generator;
 
+import dev.sixik.sdmshop2.utils.McCompat;
+
 import dev.sixik.sdmshop2.SDMShop2;
 import dev.sixik.sdmshop2.libs.sdmeconomy.IExternalCurrency;
 import dev.sixik.sdmshop2.libs.sdmeconomy.SDMEconomyCurrencyRegistry;
@@ -130,7 +132,7 @@ public final class DefaultShopGenerator {
         addItem(shop, BUILDING_BLOCKS, Items.STONE_BRICKS, 16, EMERALD_MONEY_ID, 2);
         addItem(shop, BUILDING_BLOCKS, Items.DEEPSLATE_BRICKS, 16, EMERALD_MONEY_ID, 3);
         addItem(shop, BUILDING_BLOCKS, Items.TERRACOTTA, 16, EMERALD_MONEY_ID, 3);
-        addItem(shop, BUILDING_BLOCKS, Items.WHITE_WOOL, 16, EMERALD_MONEY_ID, 2);
+        addItem(shop, BUILDING_BLOCKS, McCompat.whiteWool(), 16, EMERALD_MONEY_ID, 2);
         addItem(shop, BUILDING_BLOCKS, Items.OBSIDIAN, 8, EMERALD_MONEY_ID, 6);
         addItem(shop, BUILDING_BLOCKS, Items.GLOWSTONE, 8, EMERALD_MONEY_ID, 4);
         addItem(shop, BUILDING_BLOCKS, Items.SEA_LANTERN, 4, GOLD_MONEY_ID, 2);

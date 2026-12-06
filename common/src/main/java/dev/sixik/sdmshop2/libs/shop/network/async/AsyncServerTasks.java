@@ -1,5 +1,7 @@
 package dev.sixik.sdmshop2.libs.shop.network.async;
 
+import dev.sixik.sdmshop2.utils.McCompat;
+
 import dev.sixik.sdmshop2.SDMShop2;
 import dev.sixik.sdmshop2.libs.platform.utils.network.async.AsyncBridge;
 import dev.sixik.sdmshop2.libs.platform.utils.network.async.BlobTransfer;
@@ -51,7 +53,7 @@ public class AsyncServerTasks {
             if (shopInstance == null) return null;
 
             final MinecraftServer server = ShopTable.Instance.getServer();
-            final Player player = ctx.getPlayer();
+            final Player player = ctx.player();
 
             FriendlyByteBuf reply = new FriendlyByteBuf(Unpooled.buffer());
 
@@ -108,7 +110,7 @@ public class AsyncServerTasks {
             final ShopInstance shopInstance = ShopTable.Instance.getShop(shopId);
             if (shopInstance == null) return null;
 
-            final Player player = ctx.getPlayer();
+            final Player player = ctx.player();
 
             if (isBatch) {
                 final int shopOffersCount = request.readVarInt();
@@ -173,7 +175,7 @@ public class AsyncServerTasks {
         });
 
         AsyncBridge.registerHandler(AsyncClientTasks.PURCHASE_SHOP_OFFER, (request, ctx) -> {
-            if (!request.isReadable() || !(ctx.getPlayer() instanceof ServerPlayer player)) return null;
+            if (!request.isReadable() || !(ctx.player() instanceof ServerPlayer player)) return null;
 
             final ResourceLocation shopId = request.readResourceLocation();
             final UUID offerId = request.readUUID();
@@ -199,14 +201,14 @@ public class AsyncServerTasks {
             if(shopInstance == null) return null;
 
             final boolean isOpen = request.readBoolean();
-            if(isOpen) ShopNetworkManager.sendShopDataAndOpen(shopInstance, (ServerPlayer) ctx.getPlayer());
-            else       ShopNetworkManager.sendShopData(shopInstance, (ServerPlayer) ctx.getPlayer());
+            if(isOpen) ShopNetworkManager.sendShopDataAndOpen(shopInstance, (ServerPlayer) ctx.player());
+            else       ShopNetworkManager.sendShopData(shopInstance, (ServerPlayer) ctx.player());
 
             return null;
         });
 
         AsyncBridge.registerHandler(AsyncClientTasks.REQUEST_CONFIGURED_SHOP_OPEN, (request, ctx) -> {
-            if (!(ctx.getPlayer() instanceof ServerPlayer player)) {
+            if (!(ctx.player() instanceof ServerPlayer player)) {
                 return null;
             }
 
@@ -227,10 +229,10 @@ public class AsyncServerTasks {
 
         AsyncBridge.registerHandler(AsyncClientTasks.SEND_SHOP_CHANGES, (request, ctx) -> {
             boolean success = false;
-            if (request.isReadable() && ctx.getPlayer() instanceof ServerPlayer player && ShopUtils.isPlayerAdmin(player)) {
+            if (request.isReadable() && ctx.player() instanceof ServerPlayer player && ShopUtils.isPlayerAdmin(player)) {
                 ShopInstance draftShop = ShopInstance.fromNetwork(request);
                 ShopTable.Instance.save(draftShop);
-                ShopNetworkManager.sendShopData(draftShop, player.getUUID(), player.getServer().getPlayerList().getPlayers());
+                ShopNetworkManager.sendShopData(draftShop, player.getUUID(), McCompat.server(player).getPlayerList().getPlayers());
                 success = true;
             }
 
@@ -241,7 +243,7 @@ public class AsyncServerTasks {
 
         AsyncBridge.registerHandler(AsyncClientTasks.SEND_CURRENCY_CHANGES, (request, ctx) -> {
             boolean success = false;
-            if (request.isReadable() && ctx.getPlayer() instanceof ServerPlayer player && ShopUtils.isPlayerAdmin(player)) {
+            if (request.isReadable() && ctx.player() instanceof ServerPlayer player && ShopUtils.isPlayerAdmin(player)) {
                 List<CurrencyDraft> drafts = CurrencyDraft.readList(request);
                 success = true;
                 for (CurrencyDraft draft : drafts) {

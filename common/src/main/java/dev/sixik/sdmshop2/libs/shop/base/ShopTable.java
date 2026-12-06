@@ -1,6 +1,7 @@
 package dev.sixik.sdmshop2.libs.shop.base;
 
-import dev.architectury.platform.Platform;
+import dev.sixik.sdmshop2.utils.Ids;
+import dev.sixik.sdmshop2.libs.platform.loader.PlatformHooks;
 import dev.sixik.sdmshop2.SDMShop2;
 import dev.sixik.sdmshop2.libs.platform.SDMPlatform;
 import dev.sixik.sdmshop2.libs.platform.ServerOperation;
@@ -75,8 +76,8 @@ public final class ShopTable {
         this.ioExecutor = Executors.newSingleThreadExecutor();
         this.server = server;
         this.shopDirWorld = SDMPlatform.resolveSdmDir(server.getWorldPath(LevelResource.ROOT), "shop");
-        this.shopDirConfig = SDMPlatform.resolveSdmDir(Platform.getConfigFolder(), "shop");
-        this.shopsDir = SDMPlatform.resolveSdmDir(Platform.getConfigFolder(), "shop/shops");
+        this.shopDirConfig = SDMPlatform.resolveSdmDir(PlatformHooks.get().configDir(), "shop");
+        this.shopsDir = SDMPlatform.resolveSdmDir(PlatformHooks.get().configDir(), "shop/shops");
         this.manager = manager;
         this.manager.init();
 
@@ -85,7 +86,7 @@ public final class ShopTable {
             SDMShop2.getConfig().mongodb.shopsCollection,
             new RepoDefinition<>(
                     ResourceLocation::toString,
-                    ResourceLocation::new,
+                    Ids::parse,
                     ShopInstance::getId,
                     shop -> shop.serialize().getAsJsonObject(),
                     json -> {

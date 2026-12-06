@@ -1,9 +1,10 @@
 package dev.sixik.sdmshop2.libs.platform.utils.network.async;
 
-import dev.architectury.networking.NetworkManager;
+import dev.sixik.sdmal.api.network.PacketContext;
+import dev.sixik.sdmshop2.libs.platform.utils.network.async.transport.AsyncBridgeC2S;
+import dev.sixik.sdmshop2.libs.platform.utils.network.async.transport.AsyncBridgeS2C;
+import dev.sixik.sdmshop2.libs.platform.utils.network.async.transport.RawFrames;
 import io.netty.buffer.Unpooled;
-import net.fabricmc.api.EnvType;
-import net.fabricmc.api.Environment;
 import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerPlayer;
@@ -22,30 +23,39 @@ import java.util.function.Function;
 
 public final class AsyncBridge {
 
-    public static final ResourceLocation CHANNEL = new ResourceLocation("sdm_platform_mod", "async_bridge");
-
     private static final Logger LOGGER = LoggerFactory.getLogger(AsyncBridge.class);
 
     private static final int LARGE_RESPONSE_THRESHOLD = 500_000;
     private static final int REQUEST_TIMEOUT_SECONDS = 30;
 
     private static final Map<Long, PendingRequest> PENDING = new ConcurrentHashMap<>();
-    private static final Map<String, BiFunction<FriendlyByteBuf, NetworkManager.PacketContext, FriendlyByteBuf>> HANDLERS = new ConcurrentHashMap<>();
+    private static final Map<String, BiFunction<FriendlyByteBuf, PacketContext, FriendlyByteBuf>> HANDLERS = new ConcurrentHashMap<>();
     private static final AtomicLong ID_GEN = new AtomicLong();
     private static final AtomicBoolean SERVER_INITIALIZED = new AtomicBoolean();
     private static final AtomicBoolean CLIENT_INITIALIZED = new AtomicBoolean();
     private static final ScheduledExecutorService SCHEDULER = Executors.newSingleThreadScheduledExecutor(daemonThreadFactory("sdm-async-bridge-timeout"));
 
+    /**
+     * Транспорт регистрирует SDMAL автоматически; метод оставлен для совместимости вызывающего кода.
+     */
     public static void initServer() {
-        if (SERVER_INITIALIZED.compareAndSet(false, true)) {
-            NetworkManager.registerReceiver(NetworkManager.Side.C2S, CHANNEL, AsyncBridge::onPacket);
-        }
+        SERVER_INITIALIZED.set(true);
     }
 
-    @Environment(EnvType.CLIENT)
+    /** См. {@link #initServer()}. */
     public static void initClient() {
-        if (CLIENT_INITIALIZED.compareAndSet(false, true)) {
-            NetworkManager.registerReceiver(NetworkManager.Side.S2C, CHANNEL, AsyncBridge::onPacket);
+        CLIENT_INITIALIZED.set(true);
+    }
+
+    /**
+     * Точка входа транспорта: вызывается пакетами SDMAL в игровом потоке получателя.
+     */
+    public static void receive(final byte[] data, final PacketContext context) {
+        final FriendlyByteBuf buf = RawFrames.wrap(data);
+        try {
+            onPacket(buf, context);
+        } finally {
+            buf.release();
         }
     }
 
@@ -53,7 +63,7 @@ public final class AsyncBridge {
             final String subject,
             final Function<FriendlyByteBuf, FriendlyByteBuf> writer
     ) {
-        return sendInternal(subject, writer, buf -> NetworkManager.sendToServer(CHANNEL, buf));
+        return sendInternal(subject, writer, buf -> RawFrames.toServer(buf, AsyncBridgeC2S::new));
     }
 
     public static <R> CompletableFuture<R> askServer(final AsyncRequestPacket<R> packet) {
@@ -80,7 +90,7 @@ public final class AsyncBridge {
             final Function<FriendlyByteBuf, FriendlyByteBuf> writer
     ) {
         Objects.requireNonNull(player, "player");
-        return sendInternal(subject, writer, buf -> NetworkManager.sendToPlayer(player, CHANNEL, buf));
+        return sendInternal(subject, writer, buf -> RawFrames.toPlayer(player, buf, AsyncBridgeS2C::new));
     }
 
     public static <R> CompletableFuture<R> askPlayer(final ServerPlayer player, final AsyncRequestPacket<R> packet) {
@@ -104,7 +114,7 @@ public final class AsyncBridge {
 
     public static void registerHandler(
             final String subject,
-            final BiFunction<FriendlyByteBuf, NetworkManager.PacketContext, FriendlyByteBuf> processor
+            final BiFunction<FriendlyByteBuf, PacketContext, FriendlyByteBuf> processor
     ) {
         Objects.requireNonNull(subject, "subject");
         Objects.requireNonNull(processor, "processor");
@@ -113,7 +123,7 @@ public final class AsyncBridge {
 
     public static <P extends AsyncRequestPacket<R>, R> void registerHandler(
             final AsyncRequestType<P, R> type,
-            final BiFunction<P, NetworkManager.PacketContext, R> processor
+            final BiFunction<P, PacketContext, R> processor
     ) {
         Objects.requireNonNull(type, "type");
         Objects.requireNonNull(processor, "processor");
@@ -126,7 +136,7 @@ public final class AsyncBridge {
 
     public static <P extends AsyncRequestPacket<Void>> void registerHandler(
             final AsyncRequestType<P, Void> type,
-            final BiConsumer<P, NetworkManager.PacketContext> processor
+            final BiConsumer<P, PacketContext> processor
     ) {
         Objects.requireNonNull(type, "type");
         Objects.requireNonNull(processor, "processor");
@@ -191,7 +201,7 @@ public final class AsyncBridge {
         return future;
     }
 
-    private static void onPacket(final FriendlyByteBuf buf, final NetworkManager.PacketContext context) {
+    private static void onPacket(final FriendlyByteBuf buf, final PacketContext context) {
         if (buf.readableBytes() < Long.BYTES + 1) {
             LOGGER.warn("Received malformed AsyncBridge packet: {} readable bytes", buf.readableBytes());
             return;
@@ -210,7 +220,7 @@ public final class AsyncBridge {
     private static void handleRequest(
             final long id,
             final FriendlyByteBuf buf,
-            final NetworkManager.PacketContext context
+            final PacketContext context
     ) {
         if (!buf.isReadable()) {
             sendErrorResponse(id, context, "AsyncBridge request missing subject");
@@ -218,19 +228,19 @@ public final class AsyncBridge {
         }
 
         final String subject = buf.readUtf();
-        final BiFunction<FriendlyByteBuf, NetworkManager.PacketContext, FriendlyByteBuf> handler = HANDLERS.get(subject);
+        final BiFunction<FriendlyByteBuf, PacketContext, FriendlyByteBuf> handler = HANDLERS.get(subject);
         if (handler == null) {
             sendErrorResponse(id, context, "No AsyncBridge handler registered for subject: " + subject);
             return;
         }
 
         final FriendlyByteBuf inputCopy = new FriendlyByteBuf(buf.copy());
-        context.queue(() -> {
+        context.enqueueWork(() -> {
             FriendlyByteBuf responsePayload = null;
             try {
                 responsePayload = handler.apply(inputCopy, context);
                 if (responsePayload != null && responsePayload.readableBytes() > LARGE_RESPONSE_THRESHOLD) {
-                    if (context.getPlayer() instanceof ServerPlayer serverPlayer) {
+                    if (context.player() instanceof ServerPlayer serverPlayer) {
                         BlobTransfer.sendToPlayer(serverPlayer, id, responsePayload);
                     } else {
                         BlobTransfer.sendToServer(id, responsePayload);
@@ -274,7 +284,7 @@ public final class AsyncBridge {
 
     private static void sendSuccessResponse(
             final long id,
-            final NetworkManager.PacketContext context,
+            final PacketContext context,
             final FriendlyByteBuf responsePayload
     ) {
         FriendlyByteBuf reply = new FriendlyByteBuf(Unpooled.buffer());
@@ -291,7 +301,7 @@ public final class AsyncBridge {
 
     private static void sendErrorResponse(
             final long id,
-            final NetworkManager.PacketContext context,
+            final PacketContext context,
             final String message
     ) {
         FriendlyByteBuf reply = new FriendlyByteBuf(Unpooled.buffer());
@@ -302,11 +312,11 @@ public final class AsyncBridge {
         sendReply(context, reply);
     }
 
-    private static void sendReply(final NetworkManager.PacketContext context, final FriendlyByteBuf reply) {
-        if (context.getPlayer() instanceof ServerPlayer serverPlayer) {
-            NetworkManager.sendToPlayer(serverPlayer, CHANNEL, reply);
+    private static void sendReply(final PacketContext context, final FriendlyByteBuf reply) {
+        if (context.player() instanceof ServerPlayer serverPlayer) {
+            RawFrames.toPlayer(serverPlayer, reply, AsyncBridgeS2C::new);
         } else {
-            NetworkManager.sendToServer(CHANNEL, reply);
+            RawFrames.toServer(reply, AsyncBridgeC2S::new);
         }
     }
 

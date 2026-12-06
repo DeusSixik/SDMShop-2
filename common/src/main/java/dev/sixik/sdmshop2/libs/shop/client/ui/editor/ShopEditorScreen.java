@@ -197,10 +197,17 @@ public final class ShopEditorScreen {
                         .userScale(1.8f));
 
         Widget root = buildRoot();
+        // Не-continuous политика рисует весь экран в кэш-текстуру. На 26.x бэкенд UniGui не умеет рисовать
+        // ванильные предметы в offscreen-цель и молча их пропускает, поэтому там рисуем экран напрямую.
+        //? if >=26.1 {
+        /*UiRenderPolicy renderPolicy = UiRenderPolicy.continuous();
+        *///?} else {
+        UiRenderPolicy renderPolicy = UiRenderPolicy.vsync();
+        //?}
         currentScreen =
                 new UniScreen("SDMShop Editor", root, context)
                         .scaleWithGameGui(false)
-                        .renderPolicy(UiRenderPolicy.vsync())
+                        .renderPolicy(renderPolicy)
                         .defaultFont(Fonts.defaultFace())
                         .onClose(ShopEditorScreen::disposeUi);
         return currentScreen;

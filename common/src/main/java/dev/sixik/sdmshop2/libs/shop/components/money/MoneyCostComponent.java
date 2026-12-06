@@ -1,5 +1,6 @@
 package dev.sixik.sdmshop2.libs.shop.components.money;
 
+import dev.sixik.sdmshop2.utils.Ids;
 import dev.sixik.sdmshop2.SDMShop2;
 import dev.sixik.sdmshop2.libs.sdmeconomy.*;
 import dev.sixik.sdmshop2.libs.shop.client.ui.widgets.ShopCurrencyWidgets;
@@ -14,8 +15,6 @@ import dev.sixik.unigui.api.widget.Widget;
 
 import lombok.Getter;
 
-import net.fabricmc.api.EnvType;
-import net.fabricmc.api.Environment;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerPlayer;
@@ -89,7 +88,7 @@ public class MoneyCostComponent extends CostComponent {
                 player.isLocalPlayer()
                         ? SDMEconomyServiceClient.getInstanceClient().getBankAccount()
                         : SDMEconomyService.getInstance()
-                                .getAccount(player.getGameProfile().getId());
+                                .getAccount(player.getUUID());
 
         return account.getBalance(storedCurrency(moneyId)).compareTo(price) >= 0;
     }
@@ -129,7 +128,7 @@ public class MoneyCostComponent extends CostComponent {
            двум параллельным покупкам увести баланс в минус.
         */
         return SDMEconomyService.getInstance()
-                .getAccount(player.getGameProfile().getId())
+                .getAccount(player.getUUID())
                 .tryWithdraw(storedCurrency(moneyId), value);
     }
 
@@ -151,7 +150,7 @@ public class MoneyCostComponent extends CostComponent {
         }
 
         SDMEconomyService.getInstance()
-                .getAccount(player.getGameProfile().getId())
+                .getAccount(player.getUUID())
                 .modify(storedCurrency(moneyId), value);
     }
 
@@ -166,7 +165,6 @@ public class MoneyCostComponent extends CostComponent {
     }
 
     @Override
-    @Environment(EnvType.CLIENT)
     public Widget getRenderIcon() {
         return ShopCurrencyWidgets.icon(moneyId);
     }
@@ -207,7 +205,7 @@ public class MoneyCostComponent extends CostComponent {
 
     private static class Type extends SerializedComponentType<MoneyCostComponent> {
 
-        private static final ResourceLocation ID = new ResourceLocation("sdm", "cost_money");
+        private static final ResourceLocation ID = Ids.of("sdm", "cost_money");
         private static final ComponentSerializer<MoneyCostComponent> SERIALIZER =
                 ComponentSerializer.<MoneyCostComponent>create()
                         .addRequired(

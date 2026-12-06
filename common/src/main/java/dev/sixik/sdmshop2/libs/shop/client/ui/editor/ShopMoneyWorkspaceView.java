@@ -1,5 +1,6 @@
 package dev.sixik.sdmshop2.libs.shop.client.ui.editor;
 
+import dev.sixik.sdmshop2.utils.Ids;
 import dev.sixik.sdmshop2.libs.sdmeconomy.CurrencyDraft;
 import dev.sixik.sdmshop2.libs.sdmeconomy.ICurrency;
 import dev.sixik.sdmshop2.libs.sdmeconomy.SDMEconomyServiceClient;
@@ -64,14 +65,15 @@ public class ShopMoneyWorkspaceView extends LinearBox {
         spacing(0.0f);
         layout(style -> style.sizePercent(100.0f, 100.0f).flexGrow(1.0f).flexShrink(1.0f));
 
+        // Адаптивная сетка: столбцов столько, сколько карточек минимальной ширины влезает.
         grid.columns(3);
+        grid.minColumnWidth(ShopTheme.GRID_CARD_MIN_WIDTH);
+        grid.maxColumns(ShopTheme.GRID_MAX_COLUMNS);
         grid.horizontalSpacing(8.0f);
         grid.verticalSpacing(8.0f);
         grid.layout(
                 style ->
-                        style.gridTemplateColumns(
-                                        GridTrack.fr(1.0f), GridTrack.fr(1.0f), GridTrack.fr(1.0f))
-                                .alignContent(AlignContent.START)
+                        style.alignContent(AlignContent.START)
                                 .gap(8.0f)
                                 .widthPercent(100.0f)
                                 .padding(8.0f));
@@ -139,7 +141,7 @@ public class ShopMoneyWorkspaceView extends LinearBox {
         Object currentTarget = ShopEditorState.get().getSelectedTarget();
 
         // 2. Стабильный, единый список валют (порядок не скачет при клике)
-        ResourceLocation defaultId = new ResourceLocation("sdm", "coin");
+        ResourceLocation defaultId = Ids.of("sdm", "coin");
         Set<ResourceLocation> serverIds = new LinkedHashSet<>();
         List<ResourceLocation> otherServerIds = new ArrayList<>();
 

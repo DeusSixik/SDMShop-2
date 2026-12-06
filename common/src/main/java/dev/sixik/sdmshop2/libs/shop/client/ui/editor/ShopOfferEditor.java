@@ -1,5 +1,6 @@
 package dev.sixik.sdmshop2.libs.shop.client.ui.editor;
 
+import dev.sixik.sdmshop2.utils.Ids;
 import dev.sixik.sdmshop2.libs.sdmeconomy.SDMEconomyServiceClient;
 import dev.sixik.sdmshop2.libs.shop.base.ShopOffer;
 import dev.sixik.sdmshop2.libs.shop.client.ui.editor.preset.ShopOfferPreset;
@@ -90,7 +91,7 @@ public final class ShopOfferEditor {
         // Цена по умолчанию
         ResourceLocation defaultMoney =
                 SDMEconomyServiceClient.getAllCurrencies().isEmpty()
-                        ? new ResourceLocation("sdm", "coin")
+                        ? Ids.of("sdm", "coin")
                         : SDMEconomyServiceClient.getAllCurrencies()
                                 .values()
                                 .iterator()

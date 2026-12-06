@@ -14,8 +14,6 @@ import dev.sixik.unigui.api.widget.Widget;
 
 import lombok.Getter;
 
-import net.fabricmc.api.EnvType;
-import net.fabricmc.api.Environment;
 import net.minecraft.resources.ResourceLocation;
 
 import java.util.Collection;
@@ -49,7 +47,6 @@ public class DiscountComponent extends PromoEffectComponent {
      * @return fresh discount badge, or null for a zero discount.
      */
     @Override
-    @Environment(EnvType.CLIENT)
     public Widget createRender() {
         double percent = percent();
         return percent > 0

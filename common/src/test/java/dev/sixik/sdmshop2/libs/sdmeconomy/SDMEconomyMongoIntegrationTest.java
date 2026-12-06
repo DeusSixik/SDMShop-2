@@ -1,5 +1,6 @@
 package dev.sixik.sdmshop2.libs.sdmeconomy;
 
+import dev.sixik.sdmshop2.utils.Ids;
 import com.google.gson.JsonObject;
 import com.mongodb.ConnectionString;
 import com.mongodb.MongoClientSettings;
@@ -83,7 +84,7 @@ class SDMEconomyMongoIntegrationTest {
         database = "sdmeconomy_test_" + UUID.randomUUID().toString().replace("-", "");
         snapshot = EconomyTestSupport.snapshot();
         currenciesDir = EconomyTestSupport.isolateCurrencies(tempDir);
-        SDMEconomyCurrencyRegistry.registerType(new ResourceLocation("minecraft", "item"), ExternalItemCurrency.TYPE);
+        SDMEconomyCurrencyRegistry.registerType(Ids.of("minecraft", "item"), ExternalItemCurrency.TYPE);
         platform = EconomyTestSupport.mockPlatform(currenciesDir, tempDir.resolve("players"));
     }
 

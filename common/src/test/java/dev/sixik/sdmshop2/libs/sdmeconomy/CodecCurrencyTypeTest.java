@@ -1,5 +1,7 @@
 package dev.sixik.sdmshop2.libs.sdmeconomy;
 
+import dev.sixik.sdmshop2.TestItems;
+import dev.sixik.sdmshop2.utils.Ids;
 import com.google.gson.JsonObject;
 import dev.sixik.sdmshop2.libs.sdmeconomy.custom_currency.ExternalItemCurrency;
 import dev.sixik.sdmshop2.libs.shop.serializer.codec.FieldCodecs;
@@ -29,7 +31,7 @@ class CodecCurrencyTypeTest {
     /** Простая внешняя валюта с двумя полями для проверки builder-а. */
     static final class FakeCurrency implements IExternalCurrency {
         static final CodecCurrencyType<FakeCurrency> TYPE = CodecCurrencyType
-                .builder(FakeCurrency.class, new ResourceLocation("sdm_test", "fake"))
+                .builder(FakeCurrency.class, Ids.of("sdm_test", "fake"))
                 .field("rate", FieldCodecs.BIG_DECIMAL, c -> c.rate, BigDecimal.ONE)
                 .field("label", FieldCodecs.STRING, c -> c.label, "default")
                 .build((id, values) -> new FakeCurrency(id, values.get(0), values.get(1)));
@@ -133,7 +135,7 @@ class CodecCurrencyTypeTest {
         ItemStack stack = new ItemStack(Items.GOLD_NUGGET);
         CompoundTag tag = new CompoundTag();
         tag.putInt("tier", 3);
-        stack.setTag(tag);
+        TestItems.withData(stack, tag);
         ExternalItemCurrency currency = new ExternalItemCurrency(id("nugget"), stack);
 
         @SuppressWarnings("unchecked")
@@ -141,8 +143,8 @@ class CodecCurrencyTypeTest {
         ExternalItemCurrency fromJson = type.deserialize(id("nugget"), type.serialize(currency));
         ExternalItemCurrency fromNbt = type.deserializeNbt(id("nugget"), type.serializeNbt(currency));
 
-        assertTrue(ItemStack.isSameItemSameTags(stack, fromJson.getItemType()));
-        assertTrue(ItemStack.isSameItemSameTags(stack, fromNbt.getItemType()));
+        assertTrue(TestItems.sameItemSameData(stack, fromJson.getItemType()));
+        assertTrue(TestItems.sameItemSameData(stack, fromNbt.getItemType()));
     }
 
     @Test

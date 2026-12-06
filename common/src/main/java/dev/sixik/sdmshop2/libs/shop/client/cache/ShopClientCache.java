@@ -1,6 +1,8 @@
 package dev.sixik.sdmshop2.libs.shop.client.cache;
 
-import dev.architectury.platform.Platform;
+import dev.sixik.sdmshop2.utils.McCompat;
+
+import dev.sixik.sdmshop2.libs.platform.loader.PlatformHooks;
 import dev.sixik.sdmshop2.libs.platform.SDMPlatform;
 import dev.sixik.sdmshop2.libs.shop.base.ObjectIdGetter;
 import dev.sixik.sdmshop2.libs.shop.base.ShopEntity;
@@ -15,8 +17,6 @@ import dev.sixik.sdmshop2.libs.shop.components.misc.NameComponent;
 import dev.sixik.sdmshop2.libs.shop.components.utils.ShopComponentsUtils;
 import dev.sixik.sdmshop2.libs.shop.editor.ShopEditSession;
 import it.unimi.dsi.fastutil.objects.ObjectList;
-import net.fabricmc.api.EnvType;
-import net.fabricmc.api.Environment;
 import net.minecraft.client.resources.language.I18n;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
@@ -26,7 +26,6 @@ import java.nio.file.Path;
 import java.util.*;
 import java.util.concurrent.atomic.AtomicBoolean;
 
-@Environment(EnvType.CLIENT)
 public final class ShopClientCache {
 
     private static final int MAX_EDITOR_HISTORY = 64;
@@ -56,7 +55,7 @@ public final class ShopClientCache {
     }
 
     public static Path defaultFile() {
-        return SDMPlatform.resolveSdmDir(Platform.getConfigFolder(), "shop").resolve("client_cache.json");
+        return SDMPlatform.resolveSdmDir(PlatformHooks.get().configDir(), "shop").resolve("client_cache.json");
     }
 
     public static Set<UUID> getFavorites() {
@@ -258,7 +257,7 @@ public final class ShopClientCache {
     }
 
     private static String resolveDisplayText(String value) {
-        return I18n.exists(value) ? Component.translatable(value).getString() : value;
+        return McCompat.hasTranslation(value) ? Component.translatable(value).getString() : value;
     }
 
     private static void registerShutdownHook() {

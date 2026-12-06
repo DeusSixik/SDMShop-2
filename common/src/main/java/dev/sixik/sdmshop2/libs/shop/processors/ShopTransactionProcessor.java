@@ -1,5 +1,7 @@
 package dev.sixik.sdmshop2.libs.shop.processors;
 
+import dev.sixik.sdmshop2.utils.McCompat;
+
 import dev.sixik.sdmshop2.libs.sdmeconomy.SDMEconomyPlatform;
 import dev.sixik.sdmshop2.libs.shop.base.ShopOffer;
 import dev.sixik.sdmshop2.libs.shop.components.api.*;
@@ -54,7 +56,7 @@ public class ShopTransactionProcessor {
             return false;
         }
 
-        final MinecraftServer server = player.getServer();
+        final MinecraftServer server = McCompat.server(player);
 
         if (!ShopScriptEvents.SCRIPT_BEFORE_PURCHASE_EVENT.invoker().invoke(offer, player, normalizeGroupId(chosenGroupId), amount)) {
             failPurchase(offer, player, chosenGroupId, amount, ShopScriptEvents.PurchaseFailureReason.SCRIPT_CANCELLED);

@@ -73,11 +73,15 @@ public class BankAccount {
     private Runnable onUpdate = () -> {};
 
     public BankAccount(Player player) {
-        this(player.getGameProfile());
+        this(player.getUUID());
     }
 
     public BankAccount(GameProfile profile) {
+        //? if >=1.21.9 {
+        /*this(profile.id());
+        *///?} else {
         this(profile.getId());
+        //?}
     }
 
     public BankAccount(UUID gameProfileId) {
@@ -237,17 +241,17 @@ public class BankAccount {
         final Map<ResourceLocation, BigDecimal> parsed = new HashMap<>();
 
         for (int i = 0; i < list.size(); i++) {
-            final CompoundTag entry = list.getCompound(i);
-            final ResourceLocation id = ResourceLocation.tryParse(entry.getString("id"));
+            final CompoundTag entry = NbtExtern.getCompound(list, i);
+            final ResourceLocation id = ResourceLocation.tryParse(NbtExtern.getString(entry, "id"));
             if (id == null) {
-                SDMEconomyService.LOGGER.error("Skipping balance with invalid currency id '{}'", entry.getString("id"));
+                SDMEconomyService.LOGGER.error("Skipping balance with invalid currency id '{}'", NbtExtern.getString(entry, "id"));
                 continue;
             }
 
             try {
-                parsed.put(id, new BigDecimal(entry.getString("val")));
+                parsed.put(id, new BigDecimal(NbtExtern.getString(entry, "val")));
             } catch (NumberFormatException exception) {
-                SDMEconomyService.LOGGER.error("Skipping invalid balance '{}' for currency {}", entry.getString("val"), id);
+                SDMEconomyService.LOGGER.error("Skipping invalid balance '{}' for currency {}", NbtExtern.getString(entry, "val"), id);
             }
         }
 

@@ -1,6 +1,6 @@
 package dev.sixik.sdmshop2.libs.platform.utils.network.async;
 
-import dev.architectury.networking.NetworkManager;
+import dev.sixik.sdmal.api.network.PacketContext;
 import io.netty.buffer.Unpooled;
 import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.server.level.ServerPlayer;
@@ -67,11 +67,11 @@ public final class AsyncRequestType<P extends AsyncRequestPacket<R>, R> {
         return AsyncBridge.askPlayer(player, packet);
     }
 
-    public void register(BiFunction<P, NetworkManager.PacketContext, R> processor) {
+    public void register(BiFunction<P, PacketContext, R> processor) {
         AsyncBridge.registerHandler(this, processor);
     }
 
-    public void register(BiConsumer<P, NetworkManager.PacketContext> processor) {
+    public void register(BiConsumer<P, PacketContext> processor) {
         Objects.requireNonNull(processor, "processor");
         if (hasResponse) {
             throw new IllegalStateException("Void handler cannot be used for AsyncRequestType with response: " + subject);

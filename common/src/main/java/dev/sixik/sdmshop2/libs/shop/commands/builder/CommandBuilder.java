@@ -1,5 +1,7 @@
 package dev.sixik.sdmshop2.libs.shop.commands.builder;
 
+import dev.sixik.sdmshop2.utils.McCompat;
+
 import com.mojang.brigadier.Command;
 import com.mojang.brigadier.CommandDispatcher;
 import com.mojang.brigadier.builder.ArgumentBuilder;
@@ -34,7 +36,7 @@ public class CommandBuilder {
     }
 
     public CommandBuilder requires(int permissionLevel) {
-        this.requirement = s -> s.hasPermission(permissionLevel);
+        this.requirement = s -> McCompat.hasPermission(s, permissionLevel);
         return this;
     }
 

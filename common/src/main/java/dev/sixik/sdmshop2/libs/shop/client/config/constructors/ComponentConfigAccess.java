@@ -7,8 +7,6 @@ import dev.sixik.sdmshop2.libs.shop.components.api.annotation.ComponentNumberRan
 import dev.sixik.sdmshop2.libs.shop.components.api.annotation.ComponentStringRegex;
 import it.unimi.dsi.fastutil.objects.Object2ObjectOpenHashMap;
 import it.unimi.dsi.fastutil.objects.ObjectArrayList;
-import net.fabricmc.api.EnvType;
-import net.fabricmc.api.Environment;
 import org.jspecify.annotations.Nullable;
 
 import java.lang.invoke.MethodHandle;
@@ -18,7 +16,6 @@ import java.lang.reflect.ParameterizedType;
 import java.lang.reflect.Type;
 import java.util.Map;
 
-@Environment(EnvType.CLIENT)
 public class ComponentConfigAccess {
 
     private static final Map<Class<?>, ObjectArrayList<CachedField>> CACHE = new Object2ObjectOpenHashMap<>();

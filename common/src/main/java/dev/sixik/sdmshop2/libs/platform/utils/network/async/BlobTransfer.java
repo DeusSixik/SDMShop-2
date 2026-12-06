@@ -1,10 +1,11 @@
 package dev.sixik.sdmshop2.libs.platform.utils.network.async;
 
-import dev.architectury.networking.NetworkManager;
+import dev.sixik.sdmal.api.network.PacketContext;
+import dev.sixik.sdmshop2.libs.platform.utils.network.async.transport.BlobTransferC2S;
+import dev.sixik.sdmshop2.libs.platform.utils.network.async.transport.BlobTransferS2C;
+import dev.sixik.sdmshop2.libs.platform.utils.network.async.transport.RawFrames;
 import io.netty.buffer.ByteBuf;
 import io.netty.buffer.Unpooled;
-import net.fabricmc.api.EnvType;
-import net.fabricmc.api.Environment;
 import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerPlayer;
@@ -20,8 +21,6 @@ import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.function.Consumer;
 
 public final class BlobTransfer {
-
-    public static final ResourceLocation CHANNEL = new ResourceLocation("sdm_platform_mod", "blob_channel");
 
     private static final Logger LOGGER = LoggerFactory.getLogger(BlobTransfer.class);
 
@@ -41,26 +40,37 @@ public final class BlobTransfer {
         }, 10, 10, TimeUnit.SECONDS);
     }
 
+    /**
+     * Транспорт регистрирует SDMAL автоматически; метод оставлен для совместимости вызывающего кода.
+     */
     public static void initServer() {
-        if (SERVER_INITIALIZED.compareAndSet(false, true)) {
-            NetworkManager.registerReceiver(NetworkManager.Side.C2S, CHANNEL, BlobTransfer::onPacket);
-        }
+        SERVER_INITIALIZED.set(true);
     }
 
-    @Environment(EnvType.CLIENT)
+    /** См. {@link #initServer()}. */
     public static void initClient() {
-        if (CLIENT_INITIALIZED.compareAndSet(false, true)) {
-            NetworkManager.registerReceiver(NetworkManager.Side.S2C, CHANNEL, BlobTransfer::onPacket);
+        CLIENT_INITIALIZED.set(true);
+    }
+
+    /**
+     * Точка входа транспорта: вызывается пакетами SDMAL в игровом потоке получателя.
+     */
+    public static void receive(final byte[] data, final PacketContext context) {
+        final FriendlyByteBuf buf = RawFrames.wrap(data);
+        try {
+            onPacket(buf, context);
+        } finally {
+            buf.release();
         }
     }
 
     public static void sendToPlayer(ServerPlayer player, long responseId, FriendlyByteBuf hugeData) {
         Objects.requireNonNull(player, "player");
-        sendInternal(hugeData, responseId, buf -> NetworkManager.sendToPlayer(player, CHANNEL, buf));
+        sendInternal(hugeData, responseId, buf -> RawFrames.toPlayer(player, buf, BlobTransferS2C::new));
     }
 
     public static void sendToServer(long requestId, FriendlyByteBuf hugeData) {
-        sendInternal(hugeData, requestId, buf -> NetworkManager.sendToServer(CHANNEL, buf));
+        sendInternal(hugeData, requestId, buf -> RawFrames.toServer(buf, BlobTransferC2S::new));
     }
 
     private static void sendInternal(ByteBuf data, long id, Consumer<FriendlyByteBuf> sender) {
@@ -92,7 +102,7 @@ public final class BlobTransfer {
         }
     }
 
-    private static void onPacket(FriendlyByteBuf buf, NetworkManager.PacketContext context) {
+    private static void onPacket(FriendlyByteBuf buf, PacketContext context) {
         if (buf.readableBytes() < Long.BYTES + Integer.BYTES * 3) {
             LOGGER.warn("Received malformed BlobTransfer packet: {} readable bytes", buf.readableBytes());
             return;
@@ -141,7 +151,7 @@ public final class BlobTransfer {
         if (completedData != null) {
             INCOMING_BUFFERS.remove(key, receiver);
             FriendlyByteBuf finalData = completedData;
-            context.queue(() -> AsyncBridge.completeExternal(id, finalData));
+            context.enqueueWork(() -> AsyncBridge.completeExternal(id, finalData));
         }
     }
 
@@ -197,8 +207,8 @@ public final class BlobTransfer {
     }
 
     private record BlobKey(UUID playerId, long id) {
-        private static BlobKey of(NetworkManager.PacketContext context, long id) {
-            if (context.getPlayer() instanceof ServerPlayer serverPlayer) {
+        private static BlobKey of(PacketContext context, long id) {
+            if (context.player() instanceof ServerPlayer serverPlayer) {
                 return new BlobKey(serverPlayer.getUUID(), id);
             }
             return new BlobKey(null, id);

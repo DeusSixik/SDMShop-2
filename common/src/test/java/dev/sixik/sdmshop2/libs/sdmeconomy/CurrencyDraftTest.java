@@ -1,5 +1,6 @@
 package dev.sixik.sdmshop2.libs.sdmeconomy;
 
+import dev.sixik.sdmshop2.TestItems;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import com.google.gson.JsonPrimitive;
@@ -43,7 +44,7 @@ class CurrencyDraftTest {
         ItemStack stack = new ItemStack(Items.DIAMOND, 12);
         CompoundTag tag = new CompoundTag();
         tag.putString("marker", "gem");
-        stack.setTag(tag);
+        TestItems.withData(stack, tag);
         return stack;
     }
 
@@ -138,7 +139,7 @@ class CurrencyDraftTest {
 
         CurrencyDraft item = CurrencyDraft.fromCurrency(new ExternalItemCurrency(id("i"), namedDiamonds()));
         assertEquals(CurrencyDraft.Kind.ITEM, item.kind());
-        assertTrue(ItemStack.isSameItemSameTags(namedDiamonds(), item.itemStack()));
+        assertTrue(TestItems.sameItemSameData(namedDiamonds(), item.itemStack()));
     }
 
     @Test

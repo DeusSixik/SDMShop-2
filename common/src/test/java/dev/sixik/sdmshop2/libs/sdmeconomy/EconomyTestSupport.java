@@ -1,5 +1,6 @@
 package dev.sixik.sdmshop2.libs.sdmeconomy;
 
+import dev.sixik.sdmshop2.utils.Ids;
 import dev.sixik.sdmshop2.libs.sdmeconomy.custom_currency.BasicCoinCurrency;
 import dev.sixik.sdmshop2.libs.sdmeconomy.icons.CurrencyIcon;
 import dev.sixik.sdmshop2.libs.sdmeconomy.icons.IconType;
@@ -30,7 +31,9 @@ public final class EconomyTestSupport {
     public static void bootstrap() {
         SharedConstants.tryDetectVersion();
         Bootstrap.bootStrap();
+        dev.sixik.sdmshop2.TestRegistries.bindItemComponents();
     }
+
 
     /**
      * Подменяет статические пути и конфиг {@link SDMEconomyPlatform}.
@@ -48,7 +51,7 @@ public final class EconomyTestSupport {
     }
 
     public static ResourceLocation id(String path) {
-        return new ResourceLocation("sdm_test", path);
+        return Ids.of("sdm_test", path);
     }
 
     /**

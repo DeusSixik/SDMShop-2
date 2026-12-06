@@ -66,7 +66,7 @@ class SDMEconomyFTBQuestCurrencySupportTest {
         SDMEconomyService.init(service);
 
         player = Mockito.mock(ServerPlayer.class);
-        Mockito.when(player.getGameProfile()).thenReturn(new GameProfile(owner, "tester"));
+        Mockito.when(player.getUUID()).thenReturn(owner);
     }
 
     @AfterEach

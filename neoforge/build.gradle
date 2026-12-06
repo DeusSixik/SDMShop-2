@@ -1,0 +1,50 @@
+import dev.kikugie.stonecutter.controller.task.StonecutterTaskMutexService
+
+plugins {
+    id 'net.neoforged.moddev' version '2.0.148'
+    id 'java-library'
+}
+apply from: rootProject.file('build.gradle')
+
+def mc = stonecutter.current.version
+neoForge {
+    version = loader_version
+    mods {
+        "${mod_id}" { sourceSet sourceSets.main }
+        sdmshop2_gametest { sourceSet sourceSets.gametest }
+    }
+    runs {
+        client { client() }
+        server {
+            server()
+            programArgument '--nogui'
+        }
+        // runGameTestServer: прогоняет игровые тесты и завершается с ненулевым кодом при провале.
+        gameTestServer {
+            type = 'gameTestServer'
+            sourceSet = sourceSets.gametest
+            gameDirectory = project.file('run/gametest')
+            systemProperty 'neoforge.enabledGameTestNamespaces', 'sdmshop2_gametest'
+        }
+    }
+}
+neoForge.addModdingDependenciesTo(sourceSets.gametest)
+dependencies {
+    implementation "com.github.DeusSixik.SDM-Advanced-Library:sdmal-neoforge-${mc}:${sdmal_version}"
+    implementation "com.github.DeusSixik.UniGui:unigui-neoforge-${mc}:v${unigui_version}"
+    ["com.github.ben-manes.caffeine:caffeine:${caffeine_version}",
+     "org.mongodb:mongodb-driver-sync:${mongodb_version}",
+     "org.yaml:snakeyaml:${snakeyaml_version}",
+     "com.github.DeusSixik:YamlConfig:${yamlconfig_version}"].each { String dep ->
+        implementation dep
+        jarJar(dep) { version { strictly dep.tokenize(':').last() } }
+        // До 26.1 библиотеки не-модов нужно было явно класть в рантайм-classpath запусков.
+        if (stonecutter.eval(mc, '<26.1')) additionalRuntimeClasspath dep
+    }
+}
+tasks.named('createMinecraftArtifacts') {
+    dependsOn 'stonecutterGenerate'
+    usesService(StonecutterTaskMutexService.create(gradle, 'minecraftArtifacts'))
+}
+registerGameTest('runGameTestServer', 'run/gametest')
+registerCollect(tasks.named('jar').flatMap { it.archiveFile })

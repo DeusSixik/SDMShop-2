@@ -1,6 +1,6 @@
 package dev.sixik.sdmshop2.libs.platform;
 
-import dev.architectury.event.events.common.LifecycleEvent;
+import dev.sixik.sdmshop2.libs.platform.loader.PlatformEvents;
 import net.minecraft.server.MinecraftServer;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -42,8 +42,8 @@ public class SDMPlatform {
     }
 
     public static void init() {
-        LifecycleEvent.SERVER_BEFORE_START.register(SDMPlatform::onServerOperationLoad);
-        LifecycleEvent.SERVER_STOPPED.register(SDMPlatform::onServerOperationUnload);
+        PlatformEvents.onServerAboutToStart(SDMPlatform::onServerOperationLoad);
+        PlatformEvents.onServerStopped(SDMPlatform::onServerOperationUnload);
     }
 
     public static Path resolveSdmDir(Path rootPath, String subFolder) {

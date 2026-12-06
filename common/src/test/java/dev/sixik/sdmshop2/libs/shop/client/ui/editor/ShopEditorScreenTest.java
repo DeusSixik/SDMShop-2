@@ -1,5 +1,6 @@
 package dev.sixik.sdmshop2.libs.shop.client.ui.editor;
 
+import dev.sixik.sdmshop2.utils.Ids;
 import dev.sixik.sdmshop2.libs.sdmeconomy.CurrencyDraft;
 import dev.sixik.sdmshop2.libs.shop.base.ShopInstance;
 import dev.sixik.sdmshop2.libs.shop.base.ShopOffer;
@@ -52,7 +53,7 @@ public class ShopEditorScreenTest {
 
     @BeforeEach
     void setUp() {
-        shop = ShopInstance.createManager(new ResourceLocation("sdm", "test_editor_shop"), true);
+        shop = ShopInstance.createManager(Ids.of("sdm", "test_editor_shop"), true);
         ShopEditSession session = ShopEditSession.forShop(shop, UUID.randomUUID());
         ShopEditorState.get().startSession(session, shop);
     }

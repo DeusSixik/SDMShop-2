@@ -1,5 +1,6 @@
 package dev.sixik.sdmshop2.libs.shop.components.misc;
 
+import dev.sixik.sdmshop2.utils.Ids;
 import dev.sixik.sdmshop2.libs.shop.components.api.IComponentType;
 import dev.sixik.sdmshop2.libs.shop.components.api.ShopComponent;
 import dev.sixik.sdmshop2.libs.shop.components.api.annotation.ComponentConfig;
@@ -48,7 +49,7 @@ public class CatalogComponent extends ShopComponent {
             .build();
 
     protected static final String NULL = "none";
-    public static final ResourceLocation EMPTY_ICON_TEXTURE = new ResourceLocation("sdm", "empty_icon");
+    public static final ResourceLocation EMPTY_ICON_TEXTURE = Ids.of("sdm", "empty_icon");
 
     public enum IconType {
         NONE,

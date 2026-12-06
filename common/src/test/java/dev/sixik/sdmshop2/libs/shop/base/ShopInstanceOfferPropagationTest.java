@@ -1,5 +1,6 @@
 package dev.sixik.sdmshop2.libs.shop.base;
 
+import dev.sixik.sdmshop2.utils.Ids;
 import com.google.gson.JsonObject;
 import dev.sixik.sdmshop2.libs.shop.components.misc.CatalogComponent;
 import net.minecraft.resources.ResourceLocation;
@@ -22,7 +23,7 @@ class ShopInstanceOfferPropagationTest {
 
     @Test
     void offerUpdateReindexesParentShopCategories() {
-        ShopInstance shop = ShopInstance.createManager(new ResourceLocation("sdm", "propagation_test"), true);
+        ShopInstance shop = ShopInstance.createManager(Ids.of("sdm", "propagation_test"), true);
         ShopOffer offer = ShopOffer.create(UUID.randomUUID(), true);
         CatalogComponent catalog = offer.getComponent(CatalogComponent.class).orElseThrow();
         UUID oldCatalogId = catalog.getUuid();

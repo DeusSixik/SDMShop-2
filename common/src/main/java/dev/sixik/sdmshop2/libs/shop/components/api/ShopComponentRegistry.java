@@ -1,5 +1,6 @@
 package dev.sixik.sdmshop2.libs.shop.components.api;
 
+import dev.sixik.sdmshop2.utils.Ids;
 import com.google.common.collect.Maps;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonSyntaxException;
@@ -86,7 +87,7 @@ public class ShopComponentRegistry {
      */
     public static ShopComponent fromJson(JsonObject json) {
         if (!json.has("type")) throw new JsonSyntaxException("Component missing 'type'");
-        ResourceLocation id = new ResourceLocation(json.get("type").getAsString());
+        ResourceLocation id = Ids.parse(json.get("type").getAsString());
 
         IComponentType<?> type = TYPES.get(id);
         if (type == null) throw new JsonSyntaxException("Unknown component type: " + id);

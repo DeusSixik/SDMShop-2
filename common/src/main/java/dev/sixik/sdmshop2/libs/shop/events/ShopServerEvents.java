@@ -1,7 +1,7 @@
 package dev.sixik.sdmshop2.libs.shop.events;
 
-import dev.architectury.event.Event;
-import dev.architectury.event.EventFactory;
+import dev.sixik.sdmshop2.libs.platform.event.Event;
+import dev.sixik.sdmshop2.libs.platform.event.EventFactory;
 import dev.sixik.sdmshop2.libs.shop.base.ShopOffer;
 import dev.sixik.sdmshop2.libs.shop.base.ShopTable;
 import dev.sixik.sdmshop2.libs.shop.processors.ShopTransactionProcessor;

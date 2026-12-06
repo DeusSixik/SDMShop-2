@@ -1,5 +1,7 @@
 package dev.sixik.sdmshop2.libs.shop.client.ui.editor;
 
+import dev.sixik.sdmshop2.utils.McCompat;
+
 import dev.sixik.sdmshop2.libs.shop.client.ui.ShopScreenController;
 import dev.sixik.sdmshop2.libs.shop.client.ui.theme.ShopEditorStyles;
 import dev.sixik.sdmshop2.libs.shop.client.ui.widgets.ShopItemWidget;
@@ -307,7 +309,7 @@ public final class ShopPropertyRows {
                             return;
                         }
                         ResourceLocation id = ResourceLocation.tryParse(text);
-                        Item item = id != null ? BuiltInRegistries.ITEM.get(id) : Items.AIR;
+                        Item item = id != null ? McCompat.item(id) : Items.AIR;
                         if (item != null && item != Items.AIR) {
                             ItemStack newStack = new ItemStack(item, 1);
                             slot.item(newStack);

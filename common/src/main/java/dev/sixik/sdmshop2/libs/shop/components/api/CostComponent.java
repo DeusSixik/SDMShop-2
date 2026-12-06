@@ -9,8 +9,6 @@ import dev.sixik.unigui.api.widget.Widget;
 import lombok.Getter;
 import lombok.Setter;
 
-import net.fabricmc.api.EnvType;
-import net.fabricmc.api.Environment;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.entity.player.Player;
 
@@ -80,7 +78,6 @@ public abstract class CostComponent extends ShopComponent {
      *
      * @return fresh icon widget, or null for a text-only default payment row.
      */
-    @Environment(EnvType.CLIENT)
     @Nullable
     public Widget getRenderIcon() {
         return null;
@@ -97,7 +94,6 @@ public abstract class CostComponent extends ShopComponent {
      * @return a fresh payment widget.
      */
     @Override
-    @Environment(EnvType.CLIENT)
     public Widget createRender() {
         return ShopRenderWidgets.cost(
                 getRenderIcon(), ShopOfferPresentation.formatAmount(getBaseAmount()));

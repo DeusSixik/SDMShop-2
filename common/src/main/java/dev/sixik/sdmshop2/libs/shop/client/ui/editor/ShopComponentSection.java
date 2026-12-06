@@ -1,5 +1,7 @@
 package dev.sixik.sdmshop2.libs.shop.client.ui.editor;
 
+import dev.sixik.sdmshop2.utils.McCompat;
+
 import dev.sixik.sdmshop2.libs.sdmeconomy.ICurrency;
 import dev.sixik.sdmshop2.libs.sdmeconomy.SDMEconomyServiceClient;
 import dev.sixik.sdmshop2.libs.shop.base.ShopOffer;
@@ -486,7 +488,7 @@ public class ShopComponentSection extends LinearBox {
 
     private String resolveFieldLabel(String key) {
         if (key == null || key.isBlank()) return "";
-        if (I18n.exists(key)) {
+        if (McCompat.hasTranslation(key)) {
             return Component.translatable(key).getString();
         }
         int lastDot = key.lastIndexOf('.');

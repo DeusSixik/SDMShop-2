@@ -1,5 +1,7 @@
 package dev.sixik.sdmshop2.libs.shop.components.api;
 
+import dev.sixik.sdmshop2.utils.McCompat;
+
 import dev.sixik.sdmshop2.libs.shop.components.api.annotation.ComponentConfig;
 import dev.sixik.sdmshop2.libs.shop.serializer.ComponentSerializer;
 import dev.sixik.sdmshop2.libs.shop.serializer.codec.FieldCodecs;
@@ -32,7 +34,7 @@ public abstract class PromoComponent extends ShopComponent {
     }
 
     public boolean isActive(Player player) {
-        return isActive(player.getServer());
+        return isActive(McCompat.server(player));
     }
 
     @Override

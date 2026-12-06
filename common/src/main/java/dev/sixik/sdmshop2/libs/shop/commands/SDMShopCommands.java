@@ -1,11 +1,12 @@
 package dev.sixik.sdmshop2.libs.shop.commands;
 
+import dev.sixik.sdmshop2.utils.Ids;
 import com.mojang.brigadier.CommandDispatcher;
 import com.mojang.brigadier.arguments.StringArgumentType;
 import com.mojang.brigadier.context.CommandContext;
 import com.mojang.brigadier.suggestion.Suggestions;
 import com.mojang.brigadier.suggestion.SuggestionsBuilder;
-import dev.architectury.platform.Platform;
+import dev.sixik.sdmshop2.libs.platform.loader.PlatformHooks;
 import dev.sixik.sdmshop2.libs.shop.base.ShopInstance;
 import dev.sixik.sdmshop2.libs.shop.base.ShopOffer;
 import dev.sixik.sdmshop2.libs.shop.base.ShopTable;
@@ -41,7 +42,7 @@ public class SDMShopCommands {
                         .executes(ctx -> {
                             ResourceLocation shopId = ResourceLocationArgument.getId(ctx, "shop_id");
                             if(shopId.getNamespace().equals("minecraft"))
-                                shopId = new ResourceLocation("sdm", shopId.getPath());
+                                shopId = Ids.of("sdm", shopId.getPath());
 
                             ResourceLocation finalShopId = shopId;
 
@@ -70,7 +71,7 @@ public class SDMShopCommands {
                                     final Collection<ServerPlayer> targets = EntityArgument.getPlayers(ctx, "targets");
                                     ResourceLocation shopId = ResourceLocationArgument.getId(ctx, "shop_id");
                                     if(shopId.getNamespace().equals("minecraft"))
-                                        shopId = new ResourceLocation("sdm", shopId.getPath());
+                                        shopId = Ids.of("sdm", shopId.getPath());
                                     final ResourceLocation finalShopId = shopId;
 
                                     final ShopInstance shop = ShopTable.Instance.getShop(shopId);
@@ -144,7 +145,7 @@ public class SDMShopCommands {
                 })
                 .register(dispatcher);
 
-        if(Platform.isDevelopmentEnvironment()) {
+        if(PlatformHooks.get().isDevelopmentEnvironment()) {
             SDMShopCommandsDebug.init(dispatcher);
         }
     }
@@ -226,7 +227,7 @@ public class SDMShopCommands {
     }
 
     private static ResourceLocation normalizeShopId(ResourceLocation shopId) {
-        return shopId.getNamespace().equals("minecraft") ? new ResourceLocation("sdm", shopId.getPath()) : shopId;
+        return shopId.getNamespace().equals("minecraft") ? Ids.of("sdm", shopId.getPath()) : shopId;
     }
 
     private static void sendResetResult(CommandContext<CommandSourceStack> ctx, boolean changed, String success, String noData) {

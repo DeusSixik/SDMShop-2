@@ -11,9 +11,8 @@ import dev.sixik.sdmshop2.libs.sdmeconomy.custom_currency.ExternalItemCurrency;
 import dev.sixik.sdmshop2.libs.sdmeconomy.custom_currency.SimpleTextCurrency;
 import dev.sixik.sdmshop2.libs.sdmeconomy.network.packets.SendDynamicCurrencyS2C;
 import dev.sixik.sdmshop2.libs.sdmeconomy.network.packets.SendPlayerAccountS2C;
-import io.netty.buffer.Unpooled;
+import dev.sixik.sdmshop2.libs.platform.utils.network.NbtBytes;
 import net.minecraft.nbt.CompoundTag;
-import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.item.ItemStack;
@@ -25,7 +24,6 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.mockito.Mockito;
 
-import java.lang.reflect.Field;
 import java.math.BigDecimal;
 import java.nio.file.Path;
 import java.util.UUID;
@@ -34,7 +32,8 @@ import static dev.sixik.sdmshop2.libs.sdmeconomy.EconomyTestSupport.id;
 import static org.junit.jupiter.api.Assertions.*;
 
 /**
- * Проверяет запись/чтение пакетов экономики через {@link FriendlyByteBuf}.
+ * Проверяет полезную нагрузку пакетов экономики: NBT в {@code byte[]}-поле record'а SDMAL и обратно.
+ * Сериализацию самих полей выполняет SDMAL (копирует {@code byte[]} как есть).
  * {@code handle()} не тестируется: он обращается к клиентскому UI (ShopScreenController).
  */
 class EconomyPacketsTest {
@@ -55,7 +54,7 @@ class EconomyPacketsTest {
         snapshot = EconomyTestSupport.snapshot();
         previousService = SDMEconomyService.getInstance();
         EconomyTestSupport.isolateCurrencies(tempDir);
-        SDMEconomyCurrencyRegistry.registerType(new ResourceLocation("minecraft", "item"), ExternalItemCurrency.TYPE);
+        SDMEconomyCurrencyRegistry.registerType(ResourceLocation.tryBuild("minecraft", "item"), ExternalItemCurrency.TYPE);
     }
 
     @AfterEach
@@ -64,16 +63,9 @@ class EconomyPacketsTest {
         snapshot.restore();
     }
 
-    private static FriendlyByteBuf transmit(java.util.function.Consumer<FriendlyByteBuf> writer) {
-        FriendlyByteBuf buf = new FriendlyByteBuf(Unpooled.buffer());
-        writer.accept(buf);
-        return buf;
-    }
-
-    private static CompoundTag nbtOf(Object packet, String field) throws Exception {
-        Field f = packet.getClass().getDeclaredField(field);
-        f.setAccessible(true);
-        return (CompoundTag) f.get(packet);
+    /** Имитирует передачу: SDMAL доставляет копию массива байт. */
+    private static byte[] transmit(byte[] payload) {
+        return payload.clone();
     }
 
     @Test
@@ -87,16 +79,14 @@ class EconomyPacketsTest {
         Mockito.when(service.getAccount(owner)).thenReturn(account);
         SDMEconomyService.init(service);
         ServerPlayer player = Mockito.mock(ServerPlayer.class);
-        Mockito.when(player.getGameProfile()).thenReturn(new GameProfile(owner, "tester"));
+        Mockito.when(player.getUUID()).thenReturn(owner);
 
-        SendPlayerAccountS2C outgoing = new SendPlayerAccountS2C(player);
-        FriendlyByteBuf buf = transmit(outgoing::write);
-        SendPlayerAccountS2C incoming = new SendPlayerAccountS2C(buf);
+        SendPlayerAccountS2C outgoing = SendPlayerAccountS2C.of(player);
+        SendPlayerAccountS2C incoming = new SendPlayerAccountS2C(transmit(outgoing.accountNbt()));
 
         BankAccount client = new BankAccount(UUID.randomUUID());
-        client.deserializeNbt(nbtOf(incoming, "accountNbt"));
+        client.deserializeNbt(NbtBytes.read(incoming.accountNbt()));
         assertEquals(new BigDecimal("98765432109876543210.0123456789"), client.getBalance(gold));
-        assertEquals(0, buf.readableBytes());
     }
 
     @Test
@@ -104,9 +94,9 @@ class EconomyPacketsTest {
         SDMEconomyCurrencyRegistry.registerAndSaveCurrency(new ExternalItemCurrency(id("gems"), new ItemStack(Items.DIAMOND)));
         SDMEconomyCurrencyRegistry.registerAndSaveStoredCurrency(new SimpleTextCurrency(id("tokens"), "Жетоны", "Ж"));
 
-        SendDynamicCurrencyS2C outgoing = new SendDynamicCurrencyS2C();
-        SendDynamicCurrencyS2C incoming = new SendDynamicCurrencyS2C(transmit(outgoing::write));
-        CompoundTag nbt = nbtOf(incoming, "nbt");
+        SendDynamicCurrencyS2C outgoing = SendDynamicCurrencyS2C.current();
+        SendDynamicCurrencyS2C incoming = new SendDynamicCurrencyS2C(transmit(outgoing.nbt()));
+        CompoundTag nbt = NbtBytes.read(incoming.nbt());
 
         assertEquals(Items.DIAMOND, ((ExternalItemCurrency) SDMEconomyCurrencyRegistry.deserializeCurrencies(nbt).get(id("gems"))).getItemType().getItem());
         SimpleTextCurrency tokens = (SimpleTextCurrency) SDMEconomyCurrencyRegistry.deserializeStoredCurrencies(nbt).get(id("tokens"));

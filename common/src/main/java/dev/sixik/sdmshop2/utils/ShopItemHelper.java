@@ -77,7 +77,7 @@ public class ShopItemHelper {
 
         if (remaining > 0) {
             // Дропаем остаток в мир
-            player.drop(itemStack.copyWithCount((int) remaining), false);
+            McCompat.drop(player, itemStack.copyWithCount((int) remaining));
         }
         return true;
     }
@@ -145,8 +145,10 @@ public class ShopItemHelper {
         /*
             Если NBT не важен, или его нет у обоих - всё ок.
          */
-        boolean shopHasTag = shopItem.hasTag();
-        boolean targetHasTag = targetItem.hasTag();
+        CompoundTag shopTag = ItemStacks.tag(shopItem);
+        CompoundTag targetTag = ItemStacks.tag(targetItem);
+        boolean shopHasTag = shopTag != null;
+        boolean targetHasTag = targetTag != null;
 
         if (!shopHasTag && !targetHasTag) return true;
 
@@ -159,7 +161,6 @@ public class ShopItemHelper {
             if (ignoreDamage && targetItem.isDamageableItem()) {
 
                 // У игрока есть тег, но это ТОЛЬКО Damage?
-                CompoundTag targetTag = targetItem.getTag();
                 return isTagEmptyExceptDamage(targetTag);
             }
             return false; // У магазина нет тега, у игрока есть (и это не просто damage)
@@ -167,9 +168,6 @@ public class ShopItemHelper {
 
         // Если у магазина есть тег
         if (!targetHasTag) return false;
-
-        CompoundTag shopTag = shopItem.getTag();
-        CompoundTag targetTag = targetItem.getTag();
 
         if (ignoreDamage && shopItem.isDamageableItem()) {
             // Сложная проверка: сравниваем теги, игнорируя ключ "Damage"
@@ -184,7 +182,7 @@ public class ShopItemHelper {
      */
     private static boolean isTagEmptyExceptDamage(CompoundTag tag) {
         if (tag == null || tag.isEmpty()) return true;
-        if (tag.size() == 1 && tag.contains("Damage")) return true;
+        if (tag.size() == 1 && tag.contains(ItemStacks.DAMAGE_KEY)) return true;
         return false;
     }
 
@@ -201,8 +199,8 @@ public class ShopItemHelper {
         // Медленная проверка: копируем и чистим (самый надежный способ)
         CompoundTag c1 = tag1.copy();
         CompoundTag c2 = tag2.copy();
-        c1.remove("Damage");
-        c2.remove("Damage");
+        c1.remove(ItemStacks.DAMAGE_KEY);
+        c2.remove(ItemStacks.DAMAGE_KEY);
 
         return c1.equals(c2);
     }

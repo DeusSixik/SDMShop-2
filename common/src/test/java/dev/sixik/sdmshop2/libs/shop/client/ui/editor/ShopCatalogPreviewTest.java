@@ -1,5 +1,6 @@
 package dev.sixik.sdmshop2.libs.shop.client.ui.editor;
 
+import dev.sixik.sdmshop2.utils.Ids;
 import dev.sixik.sdmshop2.libs.shop.base.ShopInstance;
 import dev.sixik.sdmshop2.libs.shop.base.ShopOffer;
 import dev.sixik.sdmshop2.libs.shop.client.cache.ClientCache;
@@ -46,7 +47,7 @@ public class ShopCatalogPreviewTest {
 
     @BeforeEach
     void setUp() {
-        shop = ShopInstance.createManager(new ResourceLocation("sdm", "test_shop"), true);
+        shop = ShopInstance.createManager(Ids.of("sdm", "test_shop"), true);
         offer1 = ShopOffer.create(UUID.randomUUID(), false);
         offer1.addComponent(new NameComponent("Offer 1"));
         offer1.addComponent(new CatalogComponent("test_cat"));

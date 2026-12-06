@@ -6,8 +6,11 @@ import dev.sixik.sdmshop2.libs.shop.components.api.ShopComponent;
 import net.minecraft.network.FriendlyByteBuf;
 
 import java.util.Collection;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.function.BiConsumer;
+import java.util.function.Function;
 
 public class NetworkExtern {
 
@@ -19,29 +22,32 @@ public class NetworkExtern {
     }
 
     public static <ComponentType extends ShopComponent, ValueType> Map<ComponentType, ValueType> readMap(
-            FriendlyByteBuf buf, List<ComponentType> getterList, FriendlyByteBuf.Reader<ValueType> valueReader
+            FriendlyByteBuf buf, List<ComponentType> getterList, Function<? super FriendlyByteBuf, ValueType> valueReader
     ) {
         return readMap(buf, getterList, valueReader, "ShopNetworkApi");
     }
 
     public static <ComponentType extends ShopComponent, ValueType> Map<ComponentType, ValueType> readMap(
-            FriendlyByteBuf buf, List<ComponentType> getterList, FriendlyByteBuf.Reader<ValueType> valueReader, String debugLabel
+            FriendlyByteBuf buf, List<ComponentType> getterList, Function<? super FriendlyByteBuf, ValueType> valueReader, String debugLabel
     ) {
-        return buf.readMap(
-                data_buf -> {
-                    int index = data_buf.readVarInt();
-                    if (index < 0 || index >= getterList.size()) {
-                        SDMShop2.LOGGER.error("[{}] Desync! Component index {} out of bounds.", debugLabel, index);
-                        return null;
-                    }
-                    return getterList.get(index);
-                },
-                valueReader
-        );
+        // Тот же формат, что FriendlyByteBuf.readMap: VarInt размер, затем пары ключ/значение.
+        int size = buf.readVarInt();
+        Map<ComponentType, ValueType> map = new HashMap<>(Math.max(16, (int) (size / 0.75F) + 1));
+        for (int i = 0; i < size; i++) {
+            int index = buf.readVarInt();
+            ComponentType key = null;
+            if (index < 0 || index >= getterList.size()) {
+                SDMShop2.LOGGER.error("[{}] Desync! Component index {} out of bounds.", debugLabel, index);
+            } else {
+                key = getterList.get(index);
+            }
+            map.put(key, valueReader.apply(buf));
+        }
+        return map;
     }
 
     public static <ComponentType extends ShopComponent, ValueType> void writeMap(
-            FriendlyByteBuf buf, Map<ComponentType, ValueType> inMap, List<ComponentType> indexList, FriendlyByteBuf.Writer<ValueType> valueWriter
+            FriendlyByteBuf buf, Map<ComponentType, ValueType> inMap, List<ComponentType> indexList, BiConsumer<? super FriendlyByteBuf, ValueType> valueWriter
     ) {
         buf.writeVarInt(inMap.size());
         for (Map.Entry<ComponentType, ValueType> entry : inMap.entrySet()) {

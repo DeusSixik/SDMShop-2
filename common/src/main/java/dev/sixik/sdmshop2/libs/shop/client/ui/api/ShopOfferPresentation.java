@@ -1,5 +1,7 @@
 package dev.sixik.sdmshop2.libs.shop.client.ui.api;
 
+import dev.sixik.sdmshop2.utils.McCompat;
+
 import dev.sixik.sdmshop2.libs.shop.base.ShopOffer;
 import dev.sixik.sdmshop2.libs.shop.client.ui.api.ShopOfferView.CostEntry;
 import dev.sixik.sdmshop2.libs.shop.client.ui.api.ShopOfferView.CostGroup;
@@ -129,7 +131,7 @@ public final class ShopOfferPresentation {
         return offer.getComponent(NameComponent.class)
                 .map(NameComponent::getName)
                 .filter(name -> !name.isBlank())
-                .map(name -> I18n.exists(name) ? Component.translatable(name).getString() : name)
+                .map(name -> McCompat.hasTranslation(name) ? Component.translatable(name).getString() : name)
                 .orElseGet(
                         () ->
                                 offer.getComponents(RewardComponent.class).stream()

@@ -19,8 +19,6 @@ import dev.sixik.sdmshop2.libs.shop.network.async.AsyncServerTasks;
 import dev.sixik.sdmshop2.libs.shop.network.packets.SendLimiterDataS2C;
 import dev.sixik.sdmshop2.utils.NetworkExtern;
 import dev.sixik.sdmshop2.utils.exceptions.NotInitializedException;
-import net.fabricmc.api.EnvType;
-import net.fabricmc.api.Environment;
 import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerPlayer;
@@ -109,7 +107,7 @@ class ShopNetworkManagerNative {
         }
 
         for (ServerPlayer player : players) {
-            new SendLimiterDataS2C(player, limiterTable).sendTo(player);
+            SendLimiterDataS2C.of(player, limiterTable).send(player);
         }
     }
 
@@ -119,7 +117,6 @@ class ShopNetworkManagerNative {
         }
     }
 
-    @Environment(EnvType.CLIENT)
     public static void requestShop(ResourceLocation shopId) {
         AsyncBridge.askServer(AsyncClientTasks.REQUEST_SHOP, buf -> {
             buf.writeResourceLocation(shopId);
@@ -128,7 +125,6 @@ class ShopNetworkManagerNative {
         });
     }
 
-    @Environment(EnvType.CLIENT)
     public static void requestShopAndOpen(ResourceLocation shopId) {
         AsyncBridge.askServer(AsyncClientTasks.REQUEST_SHOP, buf -> {
             buf.writeResourceLocation(shopId);
@@ -137,12 +133,10 @@ class ShopNetworkManagerNative {
         });
     }
 
-    @Environment(EnvType.CLIENT)
     public static void requestConfiguredShopOpen() {
         AsyncBridge.askServer(AsyncClientTasks.REQUEST_CONFIGURED_SHOP_OPEN, buf -> buf);
     }
 
-    @Environment(EnvType.CLIENT)
     public static CompletableFuture<Boolean> sendShopChanges(ShopInstance draftShop) {
         if (draftShop == null) {
             return CompletableFuture.completedFuture(false);
@@ -160,7 +154,6 @@ class ShopNetworkManagerNative {
         });
     }
 
-    @Environment(EnvType.CLIENT)
     public static CompletableFuture<Boolean> sendCurrencyChanges(Collection<CurrencyDraft> currencyDrafts) {
         if (currencyDrafts == null || currencyDrafts.isEmpty()) {
             return CompletableFuture.completedFuture(true);
@@ -181,7 +174,6 @@ class ShopNetworkManagerNative {
     /**
      * Запросить цену для одного товара по конкретной группе оплаты
      */
-    @Environment(EnvType.CLIENT)
     public static CompletableFuture<Map<CostComponent, Double>> getOfferPrice(ShopOffer shopOffer, @Nullable String chosenGroupId) {
         return AsyncBridge.askServer(AsyncClientTasks.GET_PRICES_FOR_OFFER, buf -> {
             buf.writeResourceLocation(SDMShopClient.Shop.getId());
@@ -207,7 +199,6 @@ class ShopNetworkManagerNative {
     /**
      * Запросить цены для списка товаров (например, при открытии страницы магазина)
      */
-    @Environment(EnvType.CLIENT)
     public static CompletableFuture<Map<UUID, Map<CostComponent, Double>>> getOffersPrice(Collection<ShopOffer> shopOffers, @Nullable String chosenGroupId) {
         return AsyncBridge.askServer(AsyncClientTasks.GET_PRICES_FOR_OFFER, buf -> {
             buf.writeResourceLocation(SDMShopClient.Shop.getId());
@@ -249,7 +240,6 @@ class ShopNetworkManagerNative {
     /**
      * Запросить серверные условия для одного товара
      */
-    @Environment(EnvType.CLIENT)
     public static CompletableFuture<Map<ConditionComponent, Boolean>> fetchServerCondition(ShopOffer shopOffer) {
         return AsyncBridge.askServer(AsyncClientTasks.GET_CONDITIONS_FOR_OFFER, buf -> {
             buf.writeResourceLocation(SDMShopClient.Shop.getId());
@@ -272,7 +262,6 @@ class ShopNetworkManagerNative {
         });
     }
 
-    @Environment(EnvType.CLIENT)
     public static CompletableFuture<Boolean> purchaseOffer(ShopOffer shopOffer, @Nullable String chosenGroupId, int amount) {
         if (shopOffer == null || amount <= 0) {
             return CompletableFuture.completedFuture(false);
@@ -296,7 +285,6 @@ class ShopNetworkManagerNative {
     /**
      * Запросить серверные условия для списка товаров (батч)
      */
-    @Environment(EnvType.CLIENT)
     public static CompletableFuture<Map<UUID, Map<ConditionComponent, Boolean>>> fetchServerConditions(Collection<ShopOffer> shopOffers) {
         return AsyncBridge.askServer(AsyncClientTasks.GET_CONDITIONS_FOR_OFFER, buf -> {
             buf.writeResourceLocation(SDMShopClient.Shop.getId());

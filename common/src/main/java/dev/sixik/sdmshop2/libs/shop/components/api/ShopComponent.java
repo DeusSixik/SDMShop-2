@@ -4,8 +4,6 @@ import dev.sixik.sdmshop2.libs.shop.base.ShopEntity;
 import dev.sixik.sdmshop2.libs.shop.serializer.ComponentSerializer;
 import dev.sixik.unigui.api.widget.Widget;
 
-import net.fabricmc.api.EnvType;
-import net.fabricmc.api.Environment;
 import net.minecraft.resources.ResourceLocation;
 
 import org.jetbrains.annotations.Nullable;
@@ -151,7 +149,6 @@ public abstract class ShopComponent {
      * @return a fresh widget tree, or null to omit this component from the presentation.
      */
     @Nullable
-    @Environment(EnvType.CLIENT)
     public Widget createRender() {
         return null;
     }

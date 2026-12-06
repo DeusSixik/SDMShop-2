@@ -110,7 +110,7 @@ public final class ShopLimiterTableServer implements ShopLimiterTable {
     }
 
     public ShopLimiterPlayerData getPlayerData(Player player) {
-        return getPlayerData(player.getGameProfile().getId());
+        return getPlayerData(player.getUUID());
     }
 
     public ShopLimiterPlayerData getPlayerData(UUID playerId) {

@@ -1,5 +1,6 @@
 package dev.sixik.sdmshop2.libs.sdmeconomy;
 
+import dev.sixik.sdmshop2.utils.Ids;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import dev.sixik.sdmshop2.libs.platform.utils.repository.Repository;
@@ -37,7 +38,7 @@ import static org.junit.jupiter.api.Assertions.*;
 
 class SDMEconomyCurrencyRegistryTest {
 
-    private static final ResourceLocation ITEM_TYPE_ID = new ResourceLocation("minecraft", "item");
+    private static final ResourceLocation ITEM_TYPE_ID = Ids.of("minecraft", "item");
 
     @TempDir
     Path tempDir;
@@ -92,7 +93,7 @@ class SDMEconomyCurrencyRegistryTest {
 
     @Test
     void sdmNamespaceCurrencyIsSavedAtRoot() {
-        assertTrue(SDMEconomyCurrencyRegistry.registerAndSaveCurrency(diamonds(new ResourceLocation("sdm", "gems_root"))));
+        assertTrue(SDMEconomyCurrencyRegistry.registerAndSaveCurrency(diamonds(Ids.of("sdm", "gems_root"))));
         assertTrue(Files.isRegularFile(currenciesDir.resolve("gems_root.json")));
         assertNotNull(SDMEconomyCurrencyRegistry.getCurrency("gems_root"), "строковый ID без namespace = sdm");
         assertNotNull(SDMEconomyCurrencyRegistry.getCurrency("sdm:gems_root"));
@@ -249,12 +250,12 @@ class SDMEconomyCurrencyRegistryTest {
 
         assertInstanceOf(ExternalItemCurrency.class, SDMEconomyCurrencyRegistry.getCurrency(id("gems")));
         ExternalItemCurrency emerald = assertInstanceOf(ExternalItemCurrency.class,
-                SDMEconomyCurrencyRegistry.getCurrency(new ResourceLocation("sdm", "legacy_emerald")));
+                SDMEconomyCurrencyRegistry.getCurrency(Ids.of("sdm", "legacy_emerald")));
         assertEquals(Items.EMERALD, emerald.getItemType().getItem());
         SimpleTextCurrency tokens = assertInstanceOf(SimpleTextCurrency.class, SDMEconomyCurrencyRegistry.getStoredCurrency(id("tokens")));
         assertEquals(id("icons/t.png"), tokens.getIconTexture());
         SimpleTextCurrency deep = assertInstanceOf(SimpleTextCurrency.class,
-                SDMEconomyCurrencyRegistry.getStoredCurrency(new ResourceLocation("other_mod", "sub/deep")));
+                SDMEconomyCurrencyRegistry.getStoredCurrency(Ids.of("other_mod", "sub/deep")));
         assertEquals("Deep", deep.getDisplayNameValue());
         assertEquals(2, SDMEconomyCurrencyRegistry.getCurrencies().size());
     }
@@ -319,7 +320,7 @@ class SDMEconomyCurrencyRegistryTest {
     void corruptNetworkEntriesAreSkipped() {
         SDMEconomyCurrencyRegistry.registerAndSaveCurrency(diamonds(id("gems")));
         CompoundTag nbt = SDMEconomyCurrencyRegistry.serializeCurrencies();
-        ListTag list = nbt.getList("currencies", 10);
+        ListTag list = (ListTag) nbt.get("currencies");
 
         CompoundTag badType = new CompoundTag();
         badType.putString("key", "sdm_test:bad_type");
@@ -351,7 +352,7 @@ class SDMEconomyCurrencyRegistryTest {
     void legacyOwnerFieldIsResolvedByClass() {
         SDMEconomyCurrencyRegistry.registerAndSaveCurrency(diamonds(id("gems")));
         CompoundTag nbt = SDMEconomyCurrencyRegistry.serializeCurrencies();
-        CompoundTag entry = nbt.getList("currencies", 10).getCompound(0);
+        CompoundTag entry = (CompoundTag) ((ListTag) nbt.get("currencies")).get(0);
         entry.remove("type");
         entry.putString("owner", ExternalItemCurrency.class.getName());
 
@@ -402,7 +403,7 @@ class SDMEconomyCurrencyRegistryTest {
         try (MockedStatic<SDMEconomyPlatform> platform = EconomyTestSupport.mockPlatform(currenciesDir, tempDir.resolve("players"))) {
             SDMEconomyCurrencyRegistry.initRepository(manager);
 
-            ResourceLocation legacy = new ResourceLocation("sdm", "legacy");
+            ResourceLocation legacy = Ids.of("sdm", "legacy");
             assertInstanceOf(ExternalItemCurrency.class, manager.repo.data.get(legacy));
             assertInstanceOf(SimpleTextCurrency.class, manager.repo.data.get(id("old_text")));
             assertEquals("From DB", ((SimpleTextCurrency) SDMEconomyCurrencyRegistry.getStoredCurrency(id("already"))).getDisplayNameValue(),
@@ -492,7 +493,7 @@ class SDMEconomyCurrencyRegistryTest {
 
             SDMEconomyCurrencyRegistry.reload();
             assertNotNull(SDMEconomyCurrencyRegistry.getStoredCurrency(id("tokens")));
-            assertNotNull(SDMEconomyCurrencyRegistry.getCurrency(new ResourceLocation("sdm", "legacy")));
+            assertNotNull(SDMEconomyCurrencyRegistry.getCurrency(Ids.of("sdm", "legacy")));
         }
     }
 

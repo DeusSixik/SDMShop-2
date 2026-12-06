@@ -1,5 +1,8 @@
 package dev.sixik.sdmshop2.libs.shop.components;
 
+import dev.sixik.sdmshop2.utils.McCompat;
+
+import dev.sixik.sdmshop2.utils.Ids;
 import dev.sixik.sdmshop2.SDMShop2;
 import dev.sixik.sdmshop2.libs.sdmeconomy.icons.CurrencyIcon;
 import dev.sixik.sdmshop2.libs.sdmeconomy.icons.IconType;
@@ -16,8 +19,6 @@ import dev.sixik.unigui.api.widget.Widget;
 
 import lombok.Getter;
 
-import net.fabricmc.api.EnvType;
-import net.fabricmc.api.Environment;
 import net.minecraft.core.HolderSet;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
@@ -37,7 +38,7 @@ public class ItemTagCostComponent extends CostComponent {
 
     public static final IComponentType<ItemTagCostComponent> TYPE = new Type();
     public static final TagKey<Item> DEFAULT_TAG =
-            TagKey.create(Registries.ITEM, new ResourceLocation("minecraft", "planks"));
+            TagKey.create(Registries.ITEM, Ids.of("minecraft", "planks"));
 
     @Getter
     @ComponentConfig(translationKey = "shop.component.cost.item_tag.tag")
@@ -121,7 +122,6 @@ public class ItemTagCostComponent extends CostComponent {
     }
 
     @Override
-    @Environment(EnvType.CLIENT)
     public @Nullable Widget getRenderIcon() {
         ItemStack[] stacks = tagItems();
         ItemStack stack = stacks.length == 0 ? Items.NAME_TAG.getDefaultInstance() : stacks[0];
@@ -141,7 +141,7 @@ public class ItemTagCostComponent extends CostComponent {
     }
 
     private ItemStack[] tagItems() {
-        Optional<HolderSet.Named<Item>> optionalTag = BuiltInRegistries.ITEM.getTag(tagKey);
+        Optional<HolderSet.Named<Item>> optionalTag = McCompat.itemTag(tagKey);
         if (optionalTag.isEmpty() || optionalTag.get().size() <= 0) {
             return new ItemStack[0];
         }

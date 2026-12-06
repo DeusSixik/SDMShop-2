@@ -1,5 +1,6 @@
 package dev.sixik.sdmshop2.libs.sdmeconomy.custom_currency;
 
+import dev.sixik.sdmshop2.utils.ItemStacks;
 import dev.sixik.sdmshop2.libs.sdmeconomy.CodecCurrencyType;
 import dev.sixik.sdmshop2.libs.sdmeconomy.ICurrencyType;
 import dev.sixik.sdmshop2.libs.sdmeconomy.IExternalCurrency;
@@ -41,7 +42,7 @@ public class ExternalItemCurrency implements IExternalCurrency {
         itemType = itemType.copyWithCount(1);
         this.id = id;
 //        this.displayName = Component.translatable(id.toString().replace(":", "_"));
-        this.displayName = Component.empty().append(itemType.getHoverName()).withStyle(itemType.getRarity().color);
+        this.displayName = Component.empty().append(itemType.getHoverName()).withStyle(ItemStacks.rarityColor(itemType));
         this.itemType = itemType;
         this.currencyIcon = new CurrencyIcon(IconType.ITEM, itemType);
     }

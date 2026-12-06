@@ -1,5 +1,6 @@
 package dev.sixik.sdmshop2.libs.shop.commands;
 
+import dev.sixik.sdmshop2.utils.Ids;
 import com.mojang.brigadier.CommandDispatcher;
 import dev.sixik.sdmshop2.libs.shop.base.ShopInstance;
 import dev.sixik.sdmshop2.libs.shop.base.ShopOffer;
@@ -28,7 +29,7 @@ public class SDMShopCommandsDebug {
     private static ShopOffer shopOffer;
 
     private static ShopInstance create() {
-        ShopInstance debugShop = ShopInstance.createManager(new ResourceLocation("sdm", "test"), true);;
+        ShopInstance debugShop = ShopInstance.createManager(Ids.of("sdm", "test"), true);;
         shopOffer = ShopOffer.create(UUID.randomUUID(), true);
         shopOffer.addComponent(new ScriptConditionComponent("test_script"));
         shopOffer.addComponent(new LimiterComponent(LimiterComponent.LimiterType.World, 1));

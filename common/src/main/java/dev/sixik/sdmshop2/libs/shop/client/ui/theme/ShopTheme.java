@@ -78,6 +78,11 @@ public final class ShopTheme {
 
     // --- Скругления (Border Radius) ---
     public static final float RADIUS_CARD = 5.0f;
+
+    /** Минимальная ширина карточки в адаптивных сетках (каталог, превью и рабочие области редактора), UI px. */
+    public static final float GRID_CARD_MIN_WIDTH = 140.0f;
+    /** Верхняя граница числа столбцов адаптивных сеток на очень широких экранах. */
+    public static final int GRID_MAX_COLUMNS = 12;
     public static final float RADIUS_PANEL = 5.0f;
     public static final float RADIUS_SLOT = 3.0f;
     public static final float RADIUS_BUTTON = 3.0f;

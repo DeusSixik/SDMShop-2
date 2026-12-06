@@ -9,8 +9,6 @@ import dev.sixik.sdmshop2.libs.sdmeconomy.SDMEconomyCurrencyRegistry;
 import dev.sixik.sdmshop2.libs.sdmeconomy.SDMEconomyService;
 import dev.sixik.sdmshop2.libs.sdmeconomy.SDMEconomyServiceClient;
 
-import net.fabricmc.api.EnvType;
-import net.fabricmc.api.Environment;
 import net.minecraft.client.Minecraft;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.entity.player.Player;
@@ -71,7 +69,7 @@ public final class EconomyApi {
      */
     public static BankAccount getAccount(Player player) {
         Objects.requireNonNull(player, "player");
-        return getAccount(player.getGameProfile().getId());
+        return getAccount(player.getUUID());
     }
 
     /**
@@ -156,7 +154,6 @@ public final class EconomyApi {
      * @param currency валюта или {@code null}, если валюта ещё не определена
      * @return баланс; ноль для {@code null}, неподдерживаемой валюты или внешней валюты без игрока
      */
-    @Environment(EnvType.CLIENT)
     public static BigDecimal getBalanceOnClient(@Nullable ICurrency currency) {
         if (!(currency instanceof IExternalCurrency)) {
             return SDMEconomyServiceClient.getBalance(currency, null);

@@ -1,10 +1,12 @@
 package dev.sixik.sdmshop2.libs.sdmeconomy.custom_currency;
 
+import dev.sixik.sdmshop2.TestItems;
 import dev.sixik.sdmshop2.libs.sdmeconomy.DynamicStoredCurrency;
 import dev.sixik.sdmshop2.libs.sdmeconomy.EconomyTestSupport;
 import dev.sixik.sdmshop2.libs.sdmeconomy.icons.CurrencyIcon;
 import dev.sixik.sdmshop2.libs.sdmeconomy.icons.IconType;
 import net.minecraft.network.chat.contents.TranslatableContents;
+import net.minecraft.nbt.CompoundTag;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import org.junit.jupiter.api.BeforeAll;
@@ -138,10 +140,12 @@ class CustomCurrenciesTest {
         ExternalItemCurrency currency = new ExternalItemCurrency(id("x"), source);
 
         source.setCount(0);
-        source.getOrCreateTag().putBoolean("mutated", true);
+        CompoundTag mutated = new CompoundTag();
+        mutated.putBoolean("mutated", true);
+        TestItems.withData(source, mutated);
 
         assertEquals(Items.DIAMOND, currency.getItemType().getItem());
-        assertFalse(currency.getItemType().hasTag());
+        assertFalse(TestItems.hasData(currency.getItemType()));
         assertEquals(1, currency.getItemType().getCount());
         assertEquals(IconType.ITEM, currency.getIcon().type());
     }

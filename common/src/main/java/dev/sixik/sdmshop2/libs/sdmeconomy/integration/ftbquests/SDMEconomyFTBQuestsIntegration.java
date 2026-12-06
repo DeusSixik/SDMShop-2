@@ -1,5 +1,6 @@
 package dev.sixik.sdmshop2.libs.sdmeconomy.integration.ftbquests;
 
+import dev.sixik.sdmshop2.utils.Ids;
 import dev.ftb.mods.ftblibrary.icon.Icon;
 import dev.ftb.mods.ftblibrary.icon.ItemIcon;
 import dev.ftb.mods.ftbquests.quest.reward.RewardTypes;
@@ -24,12 +25,12 @@ public final class SDMEconomyFTBQuestsIntegration {
         loaded = true;
         try {
             SDMEconomyCurrencyTask.TYPE = TaskTypes.register(
-                    new ResourceLocation(SDMEconomyPlatform.MODID, "currency"),
+                    Ids.of(SDMEconomyPlatform.MODID, "currency"),
                     SDMEconomyCurrencyTask::new,
                     SDMEconomyFTBQuestsIntegration::defaultIcon
             );
             SDMEconomyCurrencyReward.TYPE = RewardTypes.register(
-                    new ResourceLocation(SDMEconomyPlatform.MODID, "currency"),
+                    Ids.of(SDMEconomyPlatform.MODID, "currency"),
                     SDMEconomyCurrencyReward::new,
                     SDMEconomyFTBQuestsIntegration::defaultIcon
             );

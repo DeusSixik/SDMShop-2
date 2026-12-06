@@ -1,5 +1,6 @@
 package dev.sixik.sdmshop2.libs.shop.client.ui.editor;
 
+import dev.sixik.sdmshop2.utils.Ids;
 import dev.sixik.sdmshop2.libs.sdmeconomy.CurrencyDraft;
 
 import net.minecraft.network.chat.Component;
@@ -174,7 +175,7 @@ public final class ShopCurrencyEditor {
         }
 
         ResourceLocation id =
-                new ResourceLocation("sdm", "currency_" + System.currentTimeMillis() % 10000);
+                Ids.of("sdm", "currency_" + System.currentTimeMillis() % 10000);
         CurrencyDraft draft = CurrencyDraft.text(id, "New Currency", "$");
 
         List<CurrencyDraft> list = new ArrayList<>(state.getSession().currencyDrafts());
@@ -278,7 +279,7 @@ public final class ShopCurrencyEditor {
 
         ResourceLocation oldId = currency.id();
         ResourceLocation newId =
-                new ResourceLocation(oldId.getNamespace(), oldId.getPath() + "_copy");
+                Ids.of(oldId.getNamespace(), oldId.getPath() + "_copy");
         CurrencyDraft copy =
                 CurrencyDraft.text(newId, currency.displayName() + " (Copy)", currency.iconText());
 
@@ -311,7 +312,7 @@ public final class ShopCurrencyEditor {
 
         ResourceLocation oldId = currency.getId();
         ResourceLocation newId =
-                new ResourceLocation(
+                Ids.of(
                         oldId != null ? oldId.getNamespace() : "sdm",
                         (oldId != null ? oldId.getPath() : "cur") + "_copy");
         String name =

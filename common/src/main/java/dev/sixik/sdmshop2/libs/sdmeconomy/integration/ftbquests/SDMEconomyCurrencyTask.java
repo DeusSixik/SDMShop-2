@@ -12,8 +12,6 @@ import dev.ftb.mods.ftbquests.quest.task.TaskType;
 import dev.sixik.sdmshop2.libs.sdmeconomy.IExternalCurrency;
 import dev.sixik.sdmshop2.libs.sdmeconomy.SDMEconomyServiceClient;
 import dev.sixik.sdmshop2.libs.sdmeconomy.icons.CurrencyIcon;
-import net.fabricmc.api.EnvType;
-import net.fabricmc.api.Environment;
 import net.minecraft.ChatFormatting;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.FriendlyByteBuf;
@@ -97,7 +95,6 @@ public class SDMEconomyCurrencyTask extends Task implements ISingleLongValueTask
     }
 
     @Override
-    @Environment(EnvType.CLIENT)
     public void fillConfigGroup(ConfigGroup config) {
         super.fillConfigGroup(config);
         SDMEconomyFTBQuestCurrencyClientSupport.writeCurrencyConfig(config, currencyId, value -> currencyId = value);
@@ -105,7 +102,6 @@ public class SDMEconomyCurrencyTask extends Task implements ISingleLongValueTask
     }
 
     @Override
-    @Environment(EnvType.CLIENT)
     public Component getAltTitle() {
         return Component.empty()
                 .append(SDMEconomyFTBQuestCurrencyClientSupport.clientCurrencyDisplayName(currencyId))
@@ -115,7 +111,6 @@ public class SDMEconomyCurrencyTask extends Task implements ISingleLongValueTask
     }
 
     @Override
-    @Environment(EnvType.CLIENT)
     public Icon getAltIcon() {
         final IExternalCurrency currency = SDMEconomyServiceClient.getAllExternalCurrencies().get(currencyId);
         if(currency == null)
@@ -154,7 +149,6 @@ public class SDMEconomyCurrencyTask extends Task implements ISingleLongValueTask
     }
 
     @Override
-    @Environment(EnvType.CLIENT)
     public void addMouseOverText(TooltipList list, TeamData teamData) {
         super.addMouseOverText(list, teamData);
         list.add(Component.translatable(SDMEconomyFTBQuestCurrencySupport.BALANCE_NAME_KEY)

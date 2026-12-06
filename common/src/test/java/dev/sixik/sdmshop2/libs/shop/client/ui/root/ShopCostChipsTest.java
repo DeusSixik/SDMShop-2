@@ -161,7 +161,7 @@ public class ShopCostChipsTest {
         assertNull(itemCost.textIcon());
 
         // 2. Texture cost entry
-        net.minecraft.resources.ResourceLocation texLoc = new net.minecraft.resources.ResourceLocation("sdmshop2", "textures/gui/coin.png");
+        net.minecraft.resources.ResourceLocation texLoc = dev.sixik.sdmshop2.utils.Ids.of("sdmshop2", "textures/gui/coin.png");
         ShopCatalogElement.CostEntry textureCost = new ShopCatalogElement.CostEntry(null, texLoc, null, "10", null);
         assertNull(textureCost.itemIcon());
         assertEquals(texLoc, textureCost.textureIcon());

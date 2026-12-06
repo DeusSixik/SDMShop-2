@@ -1,44 +1,36 @@
 package dev.sixik.sdmshop2.libs.sdmeconomy.network.packets;
 
-import dev.architectury.networking.NetworkManager;
-import dev.architectury.networking.simple.BaseS2CMessage;
-import dev.architectury.networking.simple.MessageType;
+import dev.sixik.sdmal.api.network.Packet;
+import dev.sixik.sdmal.api.network.PacketContext;
+import dev.sixik.sdmal.api.network.Side;
+import dev.sixik.sdmal.api.network.annotations.NetworkPacket;
+import dev.sixik.sdmshop2.libs.platform.utils.network.NbtBytes;
 import dev.sixik.sdmshop2.libs.sdmeconomy.SDMEconomyCurrencyRegistry;
 import dev.sixik.sdmshop2.libs.sdmeconomy.SDMEconomyService;
 import dev.sixik.sdmshop2.libs.sdmeconomy.SDMEconomyServiceClient;
-import dev.sixik.sdmshop2.libs.sdmeconomy.network.SDMEconomyNetwork;
 import dev.sixik.sdmshop2.libs.shop.client.ui.ShopScreenController;
 import net.minecraft.nbt.CompoundTag;
-import net.minecraft.network.FriendlyByteBuf;
 
-public class SendDynamicCurrencyS2C extends BaseS2CMessage {
+/**
+ * Синхронизирует валюты сервера (внешние и хранимые) с клиентом.
+ *
+ * @param nbt NBT валют в форме {@link NbtBytes}
+ */
+@NetworkPacket(id = "sdmshop2:send_dynamic_currencies", side = Side.CLIENT)
+public record SendDynamicCurrencyS2C(byte[] nbt) implements Packet {
 
-    private final CompoundTag nbt;
-
-    public SendDynamicCurrencyS2C() {
-        nbt = SDMEconomyCurrencyRegistry.serializeCurrencies();
+    /** Пакет с текущими валютами реестра. */
+    public static SendDynamicCurrencyS2C current() {
+        return of(SDMEconomyCurrencyRegistry.serializeCurrencies());
     }
 
-    public SendDynamicCurrencyS2C(CompoundTag nbt) {
-        this.nbt = nbt;
-    }
-
-    public SendDynamicCurrencyS2C(FriendlyByteBuf buf) {
-        nbt = buf.readAnySizeNbt();
-    }
-
-    @Override
-    public MessageType getType() {
-        return SDMEconomyNetwork.SEND_DYNAMIC_CURRENCIES;
+    public static SendDynamicCurrencyS2C of(CompoundTag nbt) {
+        return new SendDynamicCurrencyS2C(NbtBytes.write(nbt));
     }
 
     @Override
-    public void write(FriendlyByteBuf friendlyByteBuf) {
-        friendlyByteBuf.writeNbt(nbt);
-    }
-
-    @Override
-    public void handle(NetworkManager.PacketContext packetContext) {
+    public void handle(PacketContext context) {
+        final CompoundTag nbt = NbtBytes.read(this.nbt);
         SDMEconomyServiceClient.CURRENCIES = SDMEconomyCurrencyRegistry.deserializeCurrencies(nbt);
         SDMEconomyServiceClient.STORED_CURRENCIES = SDMEconomyCurrencyRegistry.deserializeStoredCurrencies(nbt);
         ShopScreenController.invokeRefreshCurrencies();

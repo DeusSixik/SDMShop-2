@@ -1,7 +1,7 @@
 package dev.sixik.sdmshop2.libs.shop.client;
 
-import dev.architectury.event.Event;
-import dev.architectury.event.EventFactory;
+import dev.sixik.sdmshop2.libs.platform.event.Event;
+import dev.sixik.sdmshop2.libs.platform.event.EventFactory;
 import dev.sixik.sdmshop2.libs.shop.base.ShopInstance;
 import dev.sixik.sdmshop2.libs.shop.client.ui.ShopScreenController;
 import org.apache.commons.lang3.NotImplementedException;
