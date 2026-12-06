@@ -4,6 +4,8 @@ import dev.sixik.sdmshop2.libs.shop.client.SDMShopClient;
 import dev.sixik.sdmshop2.libs.shop.client.cache.PersistentEditSession;
 import dev.sixik.sdmshop2.libs.shop.client.cache.ShopClientCache;
 import dev.sixik.sdmshop2.libs.shop.client.ui.ShopScreenController;
+import dev.sixik.sdmshop2.libs.shop.client.ui.ShopUiScale;
+import dev.sixik.sdmshop2.libs.shop.client.ui.modal.ShopUiScaleModal;
 import dev.sixik.sdmshop2.libs.shop.client.ui.api.ShopScreenElement;
 import dev.sixik.sdmshop2.libs.shop.client.ui.api.ShopUiContext;
 import dev.sixik.sdmshop2.libs.shop.client.ui.editor.ShopEditorScreen;
@@ -48,6 +50,8 @@ public class ShopToolPanel implements ShopScreenElement {
     private Button favBtn;
     private Button discountBtn;
     private Button affordableBtn;
+    private Button scaleBtn;
+    private Runnable scaleSubscription = () -> {};
     private Label offerCountLabel;
     private SearchField searchInput;
     private boolean favoritesActive = false;
@@ -172,9 +176,21 @@ public class ShopToolPanel implements ShopScreenElement {
                 affordableBtn,
                 I18n.get("shop.ui.tool_panel.filter.affordable"));
 
+        // Масштаб окна магазина поверх GUI Scale Minecraft; подпись показывает текущий множитель.
+        scaleBtn = createToolButton(ShopUiScale.percent(ShopUiScale.get()));
+        scaleBtn.textPadding(4.0f, 1.0f);
+        scaleBtn.layout(style -> style.height(22.0f).minWidth(36.0f).flexNone());
+        scaleBtn.onClick(event -> uiContext.openModal(new ShopUiScaleModal()));
+        attachTooltip(uiContext.overlay(), scaleBtn, I18n.get("shop.ui.tool_panel.scale"));
+        scaleSubscription.run();
+        scaleSubscription = ShopUiScale.onChanged(() -> {
+            if (scaleBtn != null) scaleBtn.text(ShopUiScale.percent(ShopUiScale.get()));
+        });
+
         rightGroup.addChild(favBtn);
         rightGroup.addChild(discountBtn);
         rightGroup.addChild(affordableBtn);
+        rightGroup.addChild(scaleBtn);
 
         toolbar.addChild(leftGroup);
         toolbar.addChild(searchInput);
@@ -299,6 +315,8 @@ public class ShopToolPanel implements ShopScreenElement {
 
     @Override
     public void dispose() {
+        scaleSubscription.run();
+        scaleSubscription = () -> {};
         detachTooltips();
     }
 

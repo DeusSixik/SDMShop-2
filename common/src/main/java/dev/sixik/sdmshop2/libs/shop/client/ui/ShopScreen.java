@@ -6,7 +6,10 @@ import dev.sixik.sdmshop2.libs.shop.client.ui.root.ShopRootPanel;
 import dev.sixik.sdmshop2.libs.shop.client.ui.root.ShopToolPanel;
 import dev.sixik.sdmshop2.libs.shop.client.ui.theme.ShopStyles;
 import dev.sixik.sdmshop2.libs.shop.client.ui.theme.ShopTheme;
+import dev.sixik.unigui.api.input.ClipboardService;
 import dev.sixik.unigui.api.screen.UniScreen;
+import dev.sixik.unigui.impl.core.DefaultUIContext;
+import net.minecraft.client.Minecraft;
 import dev.sixik.unigui.widgets.containers.VBox;
 import dev.sixik.unigui.widgets.feedback.OverlayLayer;
 import org.jetbrains.annotations.Nullable;
@@ -121,7 +124,9 @@ public final class ShopScreen implements ShopUiContext, AutoCloseable {
             try {
                 for (ShopScreenElement element : elements) element.initWidget(shell, this);
                 toolPanel.updateOfferCount(rootPanel.getFilteredOfferCount(), rootPanel.getTotalOfferCount());
-                screen = new UniScreen(overlay).onClose(this::close);
+                screen = new UniScreen("SDMShop", overlay, createUiContext())
+                        .scaleWithGameGui(true)
+                        .onClose(this::close);
             } catch (RuntimeException | Error failure) {
                 try {
                     close();
@@ -132,6 +137,29 @@ public final class ShopScreen implements ShopUiContext, AutoCloseable {
             }
         }
         return screen;
+    }
+
+    /**
+     * Контекст окна: масштаб = GUI Scale Minecraft × пользовательский множитель {@link ShopUiScale}.
+     * Буфер обмена задаётся явно: без своего контекста его подставлял бэкенд UniGui.
+     */
+    private static DefaultUIContext createUiContext() {
+        ClipboardService clipboard = new ClipboardService() {
+            @Override
+            public String getText() {
+                Minecraft minecraft = Minecraft.getInstance();
+                return minecraft == null ? "" : minecraft.keyboardHandler.getClipboard();
+            }
+
+            @Override
+            public void setText(String text) {
+                Minecraft minecraft = Minecraft.getInstance();
+                if (minecraft != null) minecraft.keyboardHandler.setClipboard(text == null ? "" : text);
+            }
+        };
+        DefaultUIContext context = new DefaultUIContext(clipboard);
+        context.scaleProvider(ShopUiScale.provider());
+        return context;
     }
 
     /**
