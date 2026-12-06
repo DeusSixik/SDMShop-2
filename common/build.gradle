@@ -20,10 +20,12 @@ dependencies {
         modCompileOnly("dev.latvian.mods:kubejs-fabric:${kjs_version}") { transitive = false }
         modCompileOnly("dev.latvian.mods:rhino-fabric:${rhino_version}") { transitive = false }
     }
-    if ('kubejs' in integrations || 'ftbquests' in integrations) {
+    if (('kubejs' in integrations || 'ftbquests' in integrations) && project.hasProperty('integration_architectury_version')) {
         // API этих модов ссылается на Architectury в сигнатурах; самому моду Architectury не нужен.
         modCompileOnly("dev.architectury:architectury-fabric:${integration_architectury_version}") { transitive = false }
     }
+    // FTB Library 26.x хранит данные квестов в JSON5.
+    if ('ftbquests' in integrations && project.hasProperty('json5_version')) compileOnly "de.marhali:json5-java:${json5_version}"
     if ('crafttweaker' in integrations) modCompileOnly("com.blamejared.crafttweaker:${crafttweaker_artifact}:${crafttweaker_version}") { transitive = false }
     if ('ftbquests' in integrations) {
         modCompileOnly("dev.ftb.mods:ftb-quests-fabric:${ftbquests_version}") { transitive = false }
@@ -43,8 +45,10 @@ dependencies {
 if (stonecutter.eval(mc, '<26.1')) {
     dependencies { mappings loom.officialMojangMappings() }
 }
-sourceSets.main.java.exclude excludedSources
-sourceSets.test.java.exclude excludedSources
+// Исключаем недоступные интеграции только из компиляции, а не из source set: иначе Stonecutter не сгенерирует
+// эти файлы, и их не получат лоадеры, у которых интеграция есть (например, KubeJS только на NeoForge 1.21+).
+tasks.named('compileJava', JavaCompile) { exclude excludedSources }
+tasks.named('compileTestJava', JavaCompile) { exclude excludedSources }
 
 // Тестам нужны классы SDMAL/UniGui в mojmap-именах — берём уже ремапнутые Loom'ом файлы compileClasspath.
 dependencies {

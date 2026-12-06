@@ -16,7 +16,7 @@
 | 26.1.2 | 25 | ✅ | ✅ | ✅ | 267/267 * |
 | 26.3 | 25 | ✅ | ✅ | ✅ | 267/267 * |
 
-\* 8 тестов интеграции FTB Quests компилируются только там, где интеграция включена (1.20.1).
+\* 8 тестов интеграции FTB Quests компилируются только там, где FTB Quests есть для Fabric (1.20.1, 1.21.1, 26.1.2).
 
 Почему не собираются другие версии:
 - **1.20.2–1.20.6, 1.21.2–1.21.11.** Нет ни SDMAL, ни UniGui.
@@ -92,7 +92,7 @@ Minecraft Mavenizer (`assertNotCacheOnly`). Чтобы собрать Forge-ве
 settings.gradle       Stonecutter: ветки common/fabric/forge/neoforge × версии
 stonecutter.gradle    константы (лоадер, интеграции), замена ResourceLocation→Identifier для >=1.21.11
 build.gradle          общие соглашения для всех узлов (Java, репозитории, ресурсы, сборка common в лоадер)
-gradle.properties     версии библиотек, integrations.<mc>
+gradle.properties     версии библиотек, integrations.<mc>[.<loader>]
 common/               общий код; компилируется против ванильного MC (Loom), тесты JUnit
 fabric|forge|neoforge/  точки входа и платформенный слой; versions/<mc>/gradle.properties
 forge/build.legacy.gradle  Forge 1.20.1 (ModDevGradle legacyforge)
@@ -156,9 +156,10 @@ return nbt.getString(key);
 - **Запуск в игре не проверялся** (ни dev-run, ни в клиенте/на сервере). Проверены только компиляция,
   JAR'ы (метаданные, индексы SDMAL, сервисы, вложенные библиотеки, reobf/refmap для Forge 1.20.1) и
   юнит-тесты `common`.
-- **Интеграции** KubeJS, CraftTweaker и FTB Quests включены только для 1.20.1 (`integrations.<mc>` в
-  `gradle.properties`). Для других версий их код исключён из сборки. Чтобы включить интеграцию для
-  версии, нужны её артефакты и, скорее всего, правки под их API.
+- **Интеграции** KubeJS, CraftTweaker и FTB Quests задаются по версии и лоадеру
+  (`integrations.<mc>.<loader>` в `gradle.properties`, таблица — в [SCRIPTING.md](SCRIPTING.md)).
+  Где мода нет, код интеграции исключён из сборки. Различия API между версиями закрыты условиями
+  Stonecutter (`FTBQuestsCompat`, `ShopKubeJSPlugin`). В игре интеграции на 1.21.1/26.1.2 не запускались.
 - **Формат предметов** "id + nbt" в JSON магазинов на 1.20.5+ хранит NBT патча data components.
   Старый NBT предметов из конфигов 1.20.1 автоматически не мигрирует.
 - **Тесты на 26.x** привязывают компоненты предметов вручную (`TestRegistries`): реестры берутся из

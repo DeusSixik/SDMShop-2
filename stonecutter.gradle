@@ -14,8 +14,11 @@ stonecutter.parameters {
     def loader = branch.getId()
     // В common нет лоадера: платформенный код живёт в ветках fabric/forge/neoforge.
     constants { match(loader, 'common', 'fabric', 'forge', 'neoforge') }
-    // Интеграции, доступные для текущей версии (см. integrations.<mc> в gradle.properties).
-    def integrations = (rootProject.findProperty("integrations.${current.version}") ?: '').toString().tokenize(',')
+    // Интеграции, доступные для текущей версии и лоадера (см. integrations.<mc>[.<loader>] в gradle.properties).
+    def integrationsLoader = loader == 'common' ? 'fabric' : loader
+    def integrationsValue = rootProject.findProperty("integrations.${current.version}.${integrationsLoader}")
+    if (integrationsValue == null) integrationsValue = rootProject.findProperty("integrations.${current.version}")
+    def integrations = (integrationsValue ?: '').toString().tokenize(',')*.trim()
     constants['kubejs'] = 'kubejs' in integrations
     constants['crafttweaker'] = 'crafttweaker' in integrations
     constants['ftbquests'] = 'ftbquests' in integrations

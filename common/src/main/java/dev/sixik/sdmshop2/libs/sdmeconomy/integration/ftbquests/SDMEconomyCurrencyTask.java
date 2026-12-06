@@ -1,29 +1,39 @@
 package dev.sixik.sdmshop2.libs.sdmeconomy.integration.ftbquests;
 
-import dev.ftb.mods.ftblibrary.config.ConfigGroup;
 import dev.ftb.mods.ftblibrary.icon.Icon;
-import dev.ftb.mods.ftblibrary.icon.ItemIcon;
 import dev.ftb.mods.ftblibrary.util.TooltipList;
 import dev.ftb.mods.ftbquests.quest.Quest;
 import dev.ftb.mods.ftbquests.quest.TeamData;
 import dev.ftb.mods.ftbquests.quest.task.ISingleLongValueTask;
 import dev.ftb.mods.ftbquests.quest.task.Task;
 import dev.ftb.mods.ftbquests.quest.task.TaskType;
-import dev.sixik.sdmshop2.libs.sdmeconomy.IExternalCurrency;
 import dev.sixik.sdmshop2.libs.sdmeconomy.SDMEconomyServiceClient;
-import dev.sixik.sdmshop2.libs.sdmeconomy.icons.CurrencyIcon;
 import net.minecraft.ChatFormatting;
-import net.minecraft.nbt.CompoundTag;
-import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.item.crafting.Ingredient;
+//? if >=26.1 {
+/*import de.marhali.json5.Json5Object;
+import dev.ftb.mods.ftblibrary.client.config.EditableConfigGroup;
+import dev.ftb.mods.ftblibrary.json5.Json5Util;
+import net.minecraft.core.HolderLookup;
+import net.minecraft.network.RegistryFriendlyByteBuf;
+*///?} else if >=1.21 {
+/*import dev.ftb.mods.ftblibrary.config.ConfigGroup;
+import net.minecraft.core.HolderLookup;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.network.RegistryFriendlyByteBuf;
+*///?} else {
+import dev.ftb.mods.ftblibrary.config.ConfigGroup;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.network.FriendlyByteBuf;
+//?}
 
-import java.util.Arrays;
-
+/**
+ * Задание FTB Quests: внести указанную сумму валюты SDM Economy (списывается с баланса по мере сдачи).
+ */
+@SuppressWarnings({"rawtypes", "unchecked"})
 public class SDMEconomyCurrencyTask extends Task implements ISingleLongValueTask {
 
     public static TaskType TYPE;
@@ -60,17 +70,56 @@ public class SDMEconomyCurrencyTask extends Task implements ISingleLongValueTask
         this.value = Math.max(1L, value);
     }
 
+    // ---------------------------------------------------------------- сохранение
+
+    //? if >=26.1 {
+    /*@Override
+    public void writeData(Json5Object json, HolderLookup.Provider provider) {
+        super.writeData(json, provider);
+        json.addProperty(SDMEconomyFTBQuestCurrencySupport.CURRENCY_ID_KEY, currencyId.toString());
+        json.addProperty(SDMEconomyFTBQuestCurrencySupport.VALUE_KEY, value);
+    }
+
+    @Override
+    public void readData(Json5Object json, HolderLookup.Provider provider) {
+        super.readData(json, provider);
+        currencyId = SDMEconomyFTBQuestCurrencySupport.normalizeCurrencyId(Json5Util.getString(json, SDMEconomyFTBQuestCurrencySupport.CURRENCY_ID_KEY)
+                .map(ResourceLocation::tryParse).orElse(null));
+        value = Math.max(1L, Json5Util.getLong(json, SDMEconomyFTBQuestCurrencySupport.VALUE_KEY).orElse(1L));
+    }
+    *///?} else if >=1.21 {
+    /*@Override
+    public void writeData(CompoundTag nbt, HolderLookup.Provider provider) {
+        super.writeData(nbt, provider);
+        writeNbt(nbt);
+    }
+
+    @Override
+    public void readData(CompoundTag nbt, HolderLookup.Provider provider) {
+        super.readData(nbt, provider);
+        readNbt(nbt);
+    }
+    *///?} else {
     @Override
     public void writeData(CompoundTag nbt) {
         super.writeData(nbt);
-        nbt.putString(SDMEconomyFTBQuestCurrencySupport.CURRENCY_ID_KEY, currencyId.toString());
-        nbt.putLong(SDMEconomyFTBQuestCurrencySupport.VALUE_KEY, value);
+        writeNbt(nbt);
     }
 
     @Override
     public void readData(CompoundTag nbt) {
         super.readData(nbt);
+        readNbt(nbt);
+    }
+    //?}
 
+    //? if <26.1 {
+    private void writeNbt(CompoundTag nbt) {
+        nbt.putString(SDMEconomyFTBQuestCurrencySupport.CURRENCY_ID_KEY, currencyId.toString());
+        nbt.putLong(SDMEconomyFTBQuestCurrencySupport.VALUE_KEY, value);
+    }
+
+    private void readNbt(CompoundTag nbt) {
         currencyId = nbt.contains(SDMEconomyFTBQuestCurrencySupport.CURRENCY_ID_KEY)
                 ? SDMEconomyFTBQuestCurrencySupport.normalizeCurrencyId(
                 ResourceLocation.tryParse(nbt.getString(SDMEconomyFTBQuestCurrencySupport.CURRENCY_ID_KEY))
@@ -79,27 +128,42 @@ public class SDMEconomyCurrencyTask extends Task implements ISingleLongValueTask
 
         value = Math.max(1L, nbt.getLong(SDMEconomyFTBQuestCurrencySupport.VALUE_KEY));
     }
+    //?}
 
     @Override
+    //? if >=1.21 {
+    /*public void writeNetData(RegistryFriendlyByteBuf buffer) {
+    *///?} else {
     public void writeNetData(FriendlyByteBuf buffer) {
+    //?}
         super.writeNetData(buffer);
         buffer.writeResourceLocation(SDMEconomyFTBQuestCurrencySupport.normalizeCurrencyId(currencyId));
         buffer.writeVarLong(value);
     }
 
     @Override
+    //? if >=1.21 {
+    /*public void readNetData(RegistryFriendlyByteBuf buffer) {
+    *///?} else {
     public void readNetData(FriendlyByteBuf buffer) {
+    //?}
         super.readNetData(buffer);
         currencyId = SDMEconomyFTBQuestCurrencySupport.normalizeCurrencyId(buffer.readResourceLocation());
         value = Math.max(1L, buffer.readVarLong());
     }
 
     @Override
+    //? if >=26.1 {
+    /*public void fillConfigGroup(EditableConfigGroup config) {
+    *///?} else {
     public void fillConfigGroup(ConfigGroup config) {
+    //?}
         super.fillConfigGroup(config);
         SDMEconomyFTBQuestCurrencyClientSupport.writeCurrencyConfig(config, currencyId, value -> currencyId = value);
         SDMEconomyFTBQuestCurrencyClientSupport.writeValueConfig(config, value, this::setValue);
     }
+
+    // ---------------------------------------------------------------- отображение
 
     @Override
     public Component getAltTitle() {
@@ -112,35 +176,10 @@ public class SDMEconomyCurrencyTask extends Task implements ISingleLongValueTask
 
     @Override
     public Icon getAltIcon() {
-        final IExternalCurrency currency = SDMEconomyServiceClient.getAllExternalCurrencies().get(currencyId);
-        if(currency == null)
-            return SDMEconomyFTBQuestsIntegration.defaultIcon();
-
-        final CurrencyIcon icon = currency.getIcon();
-        final Object icon_object = icon.icon();
-        return switch (icon.type()) {
-            case TEXTURE -> {
-                if(icon_object instanceof ResourceLocation location) {
-                    yield Icon.getIcon(location);
-                } else if(icon_object instanceof String location) {
-                    if(ResourceLocation.isValidResourceLocation(location))
-                        yield Icon.getIcon(location);
-                }
-
-                yield SDMEconomyFTBQuestsIntegration.defaultIcon();
-            }
-            case ITEM -> {
-                if(icon_object instanceof Item item) {
-                    yield ItemIcon.getItemIcon(item);
-                } else if(icon_object instanceof ItemStack item) {
-                    yield ItemIcon.getItemIcon(item.copyWithCount(1));
-                } else if(icon_object instanceof Ingredient ingredient) {
-                    yield ItemIcon.getItemIcon(((ItemStack[]) Arrays.stream(ingredient.getItems()).map(s -> s.copyWithCount(1)).toArray(ItemStack[]::new))[0]);
-                }
-                yield SDMEconomyFTBQuestsIntegration.defaultIcon();
-            }
-            default -> SDMEconomyFTBQuestsIntegration.defaultIcon();
-        };
+        return FTBQuestsCompat.currencyIcon(
+                SDMEconomyServiceClient.getAllExternalCurrencies().get(currencyId),
+                SDMEconomyFTBQuestsIntegration.defaultIcon()
+        );
     }
 
     @Override
@@ -159,6 +198,8 @@ public class SDMEconomyCurrencyTask extends Task implements ISingleLongValueTask
                 )))
                 .withStyle(ChatFormatting.GRAY));
     }
+
+    // ---------------------------------------------------------------- сдача
 
     @Override
     public void submitTask(TeamData teamData, ServerPlayer player, ItemStack craftedItem) {

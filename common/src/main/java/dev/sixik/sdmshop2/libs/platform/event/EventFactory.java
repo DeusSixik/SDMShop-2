@@ -128,5 +128,10 @@ public final class EventFactory {
             listeners.clear();
             invoker = null;
         }
+
+        @Override
+        public boolean hasListeners() {
+            return !listeners.isEmpty();
+        }
     }
 }

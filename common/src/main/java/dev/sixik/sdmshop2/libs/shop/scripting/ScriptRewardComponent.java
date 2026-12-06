@@ -6,6 +6,7 @@ import dev.sixik.sdmshop2.libs.sdmeconomy.icons.IconType;
 import dev.sixik.sdmshop2.libs.shop.components.api.IComponentType;
 import dev.sixik.sdmshop2.libs.shop.components.api.RewardComponent;
 import dev.sixik.sdmshop2.libs.shop.components.api.annotation.ComponentConfig;
+import dev.sixik.sdmshop2.libs.shop.scripting.api.ShopScripts;
 import dev.sixik.sdmshop2.libs.shop.scripting.events.ShopScriptEvents;
 import dev.sixik.sdmshop2.libs.shop.serializer.ComponentSerializer;
 import dev.sixik.sdmshop2.libs.shop.serializer.SerializedComponentType;
@@ -32,6 +33,7 @@ public class ScriptRewardComponent extends RewardComponent {
 
     @Override
     public void reward(ServerPlayer player, int amount) {
+        ShopScripts.giveReward(player, amount, this, getScriptId());
         ShopScriptEvents.SCRIP_REWARD_EVENT.invoker().invoke(player, amount, this, getScriptId());
     }
 

@@ -23,4 +23,9 @@ public interface Event<T> {
     boolean isRegistered(T listener);
 
     void clearListeners();
+
+    /**
+     * @return {@code true}, если зарегистрирован хотя бы один слушатель
+     */
+    boolean hasListeners();
 }

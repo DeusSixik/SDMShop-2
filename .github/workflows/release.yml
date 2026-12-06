@@ -5,7 +5,7 @@ on:
   workflow_dispatch:
     inputs:
       publish:
-        description: Publish the current mod_version (main only), e.g. to retry a failed publication
+        description: Publish the current mod_version (main or 1.20.1 only), e.g. to retry a failed publication
         type: boolean
         default: false
 
@@ -16,8 +16,8 @@ permissions:
 
 concurrency:
   group: build-${{ github.ref }}
-  # Never interrupt main: a run there may already be publishing.
-  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+  # Never interrupt release branches: a run there may already be publishing.
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' && github.ref != 'refs/heads/1.20.1' }}
 
 
 jobs:
@@ -59,9 +59,9 @@ jobs:
 
           echo "old=$OLD new=$NEW sdmal=$SDMAL ref=$GITHUB_REF event=$EVENT_NAME"
 
-          # Release only on main: on a push that changed mod_version, or on a manual run with "publish".
+          # Release only from release branches: on a push that changed mod_version, or on a manual run with "publish".
           RELEASE=false
-          if [ "$GITHUB_REF" = "refs/heads/main" ]; then
+          if [ "$GITHUB_REF" = "refs/heads/main" ] || [ "$GITHUB_REF" = "refs/heads/1.20.1" ]; then
             if [ "$EVENT_NAME" = "push" ] && [ -n "$OLD" ] && [ "$OLD" != "$NEW" ]; then RELEASE=true; fi
             if [ "$EVENT_NAME" = "workflow_dispatch" ] && [ "$MANUAL_PUBLISH" = "true" ]; then RELEASE=true; fi
           fi
@@ -259,17 +259,13 @@ jobs:
         env:
           CURSEFORGE_PROJECT_ID: ${{ secrets.CURSEFORGE_PROJECT_ID }}
           CURSEFORGE_TOKEN: ${{ secrets.CURSEFORGE_TOKEN }}
-          MODRINTH_PROJECT_ID: ${{ secrets.MODRINTH_PROJECT_ID }}
-          MODRINTH_TOKEN: ${{ secrets.MODRINTH_TOKEN }}
         run: |
-          curseforge=false; modrinth=false
-          if [ -n "$CURSEFORGE_PROJECT_ID" ] && [ -n "$CURSEFORGE_TOKEN" ]; then curseforge=true; fi
-          if [ -n "$MODRINTH_PROJECT_ID" ] && [ -n "$MODRINTH_TOKEN" ]; then modrinth=true; fi
-          if [ "$curseforge" = false ] && [ "$modrinth" = false ]; then
-            echo "::warning::No CurseForge or Modrinth secrets configured; only the GitHub release was created."
+          if [ -n "$CURSEFORGE_PROJECT_ID" ] && [ -n "$CURSEFORGE_TOKEN" ]; then
+            echo "curseforge=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "::warning::CurseForge secrets are missing; only the GitHub release was created."
+            echo "curseforge=false" >> "$GITHUB_OUTPUT"
           fi
-          echo "curseforge=$curseforge" >> "$GITHUB_OUTPUT"
-          echo "modrinth=$modrinth" >> "$GITHUB_OUTPUT"
 
 
       - name: Download build artifacts
@@ -287,22 +283,6 @@ jobs:
           curseforge-token: ${{ secrets.CURSEFORGE_TOKEN }}
           # Use the project's default dependencies; do not infer them from the jar metadata.
           curseforge-dependencies: ''
-          files: release-files/${{ matrix.target.loader }}-${{ matrix.target.minecraft }}/*.jar
-          name: SDMShop2 ${{ needs.build.outputs.version }} for Minecraft ${{ matrix.target.minecraft }} (${{ matrix.target.name }})
-          version: ${{ needs.build.outputs.version }}-${{ matrix.target.loader }}-${{ matrix.target.minecraft }}
-          version-type: ${{ needs.build.outputs.prerelease == 'true' && 'beta' || 'release' }}
-          loaders: ${{ matrix.target.loader }}
-          game-versions: ${{ matrix.target.minecraft }}
-          java: ${{ matrix.target.java }}
-
-
-      - name: Publish to Modrinth
-        if: steps.platforms.outputs.modrinth == 'true'
-        uses: Kir-Antipov/mc-publish@v3.3
-        with:
-          modrinth-id: ${{ secrets.MODRINTH_PROJECT_ID }}
-          modrinth-token: ${{ secrets.MODRINTH_TOKEN }}
-          modrinth-dependencies: ''
           files: release-files/${{ matrix.target.loader }}-${{ matrix.target.minecraft }}/*.jar
           name: SDMShop2 ${{ needs.build.outputs.version }} for Minecraft ${{ matrix.target.minecraft }} (${{ matrix.target.name }})
           version: ${{ needs.build.outputs.version }}-${{ matrix.target.loader }}-${{ matrix.target.minecraft }}

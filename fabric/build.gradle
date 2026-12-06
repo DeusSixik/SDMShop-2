@@ -21,9 +21,10 @@ dependencies {
         modCompileOnly("dev.latvian.mods:kubejs-fabric:${common.kjs_version}") { transitive = false }
         modCompileOnly("dev.latvian.mods:rhino-fabric:${common.rhino_version}") { transitive = false }
     }
-    if ('kubejs' in integrations || 'ftbquests' in integrations) {
+    if (('kubejs' in integrations || 'ftbquests' in integrations) && common.hasProperty('integration_architectury_version')) {
         modCompileOnly("dev.architectury:architectury-fabric:${common.integration_architectury_version}") { transitive = false }
     }
+    if ('ftbquests' in integrations && common.hasProperty('json5_version')) compileOnly "de.marhali:json5-java:${common.json5_version}"
     if ('crafttweaker' in integrations) modCompileOnly("com.blamejared.crafttweaker:${common.crafttweaker_artifact}:${common.crafttweaker_version}") { transitive = false }
     if ('ftbquests' in integrations) {
         modCompileOnly("dev.ftb.mods:ftb-quests-fabric:${common.ftbquests_version}") { transitive = false }

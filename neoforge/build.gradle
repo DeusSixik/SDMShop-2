@@ -37,6 +37,25 @@ dependencies {
         version { strictly "[${sdmal_version},)"; prefer sdmal_version }
     }
     implementation "com.github.DeusSixik.UniGui:unigui-neoforge-${mc}:v${unigui_version}"
+
+    // Опциональные интеграции: только для компиляции, в рантайме их даёт установленный мод.
+    def common = rootProject.project(":common:${mc}")
+    def integration = { String notation -> compileOnly(notation) { transitive = false } }
+    if ('kubejs' in integrations) {
+        integration "dev.latvian.mods:kubejs-neoforge:${common.kjs_version}"
+        integration "dev.latvian.mods:rhino:${common.rhino_version}"
+    }
+    if ('crafttweaker' in integrations) {
+        integration "com.blamejared.crafttweaker:${common.crafttweaker_artifact.replace('-common-', '-neoforge-')}:${common.crafttweaker_version}"
+    }
+    if ('ftbquests' in integrations) {
+        integration "dev.ftb.mods:ftb-quests-neoforge:${common.ftbquests_version}"
+        integration "dev.ftb.mods:ftb-library-neoforge:${common.ftblibrary_version}"
+        if (common.hasProperty('json5_version')) integration "de.marhali:json5-java:${common.json5_version}"
+    }
+    if (('kubejs' in integrations || 'ftbquests' in integrations) && common.hasProperty('integration_architectury_version')) {
+        integration "dev.architectury:architectury-neoforge:${common.integration_architectury_version}"
+    }
     ["com.github.ben-manes.caffeine:caffeine:${caffeine_version}",
      "org.mongodb:mongodb-driver-sync:${mongodb_version}",
      "org.yaml:snakeyaml:${snakeyaml_version}",

@@ -9,7 +9,13 @@ def module = project.parent.name
 def isLoader = module in ['fabric', 'forge', 'neoforge']
 def javaVersion = stonecutter.eval(mc, '>=26.1') ? 25 : stonecutter.eval(mc, '>=1.20.5') ? 21 : 17
 ext.requiredJava = javaVersion
-ext.integrations = (rootProject.findProperty("integrations.${mc}") ?: '').toString().tokenize(',')
+// Интеграции задаются по версии и лоадеру: integrations.<mc>.<loader>, иначе integrations.<mc> (см. gradle.properties).
+// Узел common компилирует общий код под Fabric-артефакты, поэтому берёт список Fabric.
+ext.integrations = { String loader ->
+    def value = rootProject.findProperty("integrations.${mc}.${loader}")
+    if (value == null) value = rootProject.findProperty("integrations.${mc}")
+    (value ?: '').toString().tokenize(',')*.trim().findAll { it }
+}(isLoader ? module : 'fabric')
 
 java {
     toolchain.languageVersion = JavaLanguageVersion.of(javaVersion)

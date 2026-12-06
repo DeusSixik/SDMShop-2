@@ -11,6 +11,7 @@ import dev.sixik.sdmshop2.libs.platform.utils.repository.ModRepositories;
 import dev.sixik.sdmal.api.repository.RepositoryManager;
 import dev.sixik.sdmshop2.libs.shop.events.ShopServerEvents;
 import dev.sixik.sdmshop2.libs.shop.generator.DefaultShopGenerator;
+import dev.sixik.sdmshop2.libs.shop.scripting.api.ShopScripts;
 import dev.sixik.sdmshop2.libs.shop.scripting.events.ShopScriptEvents;
 import it.unimi.dsi.fastutil.objects.Object2ObjectOpenHashMap;
 import lombok.Getter;
@@ -221,6 +222,7 @@ public final class ShopTable {
             shopsRepository.loadAll();
 
             ShopScriptEvents.SCRIPT_SHOP_LOAD_EVENT.invoker().invoke(server, this);
+            ShopScripts.fireShopLoaded(server, this);
             ShopServerEvents.SHOP_LOAD_EVENT.invoker().invoke(server, this);
             DefaultShopGenerator.registerDefaultIfEmpty(this);
 

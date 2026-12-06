@@ -113,7 +113,8 @@ The shop exposes both Java events and script-facing hooks:
 - script rewards;
 - externally triggered promos.
 
-KubeJS and CraftTweaker integration classes are present in the common codebase.
+Scripts register these hooks through one API shared by KubeJS, CraftTweaker and Java mods (`ShopScripts`).
+See [SCRIPTING.md](SCRIPTING.md) for examples and for which integrations exist on each Minecraft version and loader.
 
 ### Storage
 
@@ -146,7 +147,7 @@ Development-only debug commands are registered only in a development environment
 - [Caffeine](https://github.com/ben-manes/caffeine) — high-performance caching utilities.
 - [Yaml Config](https://github.com/Tuinity/YamlConfig) — config serialization.
 - MongoDB Java Driver — optional MongoDB-backed storage.
-- Optional scripting integrations for KubeJS and CraftTweaker.
+- Optional scripting integrations for KubeJS and CraftTweaker, plus FTB Quests currency tasks and rewards (see [SCRIPTING.md](SCRIPTING.md)).
 
 ## Beta Notes
 

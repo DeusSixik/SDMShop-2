@@ -6,6 +6,7 @@ import dev.sixik.sdmshop2.libs.sdmeconomy.icons.IconType;
 import dev.sixik.sdmshop2.libs.shop.components.api.ConditionComponent;
 import dev.sixik.sdmshop2.libs.shop.components.api.IComponentType;
 import dev.sixik.sdmshop2.libs.shop.components.api.annotation.ComponentConfig;
+import dev.sixik.sdmshop2.libs.shop.scripting.api.ShopScripts;
 import dev.sixik.sdmshop2.libs.shop.scripting.events.ShopScriptEvents;
 import dev.sixik.sdmshop2.libs.shop.serializer.ComponentSerializer;
 import dev.sixik.sdmshop2.libs.shop.serializer.SerializedComponentType;
@@ -32,7 +33,13 @@ public class ScriptConditionComponent extends ConditionComponent {
 
     @Override
     public boolean isChecked(Player player) {
-        return ShopScriptEvents.SCRIP_CONDITION_EVENT.invoker().invoke(player, this, getScriptId());
+        // Новый API: обработчики по id скрипта. Старые слушатели ShopScriptEvents (если есть) тоже должны пройти.
+        final Boolean scripted = ShopScripts.testCondition(player, this, getScriptId());
+        final boolean hasLegacy = ShopScriptEvents.SCRIP_CONDITION_EVENT.hasListeners();
+        if (scripted == null) {
+            return hasLegacy && ShopScriptEvents.SCRIP_CONDITION_EVENT.invoker().invoke(player, this, getScriptId());
+        }
+        return scripted && (!hasLegacy || ShopScriptEvents.SCRIP_CONDITION_EVENT.invoker().invoke(player, this, getScriptId()));
     }
 
     public String getScriptId() {

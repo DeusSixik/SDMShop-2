@@ -1,16 +1,81 @@
 package dev.sixik.sdmshop2.libs.shop.scripting.compat.kubejs;
 
-import dev.latvian.mods.kubejs.event.EventJS;
 import dev.sixik.sdmshop2.libs.shop.scripting.ShopScriptApi;
+import dev.sixik.sdmshop2.libs.shop.scripting.api.ScriptSource;
+import dev.sixik.sdmshop2.libs.shop.scripting.api.ShopScriptHandlers;
+import dev.sixik.sdmshop2.libs.shop.scripting.api.ShopScripts;
 import dev.sixik.sdmshop2.libs.shop.scripting.events.ShopScriptEvents;
 import net.minecraft.world.entity.player.Player;
+//? if >=1.21 {
+/*import dev.latvian.mods.kubejs.event.KubeEvent;
+*///?} else {
+import dev.latvian.mods.kubejs.event.EventJS;
+//?}
 
+/**
+ * Событие {@code SDMShop.register} серверных скриптов KubeJS. Вызывается при запуске сервера и после каждого
+ * {@code /reload}; зарегистрированные здесь обработчики снимаются перед следующим вызовом.
+ *
+ * <pre>{@code
+ * SDMShop.register(event => {
+ *   event.condition('vip', ctx => ctx.player.tags.contains('vip'))
+ *   event.reward('diamonds', ctx => ctx.player.give(Item.of('minecraft:diamond', ctx.amount)))
+ *   event.beforePurchase(ctx => { if (ctx.amount > 64) ctx.cancel() })
+ *   event.price(ctx => { if (ctx.player && ctx.player.tags.contains('vip')) ctx.multiplyAll(0.9) })
+ * })
+ * }</pre>
+ */
+//? if >=1.21 {
+/*public class ShopScriptKubeEvent implements KubeEvent {
+*///?} else {
 public class ShopScriptKubeEvent extends EventJS {
+//?}
 
+    /** Условие для компонентов «Скрипт» (условие) с этим id: {@code ctx => boolean}. */
+    public void condition(String scriptId, ShopScriptHandlers.Condition handler) {
+        ShopScripts.condition(ScriptSource.KUBEJS, scriptId, handler);
+    }
+
+    /** Награда для компонентов «Скрипт» (награда) с этим id. */
+    public void reward(String scriptId, ShopScriptHandlers.Reward handler) {
+        ShopScripts.reward(ScriptSource.KUBEJS, scriptId, handler);
+    }
+
+    /** Перед покупкой любого товара; {@code ctx.cancel()} отменяет покупку. */
+    public void beforePurchase(ShopScriptHandlers.Purchase handler) {
+        ShopScripts.beforePurchase(ScriptSource.KUBEJS, handler);
+    }
+
+    /** После успешной покупки. */
+    public void afterPurchase(ShopScriptHandlers.Purchase handler) {
+        ShopScripts.afterPurchase(ScriptSource.KUBEJS, handler);
+    }
+
+    /** Покупка не состоялась ({@code ctx.reason}). */
+    public void purchaseFailed(ShopScriptHandlers.Purchase handler) {
+        ShopScripts.purchaseFailed(ScriptSource.KUBEJS, handler);
+    }
+
+    /** Изменение цены товара после акций. */
+    public void price(ShopScriptHandlers.Price handler) {
+        ShopScripts.price(ScriptSource.KUBEJS, handler);
+    }
+
+    /** После загрузки магазинов. */
+    public void shopLoaded(ShopScriptHandlers.ShopLoad handler) {
+        ShopScripts.shopLoaded(ScriptSource.KUBEJS, handler);
+    }
+
+    // ---------------------------------------------------------------- старый API (совместимость)
+
+    /** @deprecated используйте {@link #condition}. */
+    @Deprecated
     public void registerConditionEvent(ShopScriptEvents.ScripConditionEvent event) {
         ShopScriptEvents.SCRIP_CONDITION_EVENT.register(event);
     }
 
+    /** @deprecated используйте {@link #reward}. */
+    @Deprecated
     public void registerRewardEvent(ShopScriptEvents.ScripRewardEvent event) {
         ShopScriptEvents.SCRIP_REWARD_EVENT.register(event);
     }
