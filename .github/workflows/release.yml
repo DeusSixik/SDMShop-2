@@ -120,15 +120,24 @@ jobs:
           SDMAL_VERSION: ${{ steps.version.outputs.sdmal }}
         run: |
           chmod +x gradlew
-          # jitpackVersion is required: the library's own mod_version may differ from the tag.
-          ./gradlew \
-            :forge:1.20.1:publishToMavenLocal \
-            :forge:1.21.1:publishToMavenLocal \
-            :forge:26.1.2:publishToMavenLocal \
-            :forge:26.3:publishToMavenLocal \
-            -PjitpackGroup=com.github.DeusSixik.SDM-Advanced-Library \
-            -PjitpackVersion="$SDMAL_VERSION" \
-            --no-daemon --console=plain
+          # ForgeGradle downloads Minecraft libraries and can hit network timeouts on the runner;
+          # retry so a transient failure does not fail the release. Finished versions are cached.
+          for attempt in 1 2 3; do
+            # jitpackVersion is required: the library's own mod_version may differ from the tag.
+            if ./gradlew \
+              :forge:1.20.1:publishToMavenLocal \
+              :forge:1.21.1:publishToMavenLocal \
+              :forge:26.1.2:publishToMavenLocal \
+              :forge:26.3:publishToMavenLocal \
+              -PjitpackGroup=com.github.DeusSixik.SDM-Advanced-Library \
+              -PjitpackVersion="$SDMAL_VERSION" \
+              --no-daemon --console=plain; then
+              exit 0
+            fi
+            echo "::warning::SDM-Advanced-Library publish failed (attempt $attempt of 3)"
+            sleep $((attempt * 30))
+          done
+          exit 1
 
 
       - name: Remove SDM-Advanced-Library checkout
@@ -142,7 +151,15 @@ jobs:
         run: |
           chmod +x gradlew
           # buildAll builds every Minecraft version and loader and copies the jars to build/libs/<mod_version>.
-          ./gradlew buildAll --no-daemon --console=plain
+          # Retried because Loom/ForgeGradle setup downloads Minecraft artifacts that can time out.
+          for attempt in 1 2 3; do
+            if ./gradlew buildAll --no-daemon --console=plain; then
+              exit 0
+            fi
+            echo "::warning::Build failed (attempt $attempt of 3)"
+            sleep $((attempt * 30))
+          done
+          exit 1
 
 
       - name: Unit tests
