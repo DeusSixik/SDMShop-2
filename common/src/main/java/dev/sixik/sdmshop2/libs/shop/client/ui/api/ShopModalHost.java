@@ -2,10 +2,11 @@ package dev.sixik.sdmshop2.libs.shop.client.ui.api;
 
 import dev.sixik.unigui.api.widget.Widget;
 import dev.sixik.unigui.widgets.feedback.OverlayLayer;
-
 import org.jetbrains.annotations.Nullable;
 
-/** Owns modals and tooltips for one UI surface. Use only on the client thread. */
+/**
+ * Owns modals and tooltips for one UI surface. Use only on the client thread.
+ */
 public interface ShopModalHost {
     /**
      * @return mounted overlay, or null before mounting and after disposal.

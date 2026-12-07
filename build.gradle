@@ -1,134 +1,187 @@
-plugins {
-    id 'dev.architectury.loom' version '1.10-SNAPSHOT' apply false
-    id 'architectury-plugin' version '3.4-SNAPSHOT'
-    id 'com.github.johnrengelman.shadow' version '8.1.1' apply false
+// Общие соглашения, применяются каждым узлом Stonecutter (common/fabric/forge/neoforge × версия).
+// Узлы версий имеют одинаковые имена, поэтому разные group не дают Gradle подменить модуль самим собой.
+group = "${mod_group_id}.${project.parent.name}"
+version = "${mod_version}+${stonecutter.current.version}"
+base.archivesName = "${mod_id}-${project.parent.name}"
+
+def mc = stonecutter.current.version
+def module = project.parent.name
+def isLoader = module in ['fabric', 'forge', 'neoforge']
+def javaVersion = stonecutter.eval(mc, '>=26.1') ? 25 : stonecutter.eval(mc, '>=1.20.5') ? 21 : 17
+ext.requiredJava = javaVersion
+// Интеграции задаются по версии и лоадеру: integrations.<mc>.<loader>, иначе integrations.<mc> (см. gradle.properties).
+// Узел common компилирует общий код под Fabric-артефакты, поэтому берёт список Fabric.
+ext.integrations = { String loader ->
+    def value = rootProject.findProperty("integrations.${mc}.${loader}")
+    if (value == null) value = rootProject.findProperty("integrations.${mc}")
+    (value ?: '').toString().tokenize(',')*.trim().findAll { it }
+}(isLoader ? module : 'fabric')
+
+java {
+    toolchain.languageVersion = JavaLanguageVersion.of(javaVersion)
+    withSourcesJar()
 }
 
-architectury {
-    minecraft = project.minecraft_version
+// Игровые тесты: отдельный мод sdmshop2_gametest, который есть только в запуске gametest и не попадает в JAR.
+// Общий код тестов — common/src/gametest, регистрация под лоадер — <loader>/src/gametest.
+sourceSets {
+    gametest {
+        compileClasspath += sourceSets.main.compileClasspath + sourceSets.main.output
+        runtimeClasspath += sourceSets.main.runtimeClasspath + sourceSets.main.output
+    }
 }
 
-allprojects {
-    group = rootProject.maven_group
-    version = rootProject.mod_version
+repositories {
+    // SDMAL 1.0.1 на JitPack без Forge-артефактов (сборка Forge там падает в Mavenizer):
+    // для Forge их нужно опубликовать локально (publishToMavenLocal в SDM-Advanced-Library).
+    mavenLocal { content { includeGroup 'com.github.DeusSixik.SDM-Advanced-Library' } }
+    mavenCentral()
+    maven { url = 'https://repo.spongepowered.org/repository/maven-public/' }
+    maven {
+        url = 'https://jitpack.io'
+        content { includeGroupByRegex 'com\\.github\\..*' }
+    }
+    maven {
+        url = 'https://maven.latvian.dev/releases'
+        content {
+            includeGroup 'dev.latvian.mods'
+            includeGroup 'dev.latvian.apps'
+        }
+    }
+    maven { url = 'https://maven.blamejared.com/' }
+    maven {
+        name = 'ftbMavenReleases'
+        url = 'https://maven.ftb.dev/releases'
+        content { includeGroupByRegex 'dev\\.ftb\\..*' }
+    }
+    maven {
+        url = 'https://maven.architectury.dev/'
+        content { includeGroup 'dev.architectury' }
+    }
 }
 
-subprojects {
-    apply plugin: 'dev.architectury.loom'
-    apply plugin: 'architectury-plugin'
-    apply plugin: 'maven-publish'
+dependencies {
+    compileOnly 'org.projectlombok:lombok:1.18.42'
+    annotationProcessor 'org.projectlombok:lombok:1.18.42'
+    compileOnly 'com.google.code.findbugs:jsr305:3.0.2'
+    compileOnly 'org.spongepowered:mixin:0.8.7'
+    // Генерирует индексы META-INF/sdmal/* для @NetworkPacket и @RegisterContent.
+    annotationProcessor "com.github.DeusSixik.SDM-Advanced-Library:sdmal-ecs-processor:${sdmal_version}"
+    compileOnly "com.github.DeusSixik.SDM-Advanced-Library:sdmal-ecs-processor:${sdmal_version}"
 
-    base {
-        // Set up a suffixed format for the mod jar names, e.g. `example-fabric`.
-        archivesName = "$rootProject.archives_name-$project.name"
-    }
+    compileOnly "org.yaml:snakeyaml:${snakeyaml_version}"
+    compileOnly "com.github.DeusSixik:YamlConfig:${yamlconfig_version}"
+    compileOnly "org.mongodb:mongodb-driver-sync:${mongodb_version}"
+    compileOnly "com.github.ben-manes.caffeine:caffeine:${caffeine_version}"
+    compileOnly "com.github.DeusSixik.UniGui:unigui-core:v${unigui_version}"
+    // UniGUI Editor Toolkit (EditorShell, EditorHierarchy, InspectorComponent, EditorStyles) — каркас редактора магазина.
+    // Отдельным модом он не является: лоадерные jar'ы UniGui (unigui-<loader>-<mc>) уже содержат его классы,
+    // поэтому в рантайм лоадеров и в зависимости модов его не добавляем (иначе на Forge/NeoForge был бы split package).
+    compileOnly "com.github.DeusSixik.UniGui:unigui-editor:v${unigui_version}"
 
-    repositories {
-        mavenCentral()
-        maven { url = "https://maven.shedaniel.me/" } // Cloth Config, REI
-        maven {
-            name = "Modrinth"
-            url = "https://api.modrinth.com/maven"
-            content {
-                includeGroup "maven.modrinth"
+    // Правки POM-ов, которые иначе ломают резолв (в том числе синхронизацию IDEA, где резолвятся все конфигурации).
+    components.all { details ->
+        def id = details.id
+        if (id.group == 'com.github.DeusSixik' && id.name == 'YamlConfig') {
+            // slf4j и fastutil даёт сам Minecraft со strictly-версиями; более новые версии из YamlConfig с ними конфликтуют.
+            details.allVariants {
+                withDependencies { removeAll { it.group in ['org.slf4j', 'it.unimi.dsi'] } }
             }
-        } // Modrinth File
-        maven {
-            // location of the maven that hosts JEI files since January 2023
-            name = "Jared's maven"
-            url = "https://maven.blamejared.com/"
-        }
-        maven {
-            // location of a maven mirror for JEI files, as a fallback
-            name = "ModMaven"
-            url = "https://modmaven.dev"
-        }
-        maven { url = "https://maven.parchmentmc.org" } // Parchment mappings
-        maven { url = "https://maven.quiltmc.org/repository/release" } // Quilt Mappings
-        maven { // Flywheel
-            url = "https://maven.tterrag.com/"
-            content {
-                // need to be specific here due to version overlaps
-                includeGroup("com.jozufozu.flywheel")
+        } else if (id.group == 'com.github.DeusSixik.UniGui') {
+            // JitPack пишет в POM лоадерных артефактов ссылку на подпроект (UniGui:forge и т.п.), которого не существует.
+            details.allVariants {
+                withDependencies { removeAll { it.group == 'com.github.DeusSixik.UniGui' && !it.name.startsWith('unigui-') } }
             }
         }
-        maven {
-            url "https://repo.papermc.io/repository/maven-public/"
-            mavenContent {
-                includeGroup("ca.spottedleaf")
+    }
+}
+
+tasks.withType(JavaCompile).configureEach {
+    options.encoding = 'UTF-8'
+    options.release = javaVersion
+}
+
+// Опциональные интеграции компилируются только там, где для версии есть артефакты.
+def optionalPackages = [
+        kubejs      : 'dev/sixik/sdmshop2/libs/shop/scripting/compat/kubejs/**',
+        crafttweaker: 'dev/sixik/sdmshop2/libs/shop/scripting/compat/crafttweaker/**',
+        ftbquests   : 'dev/sixik/sdmshop2/libs/sdmeconomy/integration/ftbquests/**'
+]
+ext.excludedSources = optionalPackages.findAll { name, pattern -> !(name in integrations) }.values() as List
+
+def props = [
+        mod_id: mod_id, mod_name: mod_name, mod_version: project.version,
+        mod_license: mod_license, mod_authors: mod_authors, mod_description: mod_description,
+        minecraft_version: mc, java_version: javaVersion,
+        loader_version_range: project.findProperty('loader_version_range') ?: '',
+        platform_version_range: project.findProperty('platform_version_range') ?: '',
+        minecraft_version_range: "[${mc}]",
+        sdmal_version: sdmal_version, sdmal_mod_version: sdmal_mod_version, unigui_version: unigui_version,
+        mixin_java_version: "JAVA_${Math.min(javaVersion, 21)}",
+        pack_format: project.findProperty('pack_format') ?: '15'
+]
+
+tasks.named('processResources', ProcessResources) {
+    inputs.properties props
+    filesMatching(['fabric.mod.json', 'META-INF/*.toml', '*.mixins.json']) { expand props }
+}
+tasks.named('processGametestResources', ProcessResources) {
+    inputs.properties props
+    filesMatching(['fabric.mod.json', 'META-INF/*.toml', 'pack.mcmeta']) { expand props }
+}
+
+if (isLoader) {
+    // Лоадер компилирует обработанные Stonecutter исходники common вместе со своими:
+    // один JAR, без отдельного common-мода и без конфликтов модулей Forge.
+    def common = project(":common:${mc}")
+    evaluationDependsOn(common.path)
+    sourceSets.main.java.srcDirs common.sourceSets.main.java.srcDirs
+    sourceSets.main.resources.srcDirs common.sourceSets.main.resources.srcDirs
+    sourceSets.main.java.exclude excludedSources
+    tasks.named('compileJava') { dependsOn common.tasks.named('stonecutterGenerate') }
+    tasks.named('processResources') { dependsOn common.tasks.named('stonecutterGenerate') }
+    tasks.named('sourcesJar') { dependsOn common.tasks.named('stonecutterGenerate') }
+    sourceSets.gametest.java.srcDirs common.sourceSets.gametest.java.srcDirs
+    sourceSets.gametest.resources.srcDirs common.sourceSets.gametest.resources.srcDirs
+    tasks.named('compileGametestJava') { dependsOn common.tasks.named('stonecutterGenerateGametest') }
+    tasks.named('processGametestResources') { dependsOn common.tasks.named('stonecutterGenerateGametest') }
+    if (!integrations.contains('kubejs')) {
+        tasks.named('processResources', ProcessResources) { exclude 'kubejs.plugins.txt' }
+    }
+
+    ext.registerCollect = { binaryJar ->
+        tasks.register('buildAndCollect', Copy) {
+            group = 'build'
+            dependsOn tasks.named('build')
+            from binaryJar
+            into rootProject.layout.buildDirectory.dir("libs/${mod_version}")
+        }
+    }
+
+    // Код выхода тест-сервера ненадёжен (сервер, упавший при загрузке модов, может выйти с 0),
+    // поэтому итог берём из его лога: vanilla пишет "All N required tests passed" только при успехе.
+    ext.registerGameTest = { String runTaskName, String runDir ->
+        def log = file("${runDir}/logs/latest.log")
+        tasks.matching { it.name == runTaskName }.configureEach { task ->
+            task.group = 'verification'
+            task.doFirst { log.delete() }
+            task.doLast {
+                def text = log.exists() ? log.getText('UTF-8') : ''
+                if (!(text =~ /All \d+ required tests passed/)) {
+                    throw new GradleException("Game tests of ${project.path} failed or did not run, see ${log}")
+                }
             }
         }
-
-        maven {
-            url "https://maven.latvian.dev/releases"
-            content {
-                includeGroup "dev.latvian.mods"
-                includeGroup "dev.latvian.apps"
-            }
-        }
-
-        maven {
-            url 'https://jitpack.io'
-        }
-        maven {
-            name "firstdarkdev"
-            url "https://maven.firstdark.dev/snapshots"
-        }
-        maven {
-            url "https://cursemaven.com"
-        }
-        maven {
-            name "ftbMavenReleases"
-            url "https://maven.ftb.dev/releases"
+        tasks.register('gameTest') {
+            group = 'verification'
+            description = 'Запускает игровые тесты этой версии и лоадера.'
+            dependsOn runTaskName
         }
     }
+}
 
-    dependencies {
-        minecraft "net.minecraft:minecraft:$rootProject.minecraft_version"
-        mappings loom.officialMojangMappings()
-
-        compileOnly 'org.projectlombok:lombok:1.18.38'
-        annotationProcessor 'org.projectlombok:lombok:1.18.38'
-        compileOnly 'com.google.code.findbugs:jsr305:3.0.2'
-
-        testImplementation 'org.junit.jupiter:junit-jupiter:5.10.2'
-        testImplementation 'org.mockito:mockito-core:5.11.0'
-        testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
-    }
-
-    test {
-        useJUnitPlatform()
-    }
-
-    java {
-        // Loom will automatically attach sourcesJar to a RemapSourcesJar task and to the "build" task
-        // if it is present.
-        // If you remove this line, sources will not be generated.
-        withSourcesJar()
-
-        sourceCompatibility = JavaVersion.VERSION_17
-        targetCompatibility = JavaVersion.VERSION_17
-    }
-
-    tasks.withType(JavaCompile).configureEach {
-        it.options.release = 17
-    }
-
-    // Configure Maven publishing.
-    publishing {
-        publications {
-            mavenJava(MavenPublication) {
-                artifactId = base.archivesName.get()
-                from components.java
-            }
-        }
-
-        // See https://docs.gradle.org/current/userguide/publishing_maven.html for information on how to set up publishing.
-        repositories {
-            // Add repositories to publish to here.
-            // Notice: This block does NOT have the same function as the block in the top level.
-            // The repositories here will be used for publishing your artifact, not for
-            // retrieving dependencies.
-        }
-    }
+tasks.withType(Jar).configureEach {
+    preserveFileTimestamps = false
+    reproducibleFileOrder = true
+    duplicatesStrategy = DuplicatesStrategy.EXCLUDE
 }

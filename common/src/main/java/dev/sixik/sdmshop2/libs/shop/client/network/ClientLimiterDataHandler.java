@@ -4,11 +4,8 @@ import dev.sixik.sdmshop2.SDMShop2;
 import dev.sixik.sdmshop2.libs.shop.base.limiter.ShopLimiterTableClient;
 import dev.sixik.sdmshop2.libs.shop.client.ui.ShopScreenController;
 import io.netty.buffer.Unpooled;
-import net.fabricmc.api.EnvType;
-import net.fabricmc.api.Environment;
 import net.minecraft.network.FriendlyByteBuf;
 
-@Environment(EnvType.CLIENT)
 public final class ClientLimiterDataHandler {
 
     private ClientLimiterDataHandler() {

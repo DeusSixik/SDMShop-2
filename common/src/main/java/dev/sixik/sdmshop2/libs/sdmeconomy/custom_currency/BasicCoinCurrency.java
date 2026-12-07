@@ -35,7 +35,8 @@ public class BasicCoinCurrency implements IStoredCurrency {
 
     @Override
     public String format(BigDecimal decimal) {
-        return String.valueOf(decimal.doubleValue());
+        // Без doubleValue(): он терял точность и давал экспоненту для больших сумм.
+        return decimal == null ? "0" : decimal.stripTrailingZeros().toPlainString();
     }
 
     @Override

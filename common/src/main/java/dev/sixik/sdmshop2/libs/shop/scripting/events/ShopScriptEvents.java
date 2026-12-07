@@ -1,11 +1,13 @@
 package dev.sixik.sdmshop2.libs.shop.scripting.events;
 
-import dev.architectury.event.Event;
-import dev.architectury.event.EventFactory;
+import dev.sixik.sdmshop2.libs.platform.event.Event;
+import dev.sixik.sdmshop2.libs.platform.event.EventFactory;
 import dev.sixik.sdmshop2.libs.platform.ServerOperation;
 import dev.sixik.sdmshop2.libs.shop.SDMShopPlatform;
 import dev.sixik.sdmshop2.libs.shop.base.ShopOffer;
 import dev.sixik.sdmshop2.libs.shop.base.ShopTable;
+import dev.sixik.sdmshop2.libs.shop.scripting.api.ScriptSource;
+import dev.sixik.sdmshop2.libs.shop.scripting.api.ShopScripts;
 import dev.sixik.sdmshop2.libs.shop.components.api.ConditionComponent;
 import dev.sixik.sdmshop2.libs.shop.components.api.CostComponent;
 import dev.sixik.sdmshop2.libs.shop.components.api.RewardComponent;
@@ -17,6 +19,12 @@ import org.slf4j.LoggerFactory;
 
 import java.util.Map;
 
+/**
+ * Низкоуровневые события магазина для скриптов (старый API).
+ * <p>
+ * Для новых скриптов используйте {@link ShopScripts}: обработчики там привязаны к id скрипта и получают
+ * один объект-контекст. Эти события остаются ради совместимости и по-прежнему очищаются при {@code /reload}.
+ */
 public class ShopScriptEvents {
 
     private static final Logger LOGGER = LoggerFactory.getLogger(ShopScriptEvents.class);
@@ -177,6 +185,8 @@ public class ShopScriptEvents {
             ShopScriptEvents.SCRIPT_AFTER_PURCHASE_EVENT.clearListeners();
             ShopScriptEvents.SCRIPT_PURCHASE_FAILED_EVENT.clearListeners();
 
+            // Обработчики нового API от KubeJS снимаются здесь же: скрипты регистрируют их заново в SDMShop.register.
+            ShopScripts.clear(ScriptSource.KUBEJS);
             SDMShopPlatform.invokeKubeJSEvent.run();
         }
     }

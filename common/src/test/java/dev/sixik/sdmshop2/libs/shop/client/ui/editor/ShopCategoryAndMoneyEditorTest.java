@@ -1,5 +1,6 @@
 package dev.sixik.sdmshop2.libs.shop.client.ui.editor;
 
+import dev.sixik.sdmshop2.utils.Ids;
 import static org.junit.jupiter.api.Assertions.*;
 
 import dev.sixik.sdmshop2.libs.sdmeconomy.CurrencyDraft;
@@ -47,7 +48,7 @@ public class ShopCategoryAndMoneyEditorTest {
 
     @BeforeEach
     void setUp() {
-        shop = ShopInstance.createManager(new ResourceLocation("sdm", "test_shop_cat_money"), true);
+        shop = ShopInstance.createManager(Ids.of("sdm", "test_shop_cat_money"), true);
 
         cat1 = new CatalogComponent("cat_1");
         cat1.setUuid(UUID.randomUUID());
@@ -147,8 +148,46 @@ public class ShopCategoryAndMoneyEditorTest {
     }
 
     @Test
+    void testCreatedCategoriesAreDistinctAndSurviveDraftCopy() {
+        CatalogComponent first = ShopEditorState.get().createNewCategory();
+        CatalogComponent second = ShopEditorState.get().createNewCategory();
+        assertNotNull(first);
+        assertNotNull(second);
+        assertNotEquals(first.getId(), second.getId());
+        assertEquals(5, shop.getCategories().getCatalogsComponents().size());
+
+        // Categories without offers must survive the JSON round-trip used for drafts and saves.
+        ShopInstance copy = ShopEditSession.copyShop(shop);
+        List<String> ids =
+                copy.getCategories().getCatalogsComponents().stream()
+                        .map(CatalogComponent::getId)
+                        .toList();
+        assertEquals(List.of("cat_1", "cat_2", "cat_3", first.getId(), second.getId()), ids);
+        assertEquals(
+                first.getUuid(), copy.getCategories().getCatalogsComponents().get(3).getUuid());
+    }
+
+    @Test
+    void testEmptyCategoriesSurviveNetworkRoundTrip() {
+        io.netty.buffer.ByteBuf raw = io.netty.buffer.Unpooled.buffer();
+        try {
+            net.minecraft.network.FriendlyByteBuf buf =
+                    new net.minecraft.network.FriendlyByteBuf(raw);
+            shop.serializeNetwork(buf);
+            ShopInstance received = ShopInstance.fromNetwork(buf);
+            List<String> ids =
+                    received.getCategories().getCatalogsComponents().stream()
+                            .map(CatalogComponent::getId)
+                            .toList();
+            assertEquals(List.of("cat_1", "cat_2", "cat_3"), ids);
+        } finally {
+            raw.release();
+        }
+    }
+
+    @Test
     void testDefaultCurrencyCannotBeDeleted() {
-        ResourceLocation coinId = new ResourceLocation("sdm", "coin");
+        ResourceLocation coinId = Ids.of("sdm", "coin");
         assertTrue(ShopEditorState.get().isDefaultCurrency(coinId));
 
         CurrencyDraft coinDraft = CurrencyDraft.text(coinId, "Coin", "$");
@@ -172,7 +211,7 @@ public class ShopCategoryAndMoneyEditorTest {
 
     @Test
     void testServerCurrencyDeletionQueuesDeleteDraft() {
-        ResourceLocation customId = new ResourceLocation("sdm", "silver_coins");
+        ResourceLocation customId = Ids.of("sdm", "silver_coins");
         SimpleTextCurrency serverCurrency = new SimpleTextCurrency(customId, "Silver Coins", "S");
         SDMEconomyCurrencyRegistry.registerStoredCurrency(serverCurrency);
 
@@ -194,7 +233,7 @@ public class ShopCategoryAndMoneyEditorTest {
 
     @Test
     void testCurrencyEditingPromotesToDraftAndUpdates() {
-        ResourceLocation bronzeId = new ResourceLocation("sdm", "bronze_coins");
+        ResourceLocation bronzeId = Ids.of("sdm", "bronze_coins");
         SimpleTextCurrency bronzeCurrency = new SimpleTextCurrency(bronzeId, "Bronze Coins", "B");
         SDMEconomyCurrencyRegistry.registerStoredCurrency(bronzeCurrency);
 

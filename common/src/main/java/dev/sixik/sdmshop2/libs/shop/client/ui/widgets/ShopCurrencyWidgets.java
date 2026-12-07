@@ -9,15 +9,19 @@ import dev.sixik.sdmshop2.libs.shop.client.ui.editor.ShopEditorState;
 import dev.sixik.unigui.api.render.SimpleTextureHandle;
 import dev.sixik.unigui.api.widget.Widget;
 import dev.sixik.unigui.widgets.display.ImageView;
-
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 
-/** Currency icon factory used by currency components, including unsaved editor previews. */
+/**
+ * Currency icon factory used by currency components, including unsaved editor previews.
+ */
 public final class ShopCurrencyWidgets {
-    /** Prevents instantiation. */
-    private ShopCurrencyWidgets() {}
+    /**
+     * Prevents instantiation.
+     */
+    private ShopCurrencyWidgets() {
+    }
 
     /**
      * Resolves a currency's own icon, preserving the editor's pending currency changes.

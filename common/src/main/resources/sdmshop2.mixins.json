@@ -1,14 +1,14 @@
 {
   "required": true,
   "package": "dev.sixik.sdmshop2.mixin",
-  "compatibilityLevel": "JAVA_17",
+  "compatibilityLevel": "${mixin_java_version}",
   "minVersion": "0.8",
   "client": [
     "MixinClientPacketListener"
   ],
   "mixins": [
-    "MixinReloadableServerResources",
-    "minecraft.SimpleTextureAccessor"
+    "MixinPlayerList",
+    "MixinReloadableServerResources"
   ],
   "injectors": {
     "defaultRequire": 1

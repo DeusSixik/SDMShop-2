@@ -134,3 +134,7 @@ fabric/.gradle/
 /demo
 /info
 /info
+
+# Логи тестов Minecraft в узлах Stonecutter
+*/versions/*/logs/
+*/versions/*/run/

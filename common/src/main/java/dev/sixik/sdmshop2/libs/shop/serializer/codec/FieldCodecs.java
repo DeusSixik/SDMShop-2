@@ -1,5 +1,9 @@
 package dev.sixik.sdmshop2.libs.shop.serializer.codec;
 
+import dev.sixik.sdmshop2.utils.McCompat;
+
+import dev.sixik.sdmshop2.utils.ItemStacks;
+import dev.sixik.sdmshop2.utils.Ids;
 import com.google.gson.*;
 import dev.sixik.sdmshop2.libs.shop.base.ShopInstance;
 import dev.sixik.sdmshop2.libs.shop.base.ShopOffer;
@@ -32,7 +36,7 @@ public final class FieldCodecs {
         Bootstrap.bootStrap();
     }
 
-    private static final ResourceLocation EMPTY_TAG_LOCATION = new ResourceLocation("minecraft", "air");
+    private static final ResourceLocation EMPTY_TAG_LOCATION = Ids.of("minecraft", "air");
 
     /**
      * Кодек для значений boolean.
@@ -192,7 +196,7 @@ public final class FieldCodecs {
                     value -> value == null ? JsonNull.INSTANCE : new JsonPrimitive(value.toString()),
                     (element, defaultValue) -> UUID.fromString(element.getAsString())
             )
-            .network(FriendlyByteBuf::writeUUID, FriendlyByteBuf::readUUID)
+            .network((buf, value) -> buf.writeUUID(value), buf -> buf.readUUID())
             .build();
 
     /**
@@ -203,8 +207,8 @@ public final class FieldCodecs {
             .json(FieldCodecs::writeItemStackJson, FieldCodecs::readItemStackJson)
             .jsonElement(FieldCodecs::writeItemStackJsonElement, FieldCodecs::readItemStackJsonElement)
             .network(
-                    (buf, value) -> buf.writeItem(value == null ? ItemStack.EMPTY : value),
-                    FriendlyByteBuf::readItem
+                    ItemStacks::write,
+                    ItemStacks::read
             )
             .copy(value -> value == null ? null : value.copy())
             .equality((first, second) -> {
@@ -222,8 +226,8 @@ public final class FieldCodecs {
             .json(FieldCodecs::writeItemStackIdNbtJson, FieldCodecs::readItemStackIdNbtJson)
             .jsonElement(FieldCodecs::writeItemStackIdNbtJsonElement, FieldCodecs::readItemStackIdNbtJsonElement)
             .network(
-                    (buf, value) -> buf.writeItem(value == null ? ItemStack.EMPTY : value),
-                    FriendlyByteBuf::readItem
+                    ItemStacks::write,
+                    ItemStacks::read
             )
             .copy(value -> value == null ? null : value.copy())
             .equality((first, second) -> {
@@ -600,22 +604,18 @@ public final class FieldCodecs {
     }
 
     private static void writeItemStackJson(JsonObject json, String key, ItemStack value) {
-        CompoundTag tag = new CompoundTag();
-        (value == null ? ItemStack.EMPTY : value).save(tag);
-        json.addProperty(key, tag.toString());
+        json.addProperty(key, ItemStacks.save(value).toString());
     }
 
     private static JsonElement writeItemStackJsonElement(ItemStack value) {
-        CompoundTag tag = new CompoundTag();
-        (value == null ? ItemStack.EMPTY : value).save(tag);
-        return new JsonPrimitive(tag.toString());
+        return new JsonPrimitive(ItemStacks.save(value).toString());
     }
 
     private static ItemStack readItemStackJson(JsonObject json, String key, ItemStack defaultValue) {
         if (!json.has(key)) return defaultValue;
         try {
-            CompoundTag tag = TagParser.parseTag(json.get(key).getAsString());
-            return ItemStack.of(tag);
+            CompoundTag tag = McCompat.parseNbt(json.get(key).getAsString());
+            return ItemStacks.load(tag);
         } catch (Exception exception) {
             throw new IllegalArgumentException("Invalid ItemStack json for key '" + key + "'", exception);
         }
@@ -624,8 +624,8 @@ public final class FieldCodecs {
     private static ItemStack readItemStackJsonElement(JsonElement element, ItemStack defaultValue) {
         if (element == null) return defaultValue;
         try {
-            CompoundTag tag = TagParser.parseTag(element.getAsString());
-            return ItemStack.of(tag);
+            CompoundTag tag = McCompat.parseNbt(element.getAsString());
+            return ItemStacks.load(tag);
         } catch (Exception exception) {
             throw new IllegalArgumentException("Invalid ItemStack json element", exception);
         }
@@ -634,8 +634,9 @@ public final class FieldCodecs {
     private static void writeItemStackIdNbtJson(JsonObject json, String key, ItemStack value) {
         ItemStack stack = value == null ? ItemStack.EMPTY : value;
         json.addProperty(key, BuiltInRegistries.ITEM.getKey(stack.getItem()).toString());
-        if (stack.getTag() != null) {
-            json.addProperty("nbt", stack.getTag().toString());
+        CompoundTag tag = ItemStacks.tag(stack);
+        if (tag != null) {
+            json.addProperty("nbt", tag.toString());
         }
     }
 
@@ -643,8 +644,9 @@ public final class FieldCodecs {
         ItemStack stack = value == null ? ItemStack.EMPTY : value;
         JsonObject object = new JsonObject();
         object.addProperty("item", BuiltInRegistries.ITEM.getKey(stack.getItem()).toString());
-        if (stack.getTag() != null) {
-            object.addProperty("nbt", stack.getTag().toString());
+        CompoundTag tag = ItemStacks.tag(stack);
+        if (tag != null) {
+            object.addProperty("nbt", tag.toString());
         }
         return object;
     }
@@ -654,7 +656,7 @@ public final class FieldCodecs {
 
         String itemIdString = json.get(key).getAsString();
         ResourceLocation itemId = ResourceLocation.tryParse(itemIdString);
-        Item item = BuiltInRegistries.ITEM.get(itemId);
+        Item item = McCompat.item(itemId);
         if (item == null) {
             throw new IllegalArgumentException("Item not found: " + itemIdString);
         }
@@ -662,7 +664,7 @@ public final class FieldCodecs {
         ItemStack itemStack = item.getDefaultInstance();
         if (json.has("nbt")) {
             try {
-                itemStack.setTag(TagParser.parseTag(json.get("nbt").getAsString()));
+                ItemStacks.applyTag(itemStack, McCompat.parseNbt(json.get("nbt").getAsString()));
             } catch (Exception exception) {
                 throw new IllegalArgumentException("Invalid ItemStack NBT for key '" + key + "'", exception);
             }

@@ -1,14 +1,39 @@
 pluginManagement {
     repositories {
-        maven { url "https://maven.fabricmc.net/" }
-        maven { url "https://maven.architectury.dev/" }
-        maven { url "https://files.minecraftforge.net/maven/" }
         gradlePluginPortal()
+        maven { url = 'https://maven.fabricmc.net/' }
+        maven { url = 'https://maven.minecraftforge.net/' }
+        maven { url = 'https://maven.neoforged.net/releases/' }
+        maven { url = 'https://maven.kikugie.dev/releases/' }
     }
+}
+
+plugins {
+    id 'dev.kikugie.stonecutter' version '0.10'
+    id 'dev.kikugie.loom-back-compat' version '0.4.3'
+    id 'org.gradle.toolchains.foojay-resolver-convention' version '1.0.0'
 }
 
 rootProject.name = 'sdmshop2'
 
-include 'common'
-include 'fabric'
-include 'forge'
+/*
+ * Матрица версий: пересечение поддержки SDM-Advanced-Library (1.0.1) и UniGui (1.7.1).
+ * common — общий код (компилируется против ванильного Minecraft), остальные ветки — лоадеры.
+ * Forge 1.20.1 собирается ModDevGradle legacyforge (ремап SRG-зависимостей и refmap миксинов),
+ * Forge 1.21.1+ — ForgeGradle 7, NeoForge — ModDevGradle, Fabric — Fabric Loom (loom-back-compat).
+ */
+stonecutter {
+    kotlinController = false
+    centralScript = 'build.gradle'
+    create(getRootProject()) {
+        ['common', 'fabric'].each { module ->
+            branch(module) { versions '1.20.1', '1.21.1', '26.1.2', '26.3' }
+        }
+        branch('forge') {
+            version('1.20.1').buildscript('build.legacy.gradle')
+            versions '1.21.1', '26.1.2', '26.3'
+        }
+        branch('neoforge') { versions '1.21.1', '26.1.2', '26.3' }
+        vcsVersion = '1.20.1'
+    }
+}

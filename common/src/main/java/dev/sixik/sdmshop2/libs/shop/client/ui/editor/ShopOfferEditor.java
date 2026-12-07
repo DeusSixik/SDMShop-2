@@ -10,32 +10,43 @@ import dev.sixik.sdmshop2.libs.shop.components.api.ShopComponentRegistry;
 import dev.sixik.sdmshop2.libs.shop.components.misc.CatalogComponent;
 import dev.sixik.sdmshop2.libs.shop.components.misc.NameComponent;
 import dev.sixik.sdmshop2.libs.shop.components.money.MoneyCostComponent;
-
+import dev.sixik.sdmshop2.utils.Ids;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.item.Items;
 
 import java.util.*;
 
-/** Session-scoped commands for offer editing. */
+/**
+ * Session-scoped commands for offer editing.
+ */
 public final class ShopOfferEditor {
     /**
-     * Binds commands to an editor session.
-     * @param state state owning this command service.
+     * State owning the session and change notifications.
      */
-    ShopOfferEditor(ShopEditorState state) { this.state = state; }
-
-    /** State owning the session and change notifications. */
     private final ShopEditorState state;
-
-    /** Components protected in their original offer, tracked by identity. */
+    /**
+     * Components protected in their original offer, tracked by identity.
+     */
     private final Set<ShopComponent> defaultComponents =
             Collections.newSetFromMap(new IdentityHashMap<>());
-
-    /** Offers whose original components have been recorded. */
+    /**
+     * Offers whose original components have been recorded.
+     */
     private final Set<UUID> initializedOfferDefaults = new HashSet<>();
 
-    /** Resets protected component tracking for a replaced session. */
+    /**
+     * Binds commands to an editor session.
+     *
+     * @param state state owning this command service.
+     */
+    ShopOfferEditor(ShopEditorState state) {
+        this.state = state;
+    }
+
+    /**
+     * Resets protected component tracking for a replaced session.
+     */
     public void resetDefaults() {
         defaultComponents.clear();
         initializedOfferDefaults.clear();
@@ -90,12 +101,12 @@ public final class ShopOfferEditor {
         // Цена по умолчанию
         ResourceLocation defaultMoney =
                 SDMEconomyServiceClient.getAllCurrencies().isEmpty()
-                        ? new ResourceLocation("sdm", "coin")
+                        ? Ids.of("sdm", "coin")
                         : SDMEconomyServiceClient.getAllCurrencies()
-                                .values()
-                                .iterator()
-                                .next()
-                                .getId();
+                        .values()
+                        .iterator()
+                        .next()
+                        .getId();
         offer.addComponent(new MoneyCostComponent(defaultMoney, 10.0));
 
         if (atBeginning) {
@@ -114,7 +125,7 @@ public final class ShopOfferEditor {
     /**
      * Creates a draft offer from a saved preset.
      *
-     * @param preset saved offer preset to instantiate.
+     * @param preset      saved offer preset to instantiate.
      * @param atBeginning true to insert before the existing offers.
      * @return resulting draft object, or null when no session or source is available.
      */
@@ -173,7 +184,7 @@ public final class ShopOfferEditor {
     /**
      * Moves an offer relative to its current position.
      *
-     * @param offer draft offer to inspect or change; null makes editing commands a no-op.
+     * @param offer  draft offer to inspect or change; null makes editing commands a no-op.
      * @param offset signed relative index change; negative moves toward the beginning.
      * @return true when the requested operation or check succeeds.
      */
@@ -202,7 +213,7 @@ public final class ShopOfferEditor {
     /**
      * Moves an offer to an absolute position in the draft.
      *
-     * @param offer draft offer to inspect or change; null makes editing commands a no-op.
+     * @param offer       draft offer to inspect or change; null makes editing commands a no-op.
      * @param targetIndex absolute zero-based destination index.
      * @return true when the requested operation or check succeeds.
      */
@@ -286,7 +297,7 @@ public final class ShopOfferEditor {
      * Adds a component of the requested type to an offer.
      *
      * @param offer draft offer to inspect or change; null makes editing commands a no-op.
-     * @param type component type to instantiate.
+     * @param type  component type to instantiate.
      */
     public void addComponent(ShopOffer offer, IComponentType<?> type) {
         if (offer == null || type == null || state.getSession() == null) {
@@ -324,7 +335,7 @@ public final class ShopOfferEditor {
     /**
      * Checks whether a component belongs to the original mandatory set.
      *
-     * @param offer draft offer to inspect or change; null makes editing commands a no-op.
+     * @param offer     draft offer to inspect or change; null makes editing commands a no-op.
      * @param component component belonging to the supplied offer.
      * @return true when the requested operation or check succeeds.
      */
@@ -337,7 +348,7 @@ public final class ShopOfferEditor {
     /**
      * Checks whether deletion would preserve the mandatory offer components.
      *
-     * @param offer draft offer to inspect or change; null makes editing commands a no-op.
+     * @param offer     draft offer to inspect or change; null makes editing commands a no-op.
      * @param component component belonging to the supplied offer.
      * @return true when the requested operation or check succeeds.
      */
@@ -351,7 +362,7 @@ public final class ShopOfferEditor {
     /**
      * Removes an unprotected component and records the change.
      *
-     * @param offer draft offer to inspect or change; null makes editing commands a no-op.
+     * @param offer     draft offer to inspect or change; null makes editing commands a no-op.
      * @param component component belonging to the supplied offer.
      */
     public void removeComponent(ShopOffer offer, ShopComponent component) {
@@ -381,9 +392,9 @@ public final class ShopOfferEditor {
     /**
      * Moves a component relative to its current position.
      *
-     * @param offer draft offer to inspect or change; null makes editing commands a no-op.
+     * @param offer     draft offer to inspect or change; null makes editing commands a no-op.
      * @param component component belonging to the supplied offer.
-     * @param offset signed relative index change; negative moves toward the beginning.
+     * @param offset    signed relative index change; negative moves toward the beginning.
      * @return true when the requested operation or check succeeds.
      */
     public boolean moveComponent(ShopOffer offer, ShopComponent component, int offset) {
@@ -408,8 +419,8 @@ public final class ShopOfferEditor {
     /**
      * Moves a component to an absolute position.
      *
-     * @param offer draft offer to inspect or change; null makes editing commands a no-op.
-     * @param component component belonging to the supplied offer.
+     * @param offer       draft offer to inspect or change; null makes editing commands a no-op.
+     * @param component   component belonging to the supplied offer.
      * @param targetIndex absolute zero-based destination index.
      * @return true when the requested operation or check succeeds.
      */
@@ -435,7 +446,7 @@ public final class ShopOfferEditor {
     /**
      * Clones a component and inserts it after the original.
      *
-     * @param offer draft offer to inspect or change; null makes editing commands a no-op.
+     * @param offer     draft offer to inspect or change; null makes editing commands a no-op.
      * @param component component belonging to the supplied offer.
      * @return resulting draft object, or null when no session or source is available.
      */

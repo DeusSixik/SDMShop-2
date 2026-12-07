@@ -1,5 +1,6 @@
 package dev.sixik.sdmshop2.libs.shop.client.ui.root;
 
+import dev.sixik.sdmshop2.utils.Ids;
 import dev.sixik.sdmshop2.libs.shop.base.ShopInstance;
 import dev.sixik.sdmshop2.libs.shop.base.ShopOffer;
 import dev.sixik.sdmshop2.libs.shop.client.SDMShopClient;
@@ -38,7 +39,7 @@ public class ShopRootPanelCoreBindingTest {
 
     @Test
     void testEmptyShopHasNoFakeOffersOrCategories() {
-        ShopInstance emptyShop = ShopInstance.createManager(new ResourceLocation("sdm", "empty_test"), true);
+        ShopInstance emptyShop = ShopInstance.createManager(Ids.of("sdm", "empty_test"), true);
         SDMShopClient.Shop = emptyShop;
 
         ShopRootPanel panel = new ShopRootPanel();
@@ -55,7 +56,7 @@ public class ShopRootPanelCoreBindingTest {
 
     @Test
     void testShopBindsStrictlyToCoreOffersAndCategories() {
-        ResourceLocation shopId = new ResourceLocation("sdm", "custom_test");
+        ResourceLocation shopId = Ids.of("sdm", "custom_test");
         ShopInstance shop = ShopInstance.createManager(shopId, true);
 
         // Add a custom category

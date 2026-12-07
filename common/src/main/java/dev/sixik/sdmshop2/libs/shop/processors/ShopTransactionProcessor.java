@@ -1,11 +1,14 @@
 package dev.sixik.sdmshop2.libs.shop.processors;
 
+import dev.sixik.sdmshop2.utils.McCompat;
+
 import dev.sixik.sdmshop2.libs.sdmeconomy.SDMEconomyPlatform;
 import dev.sixik.sdmshop2.libs.shop.base.ShopOffer;
 import dev.sixik.sdmshop2.libs.shop.components.api.*;
 import dev.sixik.sdmshop2.libs.shop.events.ShopServerEvents;
 import dev.sixik.sdmshop2.libs.shop.limiter.ShopLimiters;
 import dev.sixik.sdmshop2.libs.shop.network.ShopNetworkManager;
+import dev.sixik.sdmshop2.libs.shop.scripting.api.ShopScripts;
 import dev.sixik.sdmshop2.libs.shop.scripting.events.ShopScriptEvents;
 import it.unimi.dsi.fastutil.objects.*;
 import net.minecraft.server.MinecraftServer;
@@ -54,9 +57,10 @@ public class ShopTransactionProcessor {
             return false;
         }
 
-        final MinecraftServer server = player.getServer();
+        final MinecraftServer server = McCompat.server(player);
 
-        if (!ShopScriptEvents.SCRIPT_BEFORE_PURCHASE_EVENT.invoker().invoke(offer, player, normalizeGroupId(chosenGroupId), amount)) {
+        if (!ShopScriptEvents.SCRIPT_BEFORE_PURCHASE_EVENT.invoker().invoke(offer, player, normalizeGroupId(chosenGroupId), amount)
+                || !ShopScripts.fireBeforePurchase(offer, player, normalizeGroupId(chosenGroupId), amount)) {
             failPurchase(offer, player, chosenGroupId, amount, ShopScriptEvents.PurchaseFailureReason.SCRIPT_CANCELLED);
             return false;
         }
@@ -133,6 +137,7 @@ public class ShopTransactionProcessor {
         syncLimitersNetwork(offer, player);
         SDMEconomyPlatform.syncPlayerAccount(player);
         ShopScriptEvents.SCRIPT_AFTER_PURCHASE_EVENT.invoker().invoke(offer, player, normalizeGroupId(chosenGroupId), amount);
+        ShopScripts.fireAfterPurchase(offer, player, normalizeGroupId(chosenGroupId), amount);
         return true;
     }
 
@@ -148,6 +153,7 @@ public class ShopTransactionProcessor {
         }
 
         ShopScriptEvents.SCRIPT_PURCHASE_FAILED_EVENT.invoker().invoke(offer, player, normalizeGroupId(chosenGroupId), amount, reason);
+        ShopScripts.firePurchaseFailed(offer, player, normalizeGroupId(chosenGroupId), amount, reason);
     }
 
     /**
@@ -248,6 +254,7 @@ public class ShopTransactionProcessor {
         }
 
         ShopScriptEvents.SCRIPT_CALCULATE_PRICE_EVENT.invoker().invoke(offer, server, selectedGroupId, finalCosts);
+        ShopScripts.firePrice(offer, player, selectedGroupId, finalCosts);
         ShopServerEvents.CALCULATE_PRICE_EVENT.invoker().invoke(offer, server, selectedGroupId, finalCosts);
         finalCosts.replaceAll((cost, price) -> sanitizePrice(price));
 

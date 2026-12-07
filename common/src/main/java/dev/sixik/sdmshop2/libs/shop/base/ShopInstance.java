@@ -1,5 +1,6 @@
 package dev.sixik.sdmshop2.libs.shop.base;
 
+import dev.sixik.sdmshop2.utils.Ids;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParseException;
@@ -122,7 +123,7 @@ public class ShopInstance extends ShopEntity {
             throw new JsonParseException("Shop missing 'id' field");
         }
 
-        ResourceLocation id = new ResourceLocation(json.get("id").getAsString());
+        ResourceLocation id = Ids.parse(json.get("id").getAsString());
         ShopInstance shop = new ShopInstance(id);
         shop.deserialize(json);
         return shop;

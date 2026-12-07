@@ -1,0 +1,17 @@
+{
+  "schemaVersion": 1,
+  "id": "sdmshop2_gametest",
+  "version": "${mod_version}",
+  "name": "SDMShop2 Game Tests",
+  "description": "Game tests of SDMShop2. Present only in the gametest run.",
+  "license": "${mod_license}",
+  "environment": "*",
+  "entrypoints": {
+    "main": ["dev.sixik.sdmshop2.fabric.gametest.SDMShopFabricGameTestMod"],
+    "fabric-gametest": ["dev.sixik.sdmshop2.fabric.gametest.SDMShopFabricGameTests"]
+  },
+  "depends": {
+    "${mod_id}": "*",
+    "fabric-gametest-api-v1": "*"
+  }
+}

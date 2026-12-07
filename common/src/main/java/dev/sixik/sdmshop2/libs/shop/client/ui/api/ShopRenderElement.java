@@ -1,7 +1,6 @@
 package dev.sixik.sdmshop2.libs.shop.client.ui.api;
 
 import dev.sixik.unigui.api.widget.Widget;
-
 import org.jetbrains.annotations.Nullable;
 
 /**

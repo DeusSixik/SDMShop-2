@@ -1,30 +1,37 @@
 package dev.sixik.sdmshop2.libs.sdmeconomy.integration.ftbquests;
 
-import dev.ftb.mods.ftblibrary.config.ConfigGroup;
 import dev.ftb.mods.ftblibrary.icon.Icon;
-import dev.ftb.mods.ftblibrary.icon.ItemIcon;
-import dev.ftb.mods.ftbquests.net.DisplayRewardToastMessage;
 import dev.ftb.mods.ftbquests.quest.Quest;
 import dev.ftb.mods.ftbquests.quest.reward.Reward;
 import dev.ftb.mods.ftbquests.quest.reward.RewardType;
-import dev.sixik.sdmshop2.libs.sdmeconomy.IExternalCurrency;
 import dev.sixik.sdmshop2.libs.sdmeconomy.SDMEconomyServiceClient;
-import dev.sixik.sdmshop2.libs.sdmeconomy.icons.CurrencyIcon;
-import net.fabricmc.api.EnvType;
-import net.fabricmc.api.Environment;
 import net.minecraft.ChatFormatting;
-import net.minecraft.nbt.CompoundTag;
-import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.world.item.Item;
-import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.item.crafting.Ingredient;
+//? if >=26.1 {
+/*import de.marhali.json5.Json5Object;
+import dev.ftb.mods.ftblibrary.client.config.EditableConfigGroup;
+import dev.ftb.mods.ftblibrary.json5.Json5Util;
+import net.minecraft.core.HolderLookup;
+import net.minecraft.network.RegistryFriendlyByteBuf;
+*///?} else if >=1.21 {
+/*import dev.ftb.mods.ftblibrary.config.ConfigGroup;
+import net.minecraft.core.HolderLookup;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.network.RegistryFriendlyByteBuf;
+*///?} else {
+import dev.ftb.mods.ftblibrary.config.ConfigGroup;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.network.FriendlyByteBuf;
+//?}
 
 import java.math.BigDecimal;
-import java.util.Arrays;
 
+/**
+ * Награда FTB Quests: начисляет валюту SDM Economy (фиксированная сумма плюс случайный бонус).
+ */
+@SuppressWarnings({"rawtypes", "unchecked"})
 public class SDMEconomyCurrencyReward extends Reward {
 
     public static RewardType TYPE;
@@ -42,9 +49,57 @@ public class SDMEconomyCurrencyReward extends Reward {
         return TYPE;
     }
 
+    // ---------------------------------------------------------------- сохранение
+
+    //? if >=26.1 {
+    /*@Override
+    public void writeData(Json5Object json, HolderLookup.Provider provider) {
+        super.writeData(json, provider);
+        json.addProperty(SDMEconomyFTBQuestCurrencySupport.CURRENCY_ID_KEY, currencyId.toString());
+        json.addProperty(SDMEconomyFTBQuestCurrencySupport.VALUE_KEY, value);
+        if (randomBonus > 0) {
+            json.addProperty(SDMEconomyFTBQuestCurrencySupport.RANDOM_BONUS_KEY, randomBonus);
+        }
+    }
+
+    @Override
+    public void readData(Json5Object json, HolderLookup.Provider provider) {
+        super.readData(json, provider);
+        currencyId = SDMEconomyFTBQuestCurrencySupport.normalizeCurrencyId(Json5Util.getString(json, SDMEconomyFTBQuestCurrencySupport.CURRENCY_ID_KEY)
+                .map(ResourceLocation::tryParse).orElse(null));
+        value = Math.max(1L, Json5Util.getLong(json, SDMEconomyFTBQuestCurrencySupport.VALUE_KEY)
+                .or(() -> Json5Util.getLong(json, SDMEconomyFTBQuestCurrencySupport.LEGACY_REWARD_VALUE_KEY))
+                .orElse(1L));
+        randomBonus = normalizeRandomBonus(Json5Util.getInt(json, SDMEconomyFTBQuestCurrencySupport.RANDOM_BONUS_KEY).orElse(0));
+    }
+    *///?} else if >=1.21 {
+    /*@Override
+    public void writeData(CompoundTag nbt, HolderLookup.Provider provider) {
+        super.writeData(nbt, provider);
+        writeNbt(nbt);
+    }
+
+    @Override
+    public void readData(CompoundTag nbt, HolderLookup.Provider provider) {
+        super.readData(nbt, provider);
+        readNbt(nbt);
+    }
+    *///?} else {
     @Override
     public void writeData(CompoundTag nbt) {
         super.writeData(nbt);
+        writeNbt(nbt);
+    }
+
+    @Override
+    public void readData(CompoundTag nbt) {
+        super.readData(nbt);
+        readNbt(nbt);
+    }
+    //?}
+
+    //? if <26.1 {
+    private void writeNbt(CompoundTag nbt) {
         nbt.putString(SDMEconomyFTBQuestCurrencySupport.CURRENCY_ID_KEY, currencyId.toString());
         nbt.putLong(SDMEconomyFTBQuestCurrencySupport.VALUE_KEY, value);
 
@@ -53,10 +108,7 @@ public class SDMEconomyCurrencyReward extends Reward {
         }
     }
 
-    @Override
-    public void readData(CompoundTag nbt) {
-        super.readData(nbt);
-
+    private void readNbt(CompoundTag nbt) {
         currencyId = nbt.contains(SDMEconomyFTBQuestCurrencySupport.CURRENCY_ID_KEY)
                 ? SDMEconomyFTBQuestCurrencySupport.normalizeCurrencyId(
                 ResourceLocation.tryParse(nbt.getString(SDMEconomyFTBQuestCurrencySupport.CURRENCY_ID_KEY))
@@ -70,9 +122,14 @@ public class SDMEconomyCurrencyReward extends Reward {
         }
         randomBonus = normalizeRandomBonus(nbt.getInt(SDMEconomyFTBQuestCurrencySupport.RANDOM_BONUS_KEY));
     }
+    //?}
 
     @Override
+    //? if >=1.21 {
+    /*public void writeNetData(RegistryFriendlyByteBuf buffer) {
+    *///?} else {
     public void writeNetData(FriendlyByteBuf buffer) {
+    //?}
         super.writeNetData(buffer);
         buffer.writeResourceLocation(SDMEconomyFTBQuestCurrencySupport.normalizeCurrencyId(currencyId));
         buffer.writeVarLong(value);
@@ -80,7 +137,11 @@ public class SDMEconomyCurrencyReward extends Reward {
     }
 
     @Override
+    //? if >=1.21 {
+    /*public void readNetData(RegistryFriendlyByteBuf buffer) {
+    *///?} else {
     public void readNetData(FriendlyByteBuf buffer) {
+    //?}
         super.readNetData(buffer);
         currencyId = SDMEconomyFTBQuestCurrencySupport.normalizeCurrencyId(buffer.readResourceLocation());
         value = Math.max(1L, buffer.readVarLong());
@@ -88,35 +149,53 @@ public class SDMEconomyCurrencyReward extends Reward {
     }
 
     @Override
-    @Environment(EnvType.CLIENT)
+    //? if >=26.1 {
+    /*public void fillConfigGroup(EditableConfigGroup config) {
+    *///?} else {
     public void fillConfigGroup(ConfigGroup config) {
+    //?}
         super.fillConfigGroup(config);
         SDMEconomyFTBQuestCurrencyClientSupport.writeCurrencyConfig(config, currencyId, value -> currencyId = value);
         SDMEconomyFTBQuestCurrencyClientSupport.writeValueConfig(config, value, v -> value = v);
         SDMEconomyFTBQuestCurrencyClientSupport.writeRandomBonusConfig(config, randomBonus, v -> randomBonus = v);
     }
 
+    // ---------------------------------------------------------------- выдача
+
     @Override
+    //? if >=1.21 {
+    /*public boolean claim(ServerPlayer player, boolean notify) {
+    *///?} else {
     public void claim(ServerPlayer player, boolean notify) {
-        long bonus = randomBonus <= 0 ? 0L : player.serverLevel().random.nextInt(randomBonus + 1);
+    //?}
+        long bonus = randomBonus <= 0 ? 0L : player.getRandom().nextInt(randomBonus + 1);
         long amount = safeAdd(value, bonus);
         BigDecimal rewardAmount = SDMEconomyFTBQuestCurrencySupport.amount(amount);
 
         if (!SDMEconomyFTBQuestCurrencySupport.deposit(player, currencyId, rewardAmount)) {
+            //? if >=1.21 {
+            /*return false;
+            *///?} else {
             return;
+            //?}
         }
 
         if (notify) {
-            new DisplayRewardToastMessage(
+            FTBQuestsCompat.notifyReward(
+                    player,
                     id,
                     Component.literal(SDMEconomyFTBQuestCurrencySupport.formatAmount(currencyId, rewardAmount)),
                     getToastIcon()
-            ).sendTo(player);
+            );
         }
+        //? if >=1.21 {
+        /*return true;
+        *///?}
     }
 
+    // ---------------------------------------------------------------- отображение
+
     @Override
-    @Environment(EnvType.CLIENT)
     public Component getAltTitle() {
         Component currencyName = SDMEconomyFTBQuestCurrencyClientSupport.clientCurrencyDisplayName(currencyId);
         if (randomBonus > 0) {
@@ -137,13 +216,11 @@ public class SDMEconomyCurrencyReward extends Reward {
     }
 
     @Override
-    @Environment(EnvType.CLIENT)
     public Icon getAltIcon() {
         return SDMEconomyFTBQuestCurrencyClientSupport.clientCurrencyIcon(currencyId);
     }
 
     @Override
-    @Environment(EnvType.CLIENT)
     public String getButtonText() {
         if (randomBonus > 0) {
             return SDMEconomyFTBQuestCurrencyClientSupport.formatClientAmount(currencyId, value)
@@ -155,35 +232,10 @@ public class SDMEconomyCurrencyReward extends Reward {
     }
 
     private Icon getToastIcon() {
-        final IExternalCurrency currency = SDMEconomyServiceClient.getAllExternalCurrencies().get(currencyId);
-        if(currency == null)
-            return SDMEconomyFTBQuestsIntegration.defaultIcon();
-
-        final CurrencyIcon icon = currency.getIcon();
-        final Object icon_object = icon.icon();
-        return switch (icon.type()) {
-            case TEXTURE -> {
-                if(icon_object instanceof ResourceLocation location) {
-                    yield Icon.getIcon(location);
-                } else if(icon_object instanceof String location) {
-                    if(ResourceLocation.isValidResourceLocation(location))
-                        yield Icon.getIcon(location);
-                }
-
-                yield SDMEconomyFTBQuestsIntegration.defaultIcon();
-            }
-            case ITEM -> {
-                if(icon_object instanceof Item item) {
-                    yield ItemIcon.getItemIcon(item);
-                } else if(icon_object instanceof ItemStack item) {
-                    yield ItemIcon.getItemIcon(item.copyWithCount(1));
-                } else if(icon_object instanceof Ingredient ingredient) {
-                    yield ItemIcon.getItemIcon(((ItemStack[]) Arrays.stream(ingredient.getItems()).map(s -> s.copyWithCount(1)).toArray(ItemStack[]::new))[0]);
-                }
-                yield SDMEconomyFTBQuestsIntegration.defaultIcon();
-            }
-            default -> SDMEconomyFTBQuestsIntegration.defaultIcon();
-        };
+        return FTBQuestsCompat.currencyIcon(
+                SDMEconomyServiceClient.getAllExternalCurrencies().get(currencyId),
+                SDMEconomyFTBQuestsIntegration.defaultIcon()
+        );
     }
 
     private long getMaxRewardValue() {

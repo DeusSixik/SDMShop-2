@@ -1,5 +1,8 @@
 package dev.sixik.sdmshop2.libs.shop.components;
 
+import dev.sixik.sdmshop2.utils.McCompat;
+
+import dev.sixik.sdmshop2.utils.ItemStacks;
 import dev.sixik.sdmshop2.SDMShop2;
 import dev.sixik.sdmshop2.libs.sdmeconomy.icons.CurrencyIcon;
 import dev.sixik.sdmshop2.libs.sdmeconomy.icons.IconType;
@@ -16,8 +19,6 @@ import dev.sixik.unigui.api.widget.Widget;
 
 import lombok.Getter;
 
-import net.fabricmc.api.EnvType;
-import net.fabricmc.api.Environment;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
@@ -116,7 +117,6 @@ public class ItemCostComponent extends CostComponent {
     }
 
     @Override
-    @Environment(EnvType.CLIENT)
     public @Nullable Widget getRenderIcon() {
         var widget = new ShopItemWidget(item.copy(), 12);
         widget.layout(style -> style.fixed(12, 12).flexNone());
@@ -127,7 +127,7 @@ public class ItemCostComponent extends CostComponent {
     public Component getDisplayName() {
         return item.isEmpty()
                 ? Component.empty()
-                : Component.empty().append(item.getHoverName()).withStyle(item.getRarity().color);
+                : Component.empty().append(item.getHoverName()).withStyle(ItemStacks.rarityColor(item));
     }
 
     private static ItemStack normalizeItem(ItemStack item) {
@@ -197,7 +197,7 @@ public class ItemCostComponent extends CostComponent {
                 return ItemStack.EMPTY;
             }
 
-            return BuiltInRegistries.ITEM.get(id).getDefaultInstance();
+            return McCompat.item(id).getDefaultInstance();
         }
     }
 }

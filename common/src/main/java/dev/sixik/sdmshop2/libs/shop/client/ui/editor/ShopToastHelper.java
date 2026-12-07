@@ -5,7 +5,8 @@ import net.minecraft.network.chat.Component;
 
 public final class ShopToastHelper {
 
-    private ShopToastHelper() {}
+    private ShopToastHelper() {
+    }
 
     public static void info(Component message) {
         send(message);
@@ -26,7 +27,7 @@ public final class ShopToastHelper {
     private static void send(Component message) {
         Minecraft mc = Minecraft.getInstance();
         if (mc != null && mc.player != null && message != null) {
-            mc.player.displayClientMessage(message, false);
+            mc.player.sendSystemMessage(message);
         }
     }
 }

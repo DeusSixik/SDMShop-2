@@ -34,7 +34,7 @@ public final class ShopLimiterTableClient implements ShopLimiterTable {
 
     @Override
     public ShopLimiterPlayerData getPlayerData(Player player) {
-        return getPlayerData(player.getGameProfile().getId());
+        return getPlayerData(player.getUUID());
     }
 
     /**
@@ -105,6 +105,6 @@ public final class ShopLimiterTableClient implements ShopLimiterTable {
             return new UUID(0L, 0L);
         }
 
-        return Minecraft.getInstance().player.getGameProfile().getId();
+        return Minecraft.getInstance().player.getUUID();
     }
 }

@@ -1,24 +1,22 @@
 package dev.sixik.sdmshop2.libs.sdmeconomy.integration.ftbquests;
 
+import dev.ftb.mods.ftblibrary.icon.Icon;
+//? if >=26.1 {
+/*import dev.ftb.mods.ftblibrary.client.config.EditableConfigGroup;
+import dev.ftb.mods.ftblibrary.util.NameMap;
+*///?} else {
 import dev.ftb.mods.ftblibrary.config.ConfigGroup;
 import dev.ftb.mods.ftblibrary.config.NameMap;
-import dev.ftb.mods.ftblibrary.icon.Icon;
-import dev.ftb.mods.ftblibrary.icon.ItemIcon;
+//?}
 import dev.sixik.sdmshop2.libs.sdmeconomy.ICurrency;
 import dev.sixik.sdmshop2.libs.sdmeconomy.SDMEconomyCurrencyRegistry;
 import dev.sixik.sdmshop2.libs.sdmeconomy.SDMEconomyPlatform;
 import dev.sixik.sdmshop2.libs.sdmeconomy.SDMEconomyServiceClient;
 import dev.sixik.sdmshop2.libs.sdmeconomy.custom_currency.BasicCoinCurrency;
-import dev.sixik.sdmshop2.libs.sdmeconomy.icons.CurrencyIcon;
-import dev.sixik.sdmshop2.libs.sdmeconomy.icons.IconType;
-import net.fabricmc.api.EnvType;
-import net.fabricmc.api.Environment;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.Minecraft;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
-import net.minecraft.world.item.Item;
-import net.minecraft.world.item.ItemStack;
 
 import java.math.BigDecimal;
 import java.util.ArrayList;
@@ -29,13 +27,17 @@ import java.util.Map;
 import java.util.Set;
 import java.util.function.Consumer;
 
-@Environment(EnvType.CLIENT)
+@SuppressWarnings({"rawtypes", "unchecked"})
 final class SDMEconomyFTBQuestCurrencyClientSupport {
 
     private SDMEconomyFTBQuestCurrencyClientSupport() {
     }
 
+    //? if >=26.1 {
+    /*static void writeCurrencyConfig(EditableConfigGroup config, ResourceLocation currencyId, Consumer<ResourceLocation> setter) {
+    *///?} else {
     static void writeCurrencyConfig(ConfigGroup config, ResourceLocation currencyId, Consumer<ResourceLocation> setter) {
+    //?}
         ResourceLocation normalizedCurrencyId = SDMEconomyFTBQuestCurrencySupport.normalizeCurrencyId(currencyId);
         NameMap<ResourceLocation> currencies = currencyNameMap(normalizedCurrencyId);
         config.addEnum(
@@ -48,7 +50,11 @@ final class SDMEconomyFTBQuestCurrencyClientSupport {
                 .setNameKey(SDMEconomyFTBQuestCurrencySupport.CURRENCY_ID_NAME_KEY);
     }
 
+    //? if >=26.1 {
+    /*static void writeValueConfig(EditableConfigGroup config, long value, Consumer<Long> setter) {
+    *///?} else {
     static void writeValueConfig(ConfigGroup config, long value, Consumer<Long> setter) {
+    //?}
         config.addLong(
                         SDMEconomyFTBQuestCurrencySupport.VALUE_KEY,
                         value,
@@ -60,7 +66,11 @@ final class SDMEconomyFTBQuestCurrencyClientSupport {
                 .setNameKey(SDMEconomyFTBQuestCurrencySupport.VALUE_NAME_KEY);
     }
 
+    //? if >=26.1 {
+    /*static void writeRandomBonusConfig(EditableConfigGroup config, int randomBonus, Consumer<Integer> setter) {
+    *///?} else {
     static void writeRandomBonusConfig(ConfigGroup config, int randomBonus, Consumer<Integer> setter) {
+    //?}
         config.addInt(
                         SDMEconomyFTBQuestCurrencySupport.RANDOM_BONUS_KEY,
                         randomBonus,
@@ -110,33 +120,7 @@ final class SDMEconomyFTBQuestCurrencyClientSupport {
     }
 
     static Icon clientCurrencyIcon(ResourceLocation currencyId) {
-        ICurrency currency = getClientCurrency(currencyId);
-        if (currency != null) {
-            CurrencyIcon icon = currency.getIcon();
-            if (icon != null && icon.type() == IconType.ITEM) {
-                Object value = icon.icon();
-                if (value instanceof ItemStack stack && !stack.isEmpty()) {
-                    return ItemIcon.getItemIcon(stack.copyWithCount(1));
-                }
-
-                if (value instanceof Item item) {
-                    return ItemIcon.getItemIcon(item.getDefaultInstance());
-                }
-            }
-
-            if (icon != null && icon.type() == IconType.TEXTURE) {
-                Object value = icon.icon();
-                if (value instanceof ResourceLocation location) {
-                    return Icon.getIcon(location.toString());
-                }
-
-                if (value instanceof String texture && texture.contains(":")) {
-                    return Icon.getIcon(texture);
-                }
-            }
-        }
-
-        return SDMEconomyFTBQuestsIntegration.defaultIcon();
+        return FTBQuestsCompat.currencyIcon(getClientCurrency(currencyId), SDMEconomyFTBQuestsIntegration.defaultIcon());
     }
 
     private static NameMap<ResourceLocation> currencyNameMap(ResourceLocation selectedCurrencyId) {

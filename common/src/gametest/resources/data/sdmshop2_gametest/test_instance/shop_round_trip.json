@@ -1,0 +1,9 @@
+{
+  "type": "minecraft:function",
+  "function": "sdmshop2_gametest:shop_round_trip",
+  "structure": "minecraft:empty",
+  "environment": "minecraft:default",
+  "max_ticks": 100,
+  "setup_ticks": 0,
+  "required": true
+}

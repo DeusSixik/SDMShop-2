@@ -1,21 +1,33 @@
 package dev.sixik.sdmshop2.libs.shop.client.ui.modal;
 
 import dev.sixik.sdmshop2.libs.shop.base.ShopOffer;
+import dev.sixik.sdmshop2.libs.shop.client.SDMShopClient;
 import dev.sixik.sdmshop2.libs.shop.client.ui.ShopScreenController;
 import dev.sixik.sdmshop2.libs.shop.client.ui.api.ShopModalHost;
 import dev.sixik.sdmshop2.libs.shop.client.ui.api.ShopOfferPresentation;
+import dev.sixik.sdmshop2.libs.shop.client.ui.api.ShopOfferPresentation.GroupPriceSummary;
+import dev.sixik.sdmshop2.libs.shop.client.ui.api.ShopOfferPresentation.PromoLine;
 import dev.sixik.sdmshop2.libs.shop.client.ui.api.ShopPurchasePolicy;
 import dev.sixik.sdmshop2.libs.shop.client.ui.api.ShopRenderElement;
 import dev.sixik.sdmshop2.libs.shop.client.ui.root.ShopCatalogElement;
+import dev.sixik.sdmshop2.libs.shop.client.ui.theme.ShopEffects;
 import dev.sixik.sdmshop2.libs.shop.client.ui.theme.ShopStyles;
 import dev.sixik.sdmshop2.libs.shop.client.ui.theme.ShopTheme;
-import dev.sixik.sdmshop2.libs.shop.client.ui.widgets.ShopComponentPanel;
+import dev.sixik.sdmshop2.libs.shop.client.ui.widgets.*;
+import dev.sixik.sdmshop2.libs.shop.components.CommandRewardComponent;
 import dev.sixik.sdmshop2.libs.shop.components.ItemCostComponent;
+import dev.sixik.sdmshop2.libs.shop.components.ItemRewardComponent;
 import dev.sixik.sdmshop2.libs.shop.components.ItemTagCostComponent;
 import dev.sixik.sdmshop2.libs.shop.components.api.ConditionComponent;
+import dev.sixik.sdmshop2.libs.shop.components.api.CostComponent;
+import dev.sixik.sdmshop2.libs.shop.components.api.RewardComponent;
 import dev.sixik.sdmshop2.libs.shop.components.money.MoneyCostComponent;
+import dev.sixik.sdmshop2.libs.shop.components.money.MoneyRewardComponent;
 import dev.sixik.sdmshop2.libs.shop.limiter.ShopLimiters;
 import dev.sixik.sdmshop2.libs.shop.network.ShopNetworkManager;
+import dev.sixik.unigui.api.event.EventPhase;
+import dev.sixik.unigui.api.event.PointerPressedEvent;
+import dev.sixik.unigui.api.input.MouseCursor;
 import dev.sixik.unigui.api.layout.*;
 import dev.sixik.unigui.api.math.ColorView;
 import dev.sixik.unigui.api.math.MutableColor;
@@ -24,68 +36,67 @@ import dev.sixik.unigui.api.math.RectView;
 import dev.sixik.unigui.api.render.DrawScope;
 import dev.sixik.unigui.api.render.RenderContext;
 import dev.sixik.unigui.api.widget.Visibility;
+import dev.sixik.unigui.api.widget.Widget;
 import dev.sixik.unigui.impl.widget.WidgetBase;
-import dev.sixik.unigui.widgets.containers.Box;
-import dev.sixik.unigui.widgets.containers.HBox;
-import dev.sixik.unigui.widgets.containers.ScrollView;
-import dev.sixik.unigui.widgets.containers.VBox;
+import dev.sixik.unigui.widgets.containers.*;
 import dev.sixik.unigui.widgets.core.Orientation;
 import dev.sixik.unigui.widgets.display.Label;
-import dev.sixik.unigui.widgets.display.Separator;
 import dev.sixik.unigui.widgets.feedback.OverlayHostAware;
+import dev.sixik.unigui.widgets.feedback.OverlayLayer;
 import dev.sixik.unigui.widgets.interaction.Button;
 import dev.sixik.unigui.widgets.interaction.NumberField;
-
 import net.minecraft.client.Minecraft;
-import net.minecraft.network.chat.Component;
+import net.minecraft.client.resources.language.I18n;
 import net.minecraft.world.entity.player.Player;
-
 import org.jetbrains.annotations.Nullable;
 
-import java.util.ArrayList;
-import java.util.List;
-import net.minecraft.client.resources.language.I18n;
+import java.util.*;
 
 /**
- * Модальное окно покупки товара в стиле "Obsidian & Gold". - Центрируется на экране - Занимает
- * фиксированную ширину (320px) и 80% высоты экрана - Средняя секция Description (валюты, расчет,
- * описания) имеет собственный скролл - Секция покупки (количество и кнопка "Купить") зафиксирована
- * внизу - Увеличенные отступы между всеми элементами
+ * Модальное окно покупки товара в стиле "Obsidian & Gold".
+ * Поддерживает наборы из 5-6+ компонентов, активные акции/скидки с зачёркнутой базовой ценой,
+ * карточки выбора альтернативных способов оплаты, расчёт сдачи/остатка и синхронизацию с сервером.
  */
 public class ShopPurchaseModal extends Box implements OverlayHostAware {
-    private static final float CARD_WIDTH = 320.0f;
-    private static final float HEIGHT_RATIO = 0.80f;
+    private static final float CARD_WIDTH = 396.0f;
+    private static final float HEIGHT_RATIO = 0.84f;
+    private static final int MAX_QUANTITY = 9999;
 
-    /** Modal host captured at creation rather than looked up on close. */
+    /**
+     * Modal host captured at creation rather than looked up on close.
+     */
     private final ShopModalHost host;
 
     private final ShopCatalogElement sourceCard;
     private final @Nullable ShopOffer offer;
 
-    /** Factories from the source offer; no widgets are shared with the catalog. */
+    /**
+     * Factories from the source offer; no widgets are shared with the catalog.
+     */
     private final List<ShopRenderElement> renderElements;
-
-    private ShopComponentPanel componentPanel;
     private final List<ShopComponentPanel> costPanels = new ArrayList<>();
-
-    /** Prevents duplicate disposal when the host and dialog both close. */
-    private boolean closed;
-
+    private final Map<String, Map<CostComponent, Double>> serverGroupPrices = new HashMap<>();
     private final List<ShopCatalogElement.CostGroup> costGroups;
-
+    private ShopComponentPanel componentPanel;
+    private WrapPanel componentBadgeStrip;
+    /**
+     * Prevents duplicate disposal when the host and dialog both close.
+     */
+    private boolean closed;
     private int activeGroupIndex = 0;
     private int quantity = 1;
-    /** Верхняя граница количества, если лимитер не задаёт меньшую. */
-    private static final int MAX_QUANTITY = 9999;
-
     private int maxQuantity = MAX_QUANTITY;
-    /** Защита от рекурсии при программной записи значения в поле количества. */
     private boolean syncingQuantity;
-    private VBox dialogCard;
+
+    private LinearBox dialogCard;
     private VBox scrollableContent;
+    private VBox totalSummaryBox;
     private NumberField quantityField;
-    private Button buyButton;
+    private ShopPrimaryButton buyButton;
+    private Button maxButton;
     private Label limitLabel;
+    private Label headerDiscountBadge;
+    private long serverPriceGeneration = 0L;
 
     /**
      * Creates a purchase dialog in the default shop window.
@@ -100,10 +111,10 @@ public class ShopPurchaseModal extends Box implements OverlayHostAware {
      * Creates a purchase dialog in a specific window.
      *
      * @param sourceCard source offer card.
-     * @param host owner of this modal and its tooltips.
+     * @param host       owner of this modal and its tooltips.
      */
     public ShopPurchaseModal(ShopCatalogElement sourceCard, ShopModalHost host) {
-        this.host = java.util.Objects.requireNonNull(host, "host");
+        this.host = Objects.requireNonNull(host, "host");
         this.sourceCard = sourceCard;
         this.offer = sourceCard.getOffer();
         this.renderElements = sourceCard.getRenderElements();
@@ -113,224 +124,330 @@ public class ShopPurchaseModal extends Box implements OverlayHostAware {
                 Math.min(
                         Math.max(0, sourceCard.getActiveCostGroupIndex()),
                         Math.max(0, this.costGroups.size() - 1));
-        // Полноэкранный фон-затемнение
+
+        themeEnabled(false);
         boxVisualEnabled(true);
         backgroundVisible(true);
-        background(new MutableColor(0.0f, 0.0f, 0.0f, 0.72f));
+        background().setArgb(0xB805070B);
+        borderVisible(false);
         layout(style -> style.position(PositionType.ABSOLUTE).inset(0.0f).fill());
+
+        // Клик по затемнению вокруг карточки закрывает окно покупки
+        on(
+                PointerPressedEvent.TYPE,
+                event -> {
+                    if (event.phase() == EventPhase.CAPTURE) return;
+                    if (event.target() == this) {
+                        close();
+                        event.cancel();
+                    }
+                });
+
         initDialog();
+        requestServerPricesAsync();
+    }
+
+    private static List<String> describeScaledRewards(ShopOffer offer, int qty) {
+        List<String> out = new ArrayList<>();
+        for (RewardComponent reward : offer.getComponents(RewardComponent.class)) {
+            if (reward instanceof ItemRewardComponent itemReward) {
+                long total = (long) itemReward.getAmount() * qty;
+                out.add(total + "× " + itemReward.getRewardItem().getHoverName().getString());
+            } else if (reward instanceof MoneyRewardComponent moneyReward) {
+                double total = moneyReward.getAmount() * qty;
+                out.add("+" + formatAmount(total));
+            } else if (reward instanceof CommandRewardComponent cmdReward) {
+                out.add(cmdReward.getDisplayName() + " ×" + qty);
+            }
+        }
+        return out;
+    }
+
+    private static String formatGroupTotalSummary(
+            ShopCatalogElement.CostGroup group,
+            Map<CostComponent, Double> unitPrices,
+            int qty) {
+        if (group.costs().isEmpty()) {
+            return I18n.get("shop.ui.purchase.free");
+        }
+        List<String> parts = new ArrayList<>();
+        for (ShopCatalogElement.CostEntry cost : group.costs()) {
+            double unit =
+                    cost.component() != null
+                            ? unitPrices.getOrDefault(
+                            cost.component(), cost.component().getBaseAmount())
+                            : parseAmount(cost.amount());
+            double total = unit * qty;
+            parts.add(formatAmount(total) + " " + ShopOfferPresentation.resolveCostName(cost));
+        }
+        return String.join(" + ", parts);
+    }
+
+    private static double parseAmount(String str) {
+        return ShopPurchasePolicy.parseAmount(str);
+    }
+
+    private static String formatAmount(double amount) {
+        return ShopOfferPresentation.formatAmount(amount);
     }
 
     @Override
     public void measure(LayoutContext context) {
         super.measure(context);
+        float cardW = Math.min(CARD_WIDTH, Math.max(260.0f, context.availableWidth() * 0.92f));
         float cardH = context.availableHeight() * HEIGHT_RATIO;
-        dialogCard.measure(new LayoutContext(CARD_WIDTH, cardH));
+        dialogCard.measure(new LayoutContext(cardW, cardH));
     }
 
     @Override
     public void arrangeInHost(RectView hostBounds) {
-        // Растягиваем оверлей затемнения на весь экран
         this.arrange(hostBounds);
-        // Центрируем диалог по горизонтали и вертикали, занимая 80% высоты
         float hostW = hostBounds.width();
         float hostH = hostBounds.height();
+        float cardW = Math.min(CARD_WIDTH, Math.max(260.0f, hostW * 0.92f));
         float cardH = hostH * HEIGHT_RATIO;
-        float cardX = hostBounds.x() + (hostW - CARD_WIDTH) * 0.5f;
+        float cardX = hostBounds.x() + (hostW - cardW) * 0.5f;
         float cardY = hostBounds.y() + (hostH - cardH) * 0.5f;
-        dialogCard.layout(style -> style.fixed(CARD_WIDTH, cardH));
-        dialogCard.arrange(new MutableRect(cardX, cardY, CARD_WIDTH, cardH));
+        dialogCard.layout(style -> style.fixed(cardW, cardH));
+        dialogCard.arrange(new MutableRect(cardX, cardY, cardW, cardH));
     }
 
     private void initDialog() {
-        dialogCard = new VBox();
-        dialogCard.themeEnabled(false);
-        dialogCard.boxVisualEnabled(true);
-        dialogCard.backgroundVisible(true);
-        dialogCard.background(ShopTheme.color(ShopTheme.BG_MODAL));
-        dialogCard.borderVisible(true);
-        dialogCard.border(ShopTheme.color(ShopTheme.BORDER_SUBTLE));
-        dialogCard.borderWidth(ShopTheme.BORDER_WIDTH_THIN);
-        dialogCard.radius(ShopTheme.RADIUS_MODAL);
-        dialogCard.spacing(8.0f);
+        dialogCard =
+                new LinearBox(Orientation.VERTICAL) {
+                    @Override
+                    protected void renderSurface(RenderContext context) {
+                        RectView b = layoutBounds();
+                        DrawScope draw = new DrawScope(context, transform(), b);
+                        ShopEffects.shadow(
+                                draw, b.x(), b.y(), b.width(), b.height(), radius(), 0xB3000000, 8.0f, 3.0f);
+                        super.renderSurface(context);
+                        ShopEffects.topHighlight(
+                                draw, b.x(), b.y(), b.width(), radius(), ShopTheme.HIGHLIGHT_TOP);
+                    }
+                };
+        ShopStyles.surface(
+                dialogCard, ShopTheme.BG_MODAL, ShopTheme.BORDER_SUBTLE, ShopTheme.RADIUS_MODAL);
+        dialogCard.spacing(7.0f);
         dialogCard.layout(style -> style.width(CARD_WIDTH).padding(10.0f, 12.0f).flexNone());
+
         // ==========================================
-        // 1. ВЕРХНИЙ БЛОК: Шапка (Фиксированная)
+        // 1. ШАПКА МОДАЛЬНОГО ОКНА
         // ==========================================
         HBox header = new HBox();
         header.layout(
                 style ->
-                        style.height(18.0f)
+                        style.height(20.0f)
                                 .alignItems(Align.CENTER)
                                 .justifyContent(Justify.SPACE_BETWEEN)
                                 .flexNone());
+
+        HBox titleGroup = new HBox();
+        titleGroup.layout(style -> style.alignItems(Align.CENTER).gap(6.0f).flexNone());
+        Box accent = new Box();
+        accent.themeEnabled(false);
+        accent.boxVisualEnabled(true);
+        accent.backgroundVisible(true);
+        accent.background().setArgb(ShopTheme.GOLD_PRIMARY);
+        accent.borderVisible(false);
+        accent.radius(1.5f);
+        accent.layout(style -> style.fixed(3.0f, 12.0f).flexNone());
         Label title = new Label(I18n.get("shop.ui.purchase.title"));
-        title.color(ShopTheme.color(ShopTheme.TEXT_GOLD));
-        header.addChild(title);
+        title.color().setArgb(ShopTheme.TEXT_GOLD);
+        titleGroup.addChild(accent);
+        titleGroup.addChild(title);
+        header.addChild(titleGroup);
+
         Button closeBtn = new Button("✕");
         closeBtn.themeEnabled(false);
-        closeBtn.boxVisualEnabled(false);
-        closeBtn.backgroundVisible(false);
-        closeBtn.borderVisible(false);
+        closeBtn.boxVisualEnabled(true);
+        closeBtn.backgroundVisible(true);
+        closeBtn.background().setArgb(ShopTheme.BG_CARD);
+        closeBtn.hoverBackground().setArgb(ShopTheme.DANGER_BG);
+        closeBtn.pressedBackground().setArgb(ShopTheme.DANGER);
+        closeBtn.borderVisible(true);
+        closeBtn.borderColor().setArgb(ShopTheme.BORDER_SUBTLE);
+        closeBtn.borderWidth(ShopTheme.BORDER_WIDTH_THIN);
+        closeBtn.radius(ShopTheme.RADIUS_SLOT);
         closeBtn.focusRingVisible(false);
+        closeBtn.mouseCursor(MouseCursor.POINTER);
         closeBtn.textPadding(0.0f, 0.0f);
-        closeBtn.textColor(ShopTheme.color(ShopTheme.TEXT_MUTED));
-        closeBtn.hoverBackground(ShopTheme.color(ShopTheme.BG_CARD_HOVER));
-        closeBtn.layout(style -> style.fixed(16.0f, 16.0f).flexNone());
+        closeBtn.textColor().setArgb(ShopTheme.TEXT_SECONDARY);
+        closeBtn.layout(style -> style.fixed(18.0f, 18.0f).flexNone());
         closeBtn.onClick(event -> close());
         header.addChild(closeBtn);
         dialogCard.addChild(header);
-        dialogCard.addChild(createSeparator());
+        dialogCard.addChild(ShopStyles.separator());
+
         // ==========================================
-        // 2. ВЕРХНИЙ БЛОК: Карточка товара (Фиксированная)
+        // 2. ЗАГОЛОВОК ТОВАРА И ЛИМИТ
         // ==========================================
-        HBox productRow = new HBox();
-        productRow.layout(style -> style.alignItems(Align.CENTER).gap(12.0f).flexNone());
-        VBox productDetails = new VBox();
-        productDetails.spacing(3);
-        productDetails.layout(style -> style.expand());
-        productDetails.addChild(new Label(sourceCard.getTitle()));
-        componentPanel = new ShopComponentPanel(renderElements);
-        componentPanel.attachTooltips(host.overlay());
+        HBox productHeader = new HBox();
+        productHeader.layout(
+                style ->
+                        style.alignItems(Align.CENTER)
+                                .justifyContent(Justify.SPACE_BETWEEN)
+                                .gap(8.0f)
+                                .flexNone());
+
+        VBox productMeta = new VBox();
+        productMeta.spacing(2.0f);
+        productMeta.layout(style -> style.minWidth(0.0f).flexGrow(1.0f));
+        Label offerTitleLabel = new Label(sourceCard.getTitle());
+        offerTitleLabel.color().setArgb(ShopTheme.TEXT_PRIMARY);
+        productMeta.addChild(offerTitleLabel);
+
         limitLabel = new Label(I18n.get("shop.ui.purchase.limit_unlimited"));
-        limitLabel.color(ShopTheme.color(ShopTheme.TEXT_MUTED));
-        productDetails.addChild(limitLabel);
-        productRow.addChild(productDetails);
-        dialogCard.addChild(productRow);
-        dialogCard.addChild(createSeparator());
+        limitLabel.color().setArgb(ShopTheme.TEXT_MUTED);
+        productMeta.addChild(limitLabel);
+        productHeader.addChild(productMeta);
+
+        headerDiscountBadge = new Label("");
+        headerDiscountBadge.visibility(Visibility.COLLAPSED);
+        productHeader.addChild(headerDiscountBadge);
+        dialogCard.addChild(productHeader);
+
         // ==========================================
-        // 3. СРЕДНИЙ БЛОК: Скроллируемая область Description
-        // (Валюты, расчет, статус баланса, описание/лор)
+        // 3. СКРОЛЛИРУЕМАЯ ОБЛАСТЬ (Награды, Акции, Способы оплаты, Расчет)
         // ==========================================
+        VBox detailsContent = new VBox();
+        detailsContent.layout(style -> style.widthPercent(100.0f).flexNone().gap(8.0f));
+
+        // 3a. Блок наград (адаптируется для 1 или 5-6+ компонентов и аддонов)
+        VBox rewardsCard = new VBox();
+        ShopStyles.surface(
+                rewardsCard, ShopTheme.BG_SLOT, ShopTheme.BORDER_SLOT, ShopTheme.RADIUS_PANEL);
+        rewardsCard.spacing(6.0f);
+        rewardsCard.layout(
+                style -> style.widthPercent(100.0f).padding(7.0f, 8.0f).flexNone());
+
+        Label rewardsHeader = new Label(I18n.get("shop.ui.purchase.rewards_title"));
+        rewardsHeader.color().setArgb(ShopTheme.TEXT_SECONDARY);
+        rewardsCard.addChild(rewardsHeader);
+
+        componentBadgeStrip = new WrapPanel().spacing(4.0f).lineSpacing(4.0f);
+        componentBadgeStrip.layout(style -> style.widthPercent(100.0f).flexNone());
+        componentPanel = new ShopComponentPanel(renderElements, componentBadgeStrip);
+        componentPanel.attachTooltips(host.overlay());
+        componentPanel.layout(style -> style.widthPercent(100.0f).flexNone());
+        rewardsCard.addChild(componentPanel);
+        if (componentPanel.getContentCount() == 0) {
+            rewardsCard.visibility(Visibility.COLLAPSED);
+        }
+        detailsContent.addChild(rewardsCard);
+
         scrollableContent = new VBox();
         scrollableContent.spacing(8.0f);
-        scrollableContent.layout(style -> style.widthPercent(100.0f).padding(2.0f, 2.0f));
-        VBox detailsContent = new VBox();
-        detailsContent.layout(style -> style.widthPercent(100).flexNone().gap(8));
-        detailsContent.addChild(componentPanel);
+        scrollableContent.layout(style -> style.widthPercent(100.0f).flexNone());
         detailsContent.addChild(scrollableContent);
+
         ScrollView descriptionScroll =
-                new ScrollView(detailsContent).scrollStep(20.0f).scrollbarGap(2.0f);
+                ShopStyles.scrollView(
+                        new ScrollView(detailsContent).scrollStep(20.0f), 4.0f);
         descriptionScroll.layout(
                 style ->
                         style.expand()
                                 .widthPercent(100.0f)
                                 .overflowX(Overflow.HIDDEN)
                                 .overflowY(Overflow.AUTO));
-        descriptionScroll.overlayScrollBars(false);
         dialogCard.addChild(descriptionScroll);
+
         // ==========================================
-        // 4. НИЖНИЙ БЛОК: Покупка (Фиксированная внизу)
-        // Покупка НЕ входит в скролл!
+        // 4. ФИКСИРОВАННЫЙ ПОДВАЛ ПОКУПКИ
         // ==========================================
-        dialogCard.addChild(createSeparator());
-        // Селектор количества
+        dialogCard.addChild(ShopStyles.separator());
+
+        totalSummaryBox = new VBox();
+        totalSummaryBox.spacing(2.0f);
+        totalSummaryBox.layout(style -> style.widthPercent(100.0f).flexNone());
+        dialogCard.addChild(totalSummaryBox);
+
         HBox quantityRow = new HBox();
         quantityRow.layout(
                 style ->
                         style.alignItems(Align.CENTER)
                                 .justifyContent(Justify.CENTER)
-                                .gap(6.0f)
+                                .gap(5.0f)
                                 .height(22.0f)
                                 .flexNone());
         Button btnMin = createSmallButton(I18n.get("shop.ui.purchase.button.min"), () -> setQuantity(1));
         Button btnMinus = createSmallButton("-", () -> setQuantity(quantity - 1));
         quantityField = new NumberField();
-        quantityField.themeEnabled(false);
-        quantityField.backgroundVisible(true);
-        quantityField.background(ShopTheme.color(ShopTheme.BG_INPUT));
-        quantityField.borderVisible(true);
-        quantityField.border(ShopTheme.color(ShopTheme.BORDER_SLOT));
-        quantityField.borderWidth(ShopTheme.BORDER_WIDTH_THIN);
-        quantityField.radius(ShopTheme.RADIUS_SLOT);
-        quantityField.textColor().setArgb(ShopTheme.TEXT_PRIMARY);
+        ShopStyles.textInput(quantityField);
         quantityField.range(1.0, maxQuantity);
         quantityField.step(1.0);
         quantityField.value(quantity);
-        quantityField.layout(style -> style.fixed(52.0f, 20.0f).flexNone());
-        // Ввод с клавиатуры: значение само упирается в границы [1, maxQuantity]
+        quantityField.layout(style -> style.fixed(56.0f, 20.0f).flexNone());
         quantityField.onValueChanged(
                 event -> {
                     if (syncingQuantity) return;
                     setQuantity((int) Math.round(event.newValue()));
                 });
         Button btnPlus = createSmallButton("+", () -> setQuantity(quantity + 1));
-        Button btnMax = createSmallButton(I18n.get("shop.ui.purchase.button.max"), () -> setQuantity(affordableQuantity()));
+        maxButton =
+                createSmallButton(
+                        I18n.get("shop.ui.purchase.button.max"),
+                        () -> setQuantity(affordableQuantity()));
         quantityRow.addChild(btnMin);
         quantityRow.addChild(btnMinus);
         quantityRow.addChild(quantityField);
         quantityRow.addChild(btnPlus);
-        quantityRow.addChild(btnMax);
+        quantityRow.addChild(maxButton);
         dialogCard.addChild(quantityRow);
-        // Кнопка подтверждения покупки
-        buyButton = new Button(I18n.get("shop.ui.offer_element.button.buy"));
-        ShopStyles.button(buyButton);
-        buyButton.backgroundVisible(true);
-        buyButton.background(ShopTheme.color(ShopTheme.BG_CARD));
-        buyButton.hoverBackground(ShopTheme.color(ShopTheme.BG_CARD_HOVER));
-        buyButton.pressedBackground(ShopTheme.color(ShopTheme.GOLD_PRIMARY));
-        buyButton.borderVisible(true);
-        buyButton.border(ShopTheme.color(ShopTheme.GOLD_PRIMARY));
-        buyButton.borderWidth(ShopTheme.BORDER_WIDTH_THIN);
-        buyButton.radius(ShopTheme.RADIUS_BUTTON);
-        buyButton.textColor(ShopTheme.color(ShopTheme.TEXT_PRIMARY));
+
+        buyButton = new ShopPrimaryButton(I18n.get("shop.ui.offer_element.button.buy"));
         buyButton.layout(style -> style.height(26.0f).widthPercent(100.0f).flexNone());
         buyButton.onClick(event -> executePurchase());
         dialogCard.addChild(buyButton);
+
         addChild(dialogCard);
         refreshDynamicContent();
+    }
+
+    private void requestServerPricesAsync() {
+        if (offer == null || costGroups.isEmpty()) return;
+        Minecraft mc = Minecraft.getInstance();
+        if (mc == null || mc.getConnection() == null || SDMShopClient.Shop == null) return;
+
+        final long gen = ++serverPriceGeneration;
+        for (ShopCatalogElement.CostGroup group : costGroups) {
+            final String groupId = group.groupId();
+            ShopNetworkManager.getOfferPrice(offer, groupId)
+                    .thenAccept(
+                            prices -> {
+                                if (prices == null || prices.isEmpty()) return;
+                                mc.execute(
+                                        () -> {
+                                            if (closed || gen != serverPriceGeneration) return;
+                                            serverGroupPrices.put(groupId, Map.copyOf(prices));
+                                            refreshDynamicContent();
+                                        });
+                            });
+        }
+    }
+
+    private Map<CostComponent, Double> resolveUnitPrices(String groupId, @Nullable Player player) {
+        String key = groupId == null ? "" : groupId;
+        Map<CostComponent, Double> override = serverGroupPrices.get(key);
+        if (override != null) {
+            return ShopOfferPresentation.resolveUnitPrices(offer, player, key, override);
+        }
+        if (sourceCard != null) {
+            return sourceCard.getEffectiveUnitPrices(key);
+        }
+        return ShopOfferPresentation.resolveUnitPrices(offer, player, key, null);
     }
 
     private void refreshDynamicContent() {
         for (ShopComponentPanel panel : costPanels) panel.dispose();
         costPanels.clear();
         scrollableContent.clearChildren();
-        // 1. Если есть несколько групп оплаты, добавляем переключатель вариантов
-        if (costGroups.size() > 1) {
-            Label groupTitle = new Label(I18n.get("shop.ui.purchase.payment_method"));
-            groupTitle.color(ShopTheme.color(ShopTheme.TEXT_SECONDARY));
-            scrollableContent.addChild(groupTitle);
-            HBox groupTabs = new HBox();
-            groupTabs.layout(style -> style.gap(5.0f).flexNone());
-            Minecraft mc = Minecraft.getInstance();
-            for (int i = 0; i < costGroups.size(); i++) {
-                final int idx = i;
-                ShopCatalogElement.CostGroup group = costGroups.get(i);
-                boolean isActive = (i == activeGroupIndex);
-                String tabText = I18n.get("shop.ui.purchase.variant", String.valueOf(i + 1));
-                Button tabBtn = new Button(tabText);
-                ShopStyles.button(tabBtn);
-                tabBtn.backgroundVisible(true);
-                tabBtn.background(
-                        ShopTheme.color(isActive ? ShopTheme.BG_CARD_HOVER : ShopTheme.BG_CARD));
-                tabBtn.borderVisible(true);
-                tabBtn.border(
-                        ShopTheme.color(
-                                isActive ? ShopTheme.GOLD_PRIMARY : ShopTheme.BORDER_SUBTLE));
-                tabBtn.borderWidth(ShopTheme.BORDER_WIDTH_THIN);
-                tabBtn.radius(ShopTheme.RADIUS_BUTTON);
-                tabBtn.textColor(
-                        ShopTheme.color(isActive ? ShopTheme.TEXT_GOLD : ShopTheme.TEXT_SECONDARY));
-                tabBtn.textPadding(8.0f, 2.0f);
-                float textW =
-                        (mc != null && mc.font != null)
-                                ? mc.font.width(tabText)
-                                : (tabText.length() * 6.5f);
-                tabBtn.layout(s -> s.height(20.0f).minWidth(textW + 18.0f).flexNone());
-                tabBtn.onClick(
-                        e -> {
-                            activeGroupIndex = idx;
-                            // Другой способ оплаты — другой расчёт: счётчик начинается заново
-                            quantity = 1;
-                            refreshDynamicContent();
-                        });
-                groupTabs.addChild(tabBtn);
-            }
-            scrollableContent.addChild(groupTabs);
-        }
-        // Обновляем лимит и максимальное количество
+        totalSummaryBox.clearChildren();
+
         Minecraft mc = Minecraft.getInstance();
         Player player = mc != null ? mc.player : null;
+
+        // 1. Обновление лимитера и максимума
         ShopLimiters.LimitSnapshot snapshot = ShopLimiters.getSnapshot(offer, player);
         if (snapshot.isLimited()) {
             int available = snapshot.getAvailable();
@@ -339,89 +456,322 @@ public class ShopPurchaseModal extends Box implements OverlayHostAware {
                 quantity = maxQuantity;
             }
             if (limitLabel != null) {
-                limitLabel.text(I18n.get("shop.ui.purchase.limit_value", String.valueOf(available), String.valueOf(snapshot.getCapacity())));
-                limitLabel.color(
-                        ShopTheme.color(available <= 0 ? ShopTheme.DANGER : ShopTheme.TEXT_MUTED));
+                limitLabel.text(
+                        I18n.get(
+                                "shop.ui.purchase.limit_value",
+                                String.valueOf(available),
+                                String.valueOf(snapshot.getCapacity())));
+                limitLabel.color().setArgb(available <= 0 ? ShopTheme.DANGER : ShopTheme.TEXT_MUTED);
             }
         } else {
             this.maxQuantity = MAX_QUANTITY;
             if (limitLabel != null) {
                 limitLabel.text(I18n.get("shop.ui.purchase.limit_unlimited"));
-                limitLabel.color(ShopTheme.color(ShopTheme.TEXT_MUTED));
+                limitLabel.color().setArgb(ShopTheme.TEXT_MUTED);
             }
         }
         syncQuantityField();
-        // 2. Расчет общей стоимости по выбранной группе
+
         ShopCatalogElement.CostGroup currentGroup =
                 costGroups.isEmpty()
                         ? new ShopCatalogElement.CostGroup("", List.of())
                         : costGroups.get(Math.min(activeGroupIndex, costGroups.size() - 1));
+        Map<CostComponent, Double> currentUnitPrices =
+                resolveUnitPrices(currentGroup.groupId(), player);
+        GroupPriceSummary priceSummary =
+                ShopOfferPresentation.summarizeGroupPrices(currentGroup, currentUnitPrices);
+
+        // Обновляем заголовок бейджа скидки (если действует)
+        if (headerDiscountBadge != null) {
+            if (priceSummary.hasDiscount()) {
+                headerDiscountBadge.text("-" + formatAmount(priceSummary.changePercent()) + "%");
+                headerDiscountBadge.color().setArgb(ShopTheme.DISCOUNT_BADGE);
+                headerDiscountBadge.visibility(Visibility.VISIBLE);
+            } else if (priceSummary.hasSurcharge()) {
+                headerDiscountBadge.text("+" + formatAmount(priceSummary.changePercent()) + "%");
+                headerDiscountBadge.color().setArgb(ShopTheme.SURGE_BADGE);
+                headerDiscountBadge.visibility(Visibility.VISIBLE);
+            } else {
+                headerDiscountBadge.visibility(Visibility.COLLAPSED);
+            }
+        }
+
+        // 2. Сводка получаемых наград при quantity > 1 (удобно для наборов и стаков)
+        if (offer != null && quantity > 1) {
+            List<String> scaledRewards = describeScaledRewards(offer, quantity);
+            if (!scaledRewards.isEmpty()) {
+                Box scaledCard = new Box();
+                ShopStyles.surface(
+                        scaledCard,
+                        ShopTheme.BG_INPUT,
+                        ShopTheme.BORDER_SEPARATOR,
+                        ShopTheme.RADIUS_SLOT);
+                scaledCard.layout(
+                        style -> style.widthPercent(100.0f).padding(5.0f, 8.0f).flexNone());
+                Label scaledLbl =
+                        new Label(
+                                I18n.get(
+                                        "shop.ui.purchase.receiving_total",
+                                        String.valueOf(quantity),
+                                        String.join(", ", scaledRewards)));
+                scaledLbl.color().setArgb(ShopTheme.TEXT_GOLD);
+                scaledCard.addChild(scaledLbl);
+                scrollableContent.addChild(scaledCard);
+            }
+        }
+
+        // 3. Активные акции и скидки (баннер)
+        List<PromoLine> promoLines =
+                ShopOfferPresentation.describePromotions(
+                        offer, player, currentGroup.groupId(), priceSummary);
+        boolean hasComponentBadges =
+                componentBadgeStrip != null && !componentBadgeStrip.children().isEmpty();
+        if (!promoLines.isEmpty() || hasComponentBadges) {
+            VBox promoCard = new VBox();
+            int promoBorder =
+                    priceSummary.hasDiscount() ? ShopTheme.DISCOUNT_BADGE : ShopTheme.GOLD_MUTED;
+            int promoBg = priceSummary.hasDiscount() ? ShopTheme.DISCOUNT_BG : ShopTheme.BG_INPUT;
+            ShopStyles.surface(promoCard, promoBg, promoBorder, ShopTheme.RADIUS_PANEL);
+            promoCard.spacing(4.0f);
+            promoCard.layout(style -> style.widthPercent(100.0f).padding(6.0f, 8.0f).flexNone());
+
+            Label promoTitle = new Label(I18n.get("shop.ui.purchase.promotions_title"));
+            promoTitle.color().setArgb(ShopTheme.TEXT_PRIMARY);
+            promoCard.addChild(promoTitle);
+
+            if (hasComponentBadges) {
+                promoCard.addChild(componentBadgeStrip);
+            }
+            for (PromoLine line : promoLines) {
+                HBox lineRow = new HBox();
+                lineRow.layout(style -> style.alignItems(Align.CENTER).gap(5.0f).flexNone());
+                Label dot = new Label(line.active() ? "●" : "○");
+                dot.color().setArgb(
+                        line.active()
+                                ? (line.positiveDiscount() ? ShopTheme.SUCCESS : ShopTheme.SURGE_BADGE)
+                                : ShopTheme.TEXT_MUTED);
+                Label lineLbl = new Label(line.label());
+                lineLbl.color().setArgb(
+                        line.active() ? ShopTheme.TEXT_PRIMARY : ShopTheme.TEXT_MUTED);
+                lineRow.addChild(dot);
+                lineRow.addChild(lineLbl);
+                promoCard.addChild(lineRow);
+            }
+            scrollableContent.addChild(promoCard);
+        }
+
+        // 4. Карточки выбора способа оплаты (когда вариантов > 1)
+        if (costGroups.size() > 1) {
+            Label groupTitle = new Label(I18n.get("shop.ui.purchase.payment_method"));
+            groupTitle.color().setArgb(ShopTheme.TEXT_SECONDARY);
+            scrollableContent.addChild(groupTitle);
+
+            WrapPanel methodsWrap = new WrapPanel().spacing(5.0f).lineSpacing(5.0f);
+            methodsWrap.layout(style -> style.widthPercent(100.0f).flexNone());
+
+            for (int i = 0; i < costGroups.size(); i++) {
+                final int idx = i;
+                ShopCatalogElement.CostGroup group = costGroups.get(i);
+                boolean isActive = (i == activeGroupIndex);
+                Map<CostComponent, Double> groupPrices =
+                        resolveUnitPrices(group.groupId(), player);
+                boolean groupAffordable =
+                        player == null
+                                || ShopPurchasePolicy.canAffordGroup(
+                                group, player, groupPrices, quantity);
+
+                HBox cardRow = new HBox();
+                cardRow.layout(style -> style.alignItems(Align.CENTER).gap(5.0f).flexNone());
+
+                Label radio = new Label(isActive ? "●" : "○");
+                radio.color().setArgb(isActive ? ShopTheme.GOLD_PRIMARY : ShopTheme.TEXT_MUTED);
+                cardRow.addChild(radio);
+
+                for (int j = 0; j < group.costs().size(); j++) {
+                    if (j > 0) {
+                        Label plus = new Label("+");
+                        plus.color().setArgb(ShopTheme.TEXT_MUTED);
+                        cardRow.addChild(plus);
+                    }
+                    ShopCatalogElement.CostEntry entry = group.costs().get(j);
+                    ShopComponentPanel costPreview = buildCostWidget(entry, groupPrices);
+                    costPreview.attachTooltips(host.overlay());
+                    costPanels.add(costPreview);
+                    cardRow.addChild(costPreview);
+                }
+
+                if (player != null) {
+                    Label statusDot = new Label(groupAffordable ? "✓" : "✗");
+                    statusDot.color().setArgb(groupAffordable ? ShopTheme.SUCCESS : ShopTheme.DANGER);
+                    cardRow.addChild(statusDot);
+                }
+                cardRow.applyQueuedMutations();
+
+                PaymentMethodButton methodBtn = new PaymentMethodButton(cardRow);
+                ShopStyles.surface(
+                        methodBtn,
+                        isActive ? ShopTheme.BG_CARD_HOVER : ShopTheme.BG_INPUT,
+                        isActive ? ShopTheme.GOLD_PRIMARY : ShopTheme.BORDER_SLOT,
+                        ShopTheme.RADIUS_BUTTON);
+                methodBtn.hoverBackground().setArgb(ShopTheme.BG_CARD_HOVER);
+                methodBtn.pressedBackground().setArgb(ShopTheme.GOLD_MUTED);
+                methodBtn.focusRingVisible(false);
+                methodBtn.textPadding(7.0f, 4.0f);
+                methodBtn.layout(style -> style.minHeight(24.0f).flexNone());
+                methodBtn.onClick(
+                        e -> {
+                            activeGroupIndex = idx;
+                            quantity = 1;
+                            refreshDynamicContent();
+                        });
+                methodsWrap.addChild(methodBtn);
+            }
+            scrollableContent.addChild(methodsWrap);
+        }
+
+        // 5. Детальная разбивка стоимости и сверка с балансом
         boolean canAffordAll = true;
         Label costsTitle = new Label(I18n.get("shop.ui.purchase.cost_and_balance"));
-        costsTitle.color(ShopTheme.color(ShopTheme.TEXT_SECONDARY));
+        costsTitle.color().setArgb(ShopTheme.TEXT_SECONDARY);
         scrollableContent.addChild(costsTitle);
+
         VBox costsList = new VBox();
         costsList.spacing(5.0f);
+        costsList.layout(style -> style.widthPercent(100.0f).flexNone());
+
+        double totalBasePriceSum = 0.0;
+        double totalActualPriceSum = 0.0;
+
         for (ShopCatalogElement.CostEntry cost : currentGroup.costs()) {
-            double unitAmount =
+            double baseUnit =
                     cost.component() != null
                             ? cost.component().getBaseAmount()
                             : parseAmount(cost.amount());
-            double totalAmount = unitAmount * quantity;
-            Box costCard = new Box();
-            costCard.themeEnabled(false);
-            costCard.boxVisualEnabled(true);
-            costCard.backgroundVisible(true);
-            costCard.background(ShopTheme.color(ShopTheme.BG_INPUT));
-            costCard.borderVisible(true);
-            costCard.border(ShopTheme.color(ShopTheme.BORDER_SLOT));
-            costCard.borderWidth(ShopTheme.BORDER_WIDTH_THIN);
-            costCard.radius(ShopTheme.RADIUS_BUTTON);
-            costCard.layout(style -> style.padding(5.0f, 8.0f).widthPercent(100.0f).flexNone());
-            HBox costRow = new HBox();
-            costRow.layout(
+            double actualUnit =
+                    cost.component() != null
+                            ? currentUnitPrices.getOrDefault(cost.component(), baseUnit)
+                            : baseUnit;
+            double totalBase = baseUnit * quantity;
+            double totalActual = actualUnit * quantity;
+            totalBasePriceSum += totalBase;
+            totalActualPriceSum += totalActual;
+
+            VBox costCard = new VBox();
+            ShopStyles.surface(
+                    costCard, ShopTheme.BG_INPUT, ShopTheme.BORDER_SLOT, ShopTheme.RADIUS_BUTTON);
+            costCard.spacing(3.0f);
+            costCard.layout(style -> style.padding(6.0f, 8.0f).widthPercent(100.0f).flexNone());
+
+            HBox topRow = new HBox();
+            topRow.layout(
                     style ->
                             style.alignItems(Align.CENTER)
                                     .justifyContent(Justify.SPACE_BETWEEN)
                                     .widthPercent(100.0f));
+
             HBox leftPart = new HBox();
-            leftPart.layout(style -> style.alignItems(Align.CENTER).gap(5.0f));
-            ShopComponentPanel costView = new ShopComponentPanel(List.of(cost::createRender));
+            leftPart.layout(style -> style.alignItems(Align.CENTER).gap(5.0f).flexNone());
+            ShopComponentPanel costView = buildCostWidget(cost, currentUnitPrices);
             costView.attachTooltips(host.overlay());
             costPanels.add(costView);
             leftPart.addChild(costView);
+
+            Label nameLbl = new Label(ShopOfferPresentation.resolveCostName(cost));
+            nameLbl.color().setArgb(ShopTheme.TEXT_SECONDARY);
+            leftPart.addChild(nameLbl);
+
             Label calcLabel =
                     new Label(
-                            // Единичное количество уже показано иконкой стоимости слева,
-                            // поэтому здесь только множитель и итог
-                            I18n.get("shop.ui.purchase.cost_multiplier", String.valueOf(quantity), formatAmount(totalAmount)));
-            calcLabel.color(ShopTheme.color(ShopTheme.TEXT_PRIMARY));
+                            I18n.get(
+                                    "shop.ui.purchase.cost_multiplier",
+                                    String.valueOf(quantity),
+                                    formatAmount(totalActual)));
+            calcLabel.color().setArgb(ShopTheme.TEXT_PRIMARY);
             leftPart.addChild(calcLabel);
-            costRow.addChild(leftPart);
-            // Проверка баланса игрока
+            topRow.addChild(leftPart);
+
             double playerBalance = checkCostBalance(cost);
             boolean enough =
                     cost.component() != null
-                            ? player != null && cost.component().canPay(player, totalAmount)
-                            : playerBalance >= totalAmount;
+                            ? player != null && cost.component().canPay(player, totalActual)
+                            : playerBalance >= totalActual;
             if (!enough) {
                 canAffordAll = false;
             }
-            double missing = Math.max(0.0, totalAmount - playerBalance);
+            double missing = Math.max(0.0, totalActual - playerBalance);
             if (cost.component() == null
                     || cost.component() instanceof ItemCostComponent
                     || cost.component() instanceof ItemTagCostComponent
                     || cost.component() instanceof MoneyCostComponent) {
-                costRow.addChild(new CostStatusBadge(enough, missing));
+                topRow.addChild(new CostStatusBadge(enough, missing));
             } else {
-                costRow.addChild(new Label(enough ? "✓" : "✗"));
+                Label statusLbl = new Label(enough ? "✓" : "✗");
+                statusLbl.color().setArgb(enough ? ShopTheme.SUCCESS : ShopTheme.DANGER);
+                topRow.addChild(statusLbl);
             }
-            costCard.addChild(costRow);
+            costCard.addChild(topRow);
+
+            // Строка баланса до / после списания
+            if (player != null) {
+                double afterBalance = Math.max(0.0, playerBalance - totalActual);
+                String balText =
+                        enough
+                                ? I18n.get(
+                                "shop.ui.purchase.balance_after",
+                                formatAmount(playerBalance),
+                                formatAmount(afterBalance))
+                                : I18n.get(
+                                "shop.ui.purchase.balance_only",
+                                formatAmount(playerBalance));
+                Label balLabel = new Label(balText);
+                balLabel.color().setArgb(ShopTheme.TEXT_MUTED);
+                costCard.addChild(balLabel);
+            }
+
             costsList.addChild(costCard);
         }
         scrollableContent.addChild(costsList);
-        // 3. Дополнительное описание и свойства предмета (Lore / Tooltips)
-        // Проверка условий (conditions)
+
+        // 6. Итоговая сводка и экономия над кнопкой покупки
+        HBox summaryCard = new HBox();
+        ShopStyles.surface(
+                summaryCard, ShopTheme.BG_SURFACE, ShopTheme.BORDER_SEPARATOR, ShopTheme.RADIUS_SLOT);
+        summaryCard.layout(
+                style ->
+                        style.widthPercent(100.0f)
+                                .padding(5.0f, 8.0f)
+                                .alignItems(Align.CENTER)
+                                .justifyContent(Justify.SPACE_BETWEEN)
+                                .flexNone());
+
+        Label totalLbl =
+                new Label(
+                        I18n.get(
+                                "shop.ui.purchase.total",
+                                formatGroupTotalSummary(currentGroup, currentUnitPrices, quantity)));
+        totalLbl.color().setArgb(ShopTheme.TEXT_PRIMARY);
+        summaryCard.addChild(totalLbl);
+
+        double savings = totalBasePriceSum - totalActualPriceSum;
+        if (savings > 1e-6 && totalBasePriceSum > 1e-6) {
+            Label saveLbl =
+                    new Label(
+                            I18n.get(
+                                    "shop.ui.purchase.savings",
+                                    formatAmount(savings),
+                                    formatAmount(priceSummary.changePercent()) + "%"));
+            saveLbl.color().setArgb(ShopTheme.SUCCESS);
+            summaryCard.addChild(saveLbl);
+        }
+        totalSummaryBox.addChild(summaryCard);
+
+        // Обновляем кнопку Max с вычисленным значением
+        if (maxButton != null) {
+            int maxAff = affordableQuantity();
+            maxButton.text(I18n.get("shop.ui.purchase.button.max") + " (" + maxAff + ")");
+        }
+
+        // 7. Проверка условий и кулдауна
         boolean conditionsMet = true;
         if (offer != null && player != null) {
             for (ConditionComponent condition : offer.getComponents(ConditionComponent.class)) {
@@ -431,32 +781,59 @@ public class ShopPurchaseModal extends Box implements OverlayHostAware {
                 }
             }
         }
-        // Проверка лимитера
+        long remainingCd = ShopOfferPresentation.resolveRemainingCooldownMs(offer, player);
         boolean limiterOk =
                 offer == null
                         || player == null
                         || ShopLimiters.canPurchase(offer, player, quantity);
-        // Обновляем кнопку покупки
+
         boolean canBuy = player != null && canAffordAll && conditionsMet && limiterOk;
         buyButton.enabled(canBuy);
-        buyButton.textColor(
-                ShopTheme.color(canBuy ? ShopTheme.TEXT_PRIMARY : ShopTheme.TEXT_MUTED));
-        buyButton.border(
-                ShopTheme.color(canBuy ? ShopTheme.GOLD_PRIMARY : ShopTheme.BORDER_SUBTLE));
-        buyButton.background(ShopTheme.color(ShopTheme.BG_CARD));
-        buyButton.hoverBackground(
-                ShopTheme.color(canBuy ? ShopTheme.BG_CARD_HOVER : ShopTheme.BG_CARD));
-        buyButton.pressedBackground(
-                ShopTheme.color(canBuy ? ShopTheme.GOLD_PRIMARY : ShopTheme.BG_CARD));
+        buyButton.primary(canBuy);
+        if (!canBuy) {
+            buyButton.background().setArgb(ShopTheme.BUY_BG_DISABLED);
+            buyButton.hoverBackground().setArgb(ShopTheme.BUY_BG_DISABLED);
+            buyButton.pressedBackground().setArgb(ShopTheme.BUY_BG_DISABLED);
+            buyButton.borderColor().setArgb(ShopTheme.DANGER_SOFT_BORDER);
+            buyButton.textColor().setArgb(ShopTheme.DANGER);
+        }
+
         if (!limiterOk) {
             buyButton.text(I18n.get("shop.ui.purchase.button.limit_reached"));
+        } else if (remainingCd > 0) {
+            buyButton.text(
+                    I18n.get(
+                            "shop.ui.purchase.button.cooldown",
+                            ShopOfferPresentation.formatDuration(remainingCd)));
         } else if (!conditionsMet) {
             buyButton.text(I18n.get("shop.ui.purchase.button.condition_failed"));
         } else if (!canAffordAll) {
             buyButton.text(I18n.get("shop.ui.purchase.button.not_enough_funds"));
         } else {
-            buyButton.text(I18n.get("shop.ui.purchase.button.buy_quantity", String.valueOf(quantity)));
+            buyButton.text(
+                    I18n.get("shop.ui.purchase.button.buy_quantity", String.valueOf(quantity)));
         }
+    }
+
+    private ShopComponentPanel buildCostWidget(
+            ShopCatalogElement.CostEntry cost, Map<CostComponent, Double> unitPrices) {
+        CostComponent comp = cost.component();
+        if (ShopOfferPresentation.isStandardCostComponent(comp)) {
+            double base = comp.getBaseAmount();
+            double actual = unitPrices.getOrDefault(comp, base);
+            if (Math.abs(actual - base) > 1e-6) {
+                return new ShopComponentPanel(
+                        List.of(
+                                () ->
+                                        ShopRenderWidgets.discountedCost(
+                                                comp.getRenderIcon(),
+                                                formatAmount(base),
+                                                formatAmount(actual),
+                                                actual < base,
+                                                actual <= 1e-6)));
+            }
+        }
+        return new ShopComponentPanel(List.of(cost::createRender));
     }
 
     private void setQuantity(int newQty) {
@@ -464,7 +841,6 @@ public class ShopPurchaseModal extends Box implements OverlayHostAware {
         refreshDynamicContent();
     }
 
-    /** Записывает текущее количество и границы в поле ввода, не вызывая повторную обработку. */
     private void syncQuantityField() {
         if (quantityField == null) return;
         syncingQuantity = true;
@@ -476,21 +852,21 @@ public class ShopPurchaseModal extends Box implements OverlayHostAware {
         }
     }
 
-    /**
-     * Максимум, который игрок может оплатить выбранным способом: минимум по всем валютам и
-     * предметам стоимости, ограниченный лимитом предложения. Не меньше 1.
-     */
     private int affordableQuantity() {
         if (costGroups.isEmpty()) return maxQuantity;
         ShopCatalogElement.CostGroup group =
                 costGroups.get(Math.min(activeGroupIndex, costGroups.size() - 1));
+        Minecraft mc = Minecraft.getInstance();
+        Player player = mc != null ? mc.player : null;
+        Map<CostComponent, Double> unitPrices = resolveUnitPrices(group.groupId(), player);
         long best = maxQuantity;
         for (ShopCatalogElement.CostEntry cost : group.costs()) {
             double unit =
                     cost.component() != null
-                            ? cost.component().getBaseAmount()
+                            ? unitPrices.getOrDefault(
+                            cost.component(), cost.component().getBaseAmount())
                             : parseAmount(cost.amount());
-            if (unit <= 0.0) continue;
+            if (unit <= 1e-9) continue;
             long canPay = (long) Math.floor(checkCostBalance(cost) / unit + 1e-9);
             best = Math.min(best, canPay);
         }
@@ -504,15 +880,39 @@ public class ShopPurchaseModal extends Box implements OverlayHostAware {
                 groupId =
                         costGroups.get(Math.min(activeGroupIndex, costGroups.size() - 1)).groupId();
             }
-            ShopNetworkManager.purchaseOffer(offer, groupId, quantity);
+            OverlayLayer feedbackLayer = host.overlay();
+            String offerTitle = sourceCard.getTitle();
+            int boughtQuantity = quantity;
+            ShopNetworkManager.purchaseOffer(offer, groupId, quantity)
+                    .whenComplete(
+                            (success, error) -> {
+                                Minecraft mc = Minecraft.getInstance();
+                                if (mc == null) return;
+                                boolean ok = error == null && Boolean.TRUE.equals(success);
+                                mc.execute(
+                                        () ->
+                                                ShopToasts.show(
+                                                        feedbackLayer,
+                                                        ok
+                                                                ? I18n.get(
+                                                                "shop.ui.purchase.toast.success",
+                                                                boughtQuantity,
+                                                                offerTitle)
+                                                                : I18n.get(
+                                                                "shop.ui.purchase.toast.failed"),
+                                                        ok));
+                            });
         }
         close();
     }
 
-    /** Closes this dialog and releases all reward and cost tooltips. */
+    /**
+     * Closes this dialog and releases all reward and cost tooltips.
+     */
     public void close() {
         if (closed) return;
         closed = true;
+        serverPriceGeneration++;
         componentPanel.dispose();
         for (ShopComponentPanel panel : costPanels) panel.dispose();
         costPanels.clear();
@@ -520,7 +920,9 @@ public class ShopPurchaseModal extends Box implements OverlayHostAware {
         super.dispose();
     }
 
-    /** Releases owned tooltips when the containing screen is disposed. */
+    /**
+     * Releases owned tooltips when the containing screen is disposed.
+     */
     @Override
     public void dispose() {
         close();
@@ -529,20 +931,12 @@ public class ShopPurchaseModal extends Box implements OverlayHostAware {
     private Button createSmallButton(String text, Runnable action) {
         Button btn = new Button(text);
         ShopStyles.button(btn);
-        btn.textPadding(4.0f, 1.0f);
-        float w = text.length() > 1 ? 34.0f : 24.0f;
-        btn.layout(style -> style.fixed(w, 20.0f).flexNone());
+        btn.mouseCursor(MouseCursor.POINTER);
+        btn.textPadding(6.0f, 1.0f);
+        float w = text.length() > 1 ? 46.0f : 24.0f;
+        btn.layout(style -> style.minWidth(w).height(20.0f).flexNone());
         btn.onClick(event -> action.run());
         return btn;
-    }
-
-    private Separator createSeparator() {
-        Separator sep = new Separator();
-        sep.orientation(Orientation.HORIZONTAL);
-        sep.thickness(1.0f);
-        sep.color().setArgb(ShopTheme.BORDER_SEPARATOR);
-        sep.layout(style -> style.widthPercent(100.0f).height(1.0f).margin(2.0f, 0.0f).flexNone());
-        return sep;
     }
 
     private double checkCostBalance(ShopCatalogElement.CostEntry cost) {
@@ -553,18 +947,17 @@ public class ShopPurchaseModal extends Box implements OverlayHostAware {
         return ShopPurchasePolicy.checkCostBalance(cost, player);
     }
 
-    private static double parseAmount(String str) {
-        return ShopPurchasePolicy.parseAmount(str);
-    }
-
-    private static String formatAmount(double amount) {
-        return ShopOfferPresentation.formatAmount(amount);
+    /**
+     * Selectable payment method card with non-interactive decorative content.
+     */
+    public static class PaymentMethodButton extends ShopContentButton {
+        public PaymentMethodButton(Widget content) {
+            super(content);
+        }
     }
 
     /**
-     * Плашка статуса стоимости ("✓ Хватает" / "✗ Не хватает: N"), отрисовываемая через DrawScope
-     * (DrawCommand) с полупрозрачным фоном, тонкой обводкой и вычисленным значением недостающих
-     * средств.
+     * Плашка статуса стоимости ("✓ Хватает" / "✗ Не хватает: N"), отрисовываемая через DrawScope.
      */
     public static class CostStatusBadge extends WidgetBase {
         private final boolean enough;

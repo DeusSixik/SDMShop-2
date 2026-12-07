@@ -1,0 +1,40 @@
+plugins {
+    id 'dev.kikugie.stonecutter'
+}
+stonecutter.active '1.20.1'
+
+allprojects {
+    buildscript.repositories {
+        gradlePluginPortal()
+        maven { url = 'https://maven.fabricmc.net/' }
+    }
+}
+
+stonecutter.parameters {
+    def loader = branch.getId()
+    // В common нет лоадера: платформенный код живёт в ветках fabric/forge/neoforge.
+    constants { match(loader, 'common', 'fabric', 'forge', 'neoforge') }
+    // Интеграции, доступные для текущей версии и лоадера (см. integrations.<mc>[.<loader>] в gradle.properties).
+    def integrationsLoader = loader == 'common' ? 'fabric' : loader
+    def integrationsValue = rootProject.findProperty("integrations.${current.version}.${integrationsLoader}")
+    if (integrationsValue == null) integrationsValue = rootProject.findProperty("integrations.${current.version}")
+    def integrations = (integrationsValue ?: '').toString().tokenize(',')*.trim()
+    constants['kubejs'] = 'kubejs' in integrations
+    constants['crafttweaker'] = 'crafttweaker' in integrations
+    constants['ftbquests'] = 'ftbquests' in integrations
+    replacements {
+        string(current.parsed.matches('>=1.21.11')) { replace('ResourceLocation', 'Identifier') }
+    }
+}
+
+tasks.register('buildAll') {
+    group = 'build'
+    description = 'Собрать все сочетания Minecraft/лоадер.'
+    dependsOn stonecutter.tasks.names('buildAndCollect') { it.branch.getId() in ['fabric', 'forge', 'neoforge'] }
+}
+
+tasks.register('gameTestAll') {
+    group = 'verification'
+    description = 'Игровые тесты на всех сочетаниях Minecraft/лоадер (с --continue — без остановки на первом провале).'
+    dependsOn stonecutter.tasks.names('gameTest') { it.branch.getId() in ['fabric', 'forge', 'neoforge'] }
+}

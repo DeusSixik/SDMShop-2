@@ -1,5 +1,7 @@
 package dev.sixik.sdmshop2.libs.sdmeconomy.commands;
 
+import dev.sixik.sdmshop2.utils.McCompat;
+
 import com.mojang.brigadier.CommandDispatcher;
 import com.mojang.brigadier.arguments.StringArgumentType;
 import com.mojang.brigadier.context.CommandContext;
@@ -39,13 +41,13 @@ public class SDMEconomyCommands {
                         .suggests(SDMEconomyCommands::moneyIds)
                         .executes(SDMEconomyCommands::balanceCommand)
                         .then(Commands.argument("player", EntityArgument.player())
-                            .requires(source -> source.hasPermission(2))
+                            .requires(source -> McCompat.hasPermission(source, 2))
                             .executes(SDMEconomyCommands::balanceTargetCommand)
                         )
                     )
                 )
                 .then(Commands.literal("create_money")
-                    .requires(source -> source.hasPermission(2))
+                    .requires(source -> McCompat.hasPermission(source, 2))
                     .then(Commands.argument("money", ResourceLocationArgument.id())
                         .suggests(SDMEconomyCommands::moneyIds)
                         .executes(SDMEconomyCommands::createMoney)
@@ -55,7 +57,7 @@ public class SDMEconomyCommands {
                     )
                 )
                 .then(Commands.literal("remove_money")
-                    .requires(source -> source.hasPermission(2))
+                    .requires(source -> McCompat.hasPermission(source, 2))
                     .then(Commands.argument("money", ResourceLocationArgument.id())
                         .suggests(SDMEconomyCommands::moneyIds)
                         .executes(SDMEconomyCommands::removeMoney)
@@ -74,7 +76,7 @@ public class SDMEconomyCommands {
                     )
                 )
                 .then(Commands.literal("set")
-                    .requires(source -> source.hasPermission(2))
+                    .requires(source -> McCompat.hasPermission(source, 2))
                     .then(Commands.argument("money", ResourceLocationArgument.id()).suggests(SDMEconomyCommands::moneyIds)
                         .then(Commands.argument("target", EntityArgument.player())
                             .then(Commands.argument("amount", StringArgumentType.word())
@@ -84,7 +86,7 @@ public class SDMEconomyCommands {
                     )
                 )
                 .then(Commands.literal("add")
-                    .requires(source -> source.hasPermission(2))
+                    .requires(source -> McCompat.hasPermission(source, 2))
                     .then(Commands.argument("money", ResourceLocationArgument.id()).suggests(SDMEconomyCommands::moneyIds)
                         .then(Commands.argument("target", EntityArgument.player())
                             .then(Commands.argument("amount", StringArgumentType.word())
@@ -105,7 +107,7 @@ public class SDMEconomyCommands {
                 .toList());
 
         if(player != null) {
-            final BankAccount account = SDMEconomyService.getInstance().getAccount(player.getGameProfile().getId());
+            final BankAccount account = SDMEconomyService.getInstance().getAccount(player.getUUID());
             moneys.addAll(account.getCurrenciesIds().stream().map(ResourceLocation::toString).toList());
         }
 
@@ -128,7 +130,7 @@ public class SDMEconomyCommands {
     private static int showBalance(CommandSourceStack source, ServerPlayer target, ResourceLocation money) {
         IStoredCurrency currency = currency(money);
 
-        BankAccount account = SDMEconomyService.getInstance().getAccount(target.getGameProfile().getId());
+        BankAccount account = SDMEconomyService.getInstance().getAccount(target.getUUID());
         Component outMessage = Component.literal("Balance '").append(money.toString()).append("': ")
                 .append(account.getBalance(currency).toPlainString());
 
@@ -149,7 +151,7 @@ public class SDMEconomyCommands {
     private static int processCreateMoney(CommandSourceStack source, ServerPlayer target, ResourceLocation money) {
         IStoredCurrency currency = currency(money);
 
-        final BankAccount account = SDMEconomyService.getInstance().getAccount(target.getGameProfile().getId());
+        final BankAccount account = SDMEconomyService.getInstance().getAccount(target.getUUID());
         account.setBalance(currency, BigDecimal.ZERO);
         SDMEconomyPlatform.syncPlayerAccount(target);
 
@@ -170,7 +172,7 @@ public class SDMEconomyCommands {
     private static int processRemoveMoney(CommandSourceStack source, ServerPlayer target, ResourceLocation money) {
         IStoredCurrency currency = currency(money);
 
-        final BankAccount account = SDMEconomyService.getInstance().getAccount(target.getGameProfile().getId());
+        final BankAccount account = SDMEconomyService.getInstance().getAccount(target.getUUID());
         account.removeBalance(currency);
         SDMEconomyPlatform.syncPlayerAccount(target);
 
@@ -192,15 +194,15 @@ public class SDMEconomyCommands {
         IStoredCurrency currency = currency(moneyId);
 
         SDMEconomyService service = SDMEconomyService.getInstance();
-        BankAccount sourceAccount = service.getAccount(sourcePlayer.getGameProfile().getId());
-        BankAccount targetAccount = service.getAccount(targetPlayer.getGameProfile().getId());
+        BankAccount sourceAccount = service.getAccount(sourcePlayer.getUUID());
+        BankAccount targetAccount = service.getAccount(targetPlayer.getUUID());
 
-        if (sourceAccount.getBalance(currency).compareTo(amount) < 0) {
+        // Проверка и списание атомарны: нельзя уйти в минус двумя одновременными переводами.
+        if (!sourceAccount.tryWithdraw(currency, amount)) {
             context.getSource().sendFailure(Component.literal("Insufficient funds!"));
             return 0;
         }
 
-        sourceAccount.modify(currency, amount.negate());
         targetAccount.modify(currency, amount);
         SDMEconomyPlatform.syncPlayerAccount(sourcePlayer);
         SDMEconomyPlatform.syncPlayerAccount(targetPlayer);
@@ -216,7 +218,7 @@ public class SDMEconomyCommands {
         BigDecimal amount = nonNegativeAmount(context);
 
         IStoredCurrency currency = currency(moneyId);
-        BankAccount targetAccount = SDMEconomyService.getInstance().getAccount(targetPlayer.getGameProfile().getId());
+        BankAccount targetAccount = SDMEconomyService.getInstance().getAccount(targetPlayer.getUUID());
 
         targetAccount.setBalance(currency, amount);
         SDMEconomyPlatform.syncPlayerAccount(targetPlayer);
@@ -231,7 +233,7 @@ public class SDMEconomyCommands {
         BigDecimal amount = positiveAmount(context);
 
         IStoredCurrency currency = currency(moneyId);
-        BankAccount targetAccount = SDMEconomyService.getInstance().getAccount(targetPlayer.getGameProfile().getId());
+        BankAccount targetAccount = SDMEconomyService.getInstance().getAccount(targetPlayer.getUUID());
 
         targetAccount.modify(currency, amount);
         SDMEconomyPlatform.syncPlayerAccount(targetPlayer);

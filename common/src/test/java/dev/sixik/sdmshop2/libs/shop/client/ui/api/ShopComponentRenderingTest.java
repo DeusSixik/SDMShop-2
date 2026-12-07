@@ -80,7 +80,10 @@ class ShopComponentRenderingTest {
                 find(card, ShopItemWidget.class).isEmpty(),
                 "Non-item offers must not get a barrier reward");
         card.measure(new LayoutContext(250, 1000));
-        assertEquals(46, find(card, ScrollView.class).get(0).desiredSize().height(), 0.01f);
+        assertEquals(
+                ShopCatalogElement.PRODUCT_VIEWPORT_HEIGHT,
+                find(card, ScrollView.class).get(0).desiredSize().height(),
+                0.01f);
         card.dispose();
     }
 
@@ -262,7 +265,7 @@ class ShopComponentRenderingTest {
     }
 
     @Test
-    void card_manyItems_keepsFixedHeightAndScrollsHorizontallyAfterResize() {
+    void card_manyItems_keepsFixedHeightAndScrollsVerticallyAfterResize() {
         List<ShopRenderElement> elements = new ArrayList<>();
         for (int i = 0; i < 17; i++)
             elements.add(() -> ShopRenderWidgets.item(Items.STONE.getDefaultInstance()));
@@ -281,20 +284,25 @@ class ShopComponentRenderingTest {
             if (originalHeight < 0) originalHeight = card.desiredSize().height();
             assertEquals(originalHeight, card.desiredSize().height(), 0.01f);
             ScrollView viewport = find(card, ScrollView.class).get(0);
-            assertEquals(46, viewport.layoutBounds().height(), 0.01f);
+            assertEquals(
+                    ShopCatalogElement.PRODUCT_VIEWPORT_HEIGHT,
+                    viewport.layoutBounds().height(),
+                    0.01f);
             assertTrue(viewport.layoutBounds().x() >= 0);
             assertTrue(
                     viewport.layoutBounds().x() + viewport.layoutBounds().width() <= width + 0.01f);
-            assertTrue(viewport.maxScrollX() > 0, "All overflow must be accessible by scrolling");
+            assertTrue(viewport.maxScrollY() > 0, "All overflow must be accessible by vertical scrolling");
             List<ShopItemWidget> items = find(card, ShopItemWidget.class);
             assertEquals(17, items.size());
+            assertTrue(
+                    items.get(16).layoutBounds().y() > items.get(0).layoutBounds().y(),
+                    "Bundle grid must wrap into multiple rows");
             for (ShopItemWidget item : items) {
-                assertEquals(items.get(0).layoutBounds().y(), item.layoutBounds().y(), 0.01f);
-                assertEquals(36, item.layoutBounds().width(), 0.01f);
+                assertEquals(26, item.layoutBounds().width(), 0.01f);
             }
-            viewport.scrollTo(Float.MAX_VALUE, 0);
-            assertEquals(viewport.maxScrollX(), viewport.scrollX(), 0.01f);
-            assertEquals(0, viewport.scrollY(), 0.01f);
+            viewport.scrollTo(0, Float.MAX_VALUE);
+            assertEquals(viewport.maxScrollY(), viewport.scrollY(), 0.01f);
+            assertEquals(0, viewport.scrollX(), 0.01f);
             ShopBadge badge = find(card, ShopBadge.class).get(0);
             Separator line = find(card, Separator.class).get(0);
             assertTrue(

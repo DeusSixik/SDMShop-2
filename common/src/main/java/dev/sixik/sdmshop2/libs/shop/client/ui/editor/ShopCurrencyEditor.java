@@ -1,24 +1,32 @@
 package dev.sixik.sdmshop2.libs.shop.client.ui.editor;
 
 import dev.sixik.sdmshop2.libs.sdmeconomy.CurrencyDraft;
-
+import dev.sixik.sdmshop2.utils.Ids;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
-
 import org.jetbrains.annotations.Nullable;
 
-import java.util.*;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.List;
 
-/** Session-scoped commands for currency editing. */
+/**
+ * Session-scoped commands for currency editing.
+ */
 public final class ShopCurrencyEditor {
     /**
+     * State owning the draft and notifications.
+     */
+    private final ShopEditorState state;
+
+    /**
      * Binds commands to an editor session.
+     *
      * @param state state owning this command service.
      */
-    ShopCurrencyEditor(ShopEditorState state) { this.state = state; }
-
-    /** State owning the draft and notifications. */
-    private final ShopEditorState state;
+    ShopCurrencyEditor(ShopEditorState state) {
+        this.state = state;
+    }
 
     /**
      * Returns pending currency changes for the current session.
@@ -154,10 +162,10 @@ public final class ShopCurrencyEditor {
                         "Updated currency draft " + newDraft.id());
         if (state.getSelectedTarget() == oldDraft
                 || (state.getSelectedTarget() instanceof CurrencyDraft cd
-                        && cd.id().equals(oldDraft.id()))
+                && cd.id().equals(oldDraft.id()))
                 || (state.getSelectedTarget()
-                                instanceof dev.sixik.sdmshop2.libs.sdmeconomy.ICurrency ic
-                        && ic.getId().equals(oldDraft.id()))) {
+                instanceof dev.sixik.sdmshop2.libs.sdmeconomy.ICurrency ic
+                && ic.getId().equals(oldDraft.id()))) {
             state.setSelectionSilently(newDraft);
         }
         state.markDirty();
@@ -174,7 +182,7 @@ public final class ShopCurrencyEditor {
         }
 
         ResourceLocation id =
-                new ResourceLocation("sdm", "currency_" + System.currentTimeMillis() % 10000);
+                Ids.of("sdm", "currency_" + System.currentTimeMillis() % 10000);
         CurrencyDraft draft = CurrencyDraft.text(id, "New Currency", "$");
 
         List<CurrencyDraft> list = new ArrayList<>(state.getSession().currencyDrafts());
@@ -278,7 +286,7 @@ public final class ShopCurrencyEditor {
 
         ResourceLocation oldId = currency.id();
         ResourceLocation newId =
-                new ResourceLocation(oldId.getNamespace(), oldId.getPath() + "_copy");
+                Ids.of(oldId.getNamespace(), oldId.getPath() + "_copy");
         CurrencyDraft copy =
                 CurrencyDraft.text(newId, currency.displayName() + " (Copy)", currency.iconText());
 
@@ -311,7 +319,7 @@ public final class ShopCurrencyEditor {
 
         ResourceLocation oldId = currency.getId();
         ResourceLocation newId =
-                new ResourceLocation(
+                Ids.of(
                         oldId != null ? oldId.getNamespace() : "sdm",
                         (oldId != null ? oldId.getPath() : "cur") + "_copy");
         String name =

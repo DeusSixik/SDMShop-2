@@ -1,7 +1,7 @@
 package dev.sixik.sdmshop2.libs.shop.network;
 
+import dev.sixik.sdmshop2.libs.platform.PlatformNetwork;
 import dev.sixik.sdmshop2.SDMShop2;
-import dev.sixik.sdmshop2.libs.platform.utils.network.async.AsyncBridge;
 import dev.sixik.sdmshop2.libs.sdmeconomy.CurrencyDraft;
 import dev.sixik.sdmshop2.libs.shop.base.ObjectIdGetter;
 import dev.sixik.sdmshop2.libs.shop.base.ShopEntity;
@@ -14,13 +14,10 @@ import dev.sixik.sdmshop2.libs.shop.components.api.ConditionComponent;
 import dev.sixik.sdmshop2.libs.shop.components.api.CostComponent;
 import dev.sixik.sdmshop2.libs.shop.components.api.ShopComponent;
 import dev.sixik.sdmshop2.libs.shop.components.api.ShopComponentRegistry;
-import dev.sixik.sdmshop2.libs.shop.network.async.AsyncClientTasks;
-import dev.sixik.sdmshop2.libs.shop.network.async.AsyncServerTasks;
 import dev.sixik.sdmshop2.libs.shop.network.packets.SendLimiterDataS2C;
+import dev.sixik.sdmshop2.libs.shop.network.requests.*;
 import dev.sixik.sdmshop2.utils.NetworkExtern;
 import dev.sixik.sdmshop2.utils.exceptions.NotInitializedException;
-import net.fabricmc.api.EnvType;
-import net.fabricmc.api.Environment;
 import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerPlayer;
@@ -28,7 +25,6 @@ import org.jetbrains.annotations.Nullable;
 
 import java.util.*;
 import java.util.concurrent.CompletableFuture;
-import java.util.function.Function;
 
 class ShopNetworkManagerNative {
 
@@ -44,22 +40,18 @@ class ShopNetworkManagerNative {
 
         final UUID uuid = idGetter.getUUID();
         for (ServerPlayer player : players) {
-            AsyncBridge.askPlayer(player, AsyncServerTasks.SEND_GET_CLIENT_SHOP_ID, buf -> {
-                buf.writeResourceLocation(shop.getId());
-                return buf;
-            }).thenAcceptAsync(response -> {
-                if (!response.isReadable()) {
-                    return;
-                }
+            final java.util.concurrent.CompletableFuture<Boolean> sameShop;
+            try {
+                sameShop = new ClientShopIdRequest(shop.getId()).send(player);
+            } catch (IllegalStateException | UnsupportedOperationException noChannel) {
+                continue; // У клиента нет мода: открытого магазина у него быть не может.
+            }
+            sameShop.thenAccept(equal -> {
+                if (!Boolean.TRUE.equals(equal)) return;
 
-                final boolean equal = response.readBoolean();
-                if (!equal) return;
-
-                AsyncBridge.askPlayer(player, AsyncServerTasks.SEND_NEW_COMPONENT_DATA_TO_CLIENT, buf -> {
-                    buf.writeUUID(uuid);
-                    ShopComponentRegistry.toNetwork(buf, newComponent);
-                    return buf;
-                });
+                PlatformNetwork.trySend(
+                        new NewComponentS2C(uuid, NetworkPayload.bytes(buf -> ShopComponentRegistry.toNetwork(buf, newComponent))),
+                        player);
             });
         }
     }
@@ -69,10 +61,7 @@ class ShopNetworkManagerNative {
     }
 
     public static void sendShopDataAndOpen(ShopInstance shop, Iterable<ServerPlayer> players) {
-        broadcast(players, AsyncServerTasks.SEND_SHOP_DATA_AND_OPEN, buf -> {
-            shop.serializeNetwork(buf);
-            return buf;
-        });
+        broadcast(players, new ShopDataS2C(NetworkPayload.bytes(shop::serializeNetwork), true, null));
         sendLimiterData(players);
     }
 
@@ -85,14 +74,7 @@ class ShopNetworkManagerNative {
     }
 
     public static void sendShopData(ShopInstance shop, @Nullable UUID updater, Iterable<ServerPlayer> players) {
-        broadcast(players, AsyncServerTasks.SEND_SHOP_DATA, buf -> {
-            shop.serializeNetwork(buf);
-            buf.writeBoolean(updater != null);
-            if (updater != null) {
-                buf.writeUUID(updater);
-            }
-            return buf;
-        });
+        broadcast(players, new ShopDataS2C(NetworkPayload.bytes(shop::serializeNetwork), false, updater));
         sendLimiterData(players);
     }
 
@@ -109,87 +91,56 @@ class ShopNetworkManagerNative {
         }
 
         for (ServerPlayer player : players) {
-            new SendLimiterDataS2C(player, limiterTable).sendTo(player);
+            PlatformNetwork.trySend(SendLimiterDataS2C.of(player, limiterTable), player);
         }
     }
 
-    public static void broadcast(Iterable<ServerPlayer> players, String task, Function<FriendlyByteBuf, FriendlyByteBuf> writer) {
+    public static void broadcast(Iterable<ServerPlayer> players, ShopDataS2C packet) {
         for (ServerPlayer player : players) {
-            AsyncBridge.askPlayer(player, task, writer);
+            PlatformNetwork.trySend(packet, player);
         }
     }
 
-    @Environment(EnvType.CLIENT)
     public static void requestShop(ResourceLocation shopId) {
-        AsyncBridge.askServer(AsyncClientTasks.REQUEST_SHOP, buf -> {
-            buf.writeResourceLocation(shopId);
-            buf.writeBoolean(false); // открывать: false
-            return buf;
-        });
+        new RequestShopC2S(shopId, false).send();
     }
 
-    @Environment(EnvType.CLIENT)
     public static void requestShopAndOpen(ResourceLocation shopId) {
-        AsyncBridge.askServer(AsyncClientTasks.REQUEST_SHOP, buf -> {
-            buf.writeResourceLocation(shopId);
-            buf.writeBoolean(true); // открывать: true
-            return buf;
-        });
+        new RequestShopC2S(shopId, true).send();
     }
 
-    @Environment(EnvType.CLIENT)
     public static void requestConfiguredShopOpen() {
-        AsyncBridge.askServer(AsyncClientTasks.REQUEST_CONFIGURED_SHOP_OPEN, buf -> buf);
+        new RequestConfiguredShopC2S().send();
     }
 
-    @Environment(EnvType.CLIENT)
     public static CompletableFuture<Boolean> sendShopChanges(ShopInstance draftShop) {
         if (draftShop == null) {
             return CompletableFuture.completedFuture(false);
         }
 
-        return AsyncBridge.askServer(AsyncClientTasks.SEND_SHOP_CHANGES, buf -> {
-            draftShop.serializeNetwork(buf);
-            return buf;
-        }).thenApply(response -> {
-            try {
-                return response.isReadable() && response.readBoolean();
-            } finally {
-                response.release();
-            }
-        });
+        return new SaveShopRequest(NetworkPayload.bytes(draftShop::serializeNetwork)).send()
+                .thenApply(Boolean.TRUE::equals);
     }
 
-    @Environment(EnvType.CLIENT)
     public static CompletableFuture<Boolean> sendCurrencyChanges(Collection<CurrencyDraft> currencyDrafts) {
         if (currencyDrafts == null || currencyDrafts.isEmpty()) {
             return CompletableFuture.completedFuture(true);
         }
 
-        return AsyncBridge.askServer(AsyncClientTasks.SEND_CURRENCY_CHANGES, buf -> {
-            CurrencyDraft.writeList(buf, List.copyOf(currencyDrafts));
-            return buf;
-        }).thenApply(response -> {
-            try {
-                return response.isReadable() && response.readBoolean();
-            } finally {
-                response.release();
-            }
-        });
+        return new SaveCurrenciesRequest(NetworkPayload.bytes(buf -> CurrencyDraft.writeList(buf, List.copyOf(currencyDrafts)))).send()
+                .thenApply(Boolean.TRUE::equals);
     }
 
     /**
      * Запросить цену для одного товара по конкретной группе оплаты
      */
-    @Environment(EnvType.CLIENT)
     public static CompletableFuture<Map<CostComponent, Double>> getOfferPrice(ShopOffer shopOffer, @Nullable String chosenGroupId) {
-        return AsyncBridge.askServer(AsyncClientTasks.GET_PRICES_FOR_OFFER, buf -> {
+        return new OfferPricesRequest(NetworkPayload.bytes(buf -> {
             buf.writeResourceLocation(SDMShopClient.Shop.getId());
             buf.writeBoolean(false); // пакетный режим = false
             buf.writeUtf(chosenGroupId != null ? chosenGroupId : "");
             buf.writeUUID(shopOffer.getUUID());
-            return buf;
-        }).thenApply((response) -> {
+        })).send().thenApply(payload -> payload.read(response -> {
             if (!response.isReadable()) {
                 SDMShop2.LOGGER.warn("[ShopPriceClientApi] Received empty response from server!");
                 return Collections.emptyMap();
@@ -201,21 +152,19 @@ class ShopNetworkManagerNative {
             return NetworkExtern.readMap(
                     response, localCosts, FriendlyByteBuf::readDouble, "ShopPriceClientApi"
             );
-        });
+        }));
     }
 
     /**
      * Запросить цены для списка товаров (например, при открытии страницы магазина)
      */
-    @Environment(EnvType.CLIENT)
     public static CompletableFuture<Map<UUID, Map<CostComponent, Double>>> getOffersPrice(Collection<ShopOffer> shopOffers, @Nullable String chosenGroupId) {
-        return AsyncBridge.askServer(AsyncClientTasks.GET_PRICES_FOR_OFFER, buf -> {
+        return new OfferPricesRequest(NetworkPayload.bytes(buf -> {
             buf.writeResourceLocation(SDMShopClient.Shop.getId());
             buf.writeBoolean(true); // пакетный режим = true
             buf.writeUtf(chosenGroupId != null ? chosenGroupId : "");
             NetworkExtern.writeOffersUUIDs(buf, shopOffers);
-            return buf;
-        }).thenApply((response) -> {
+        })).send().thenApply(payload -> payload.read(response -> {
             if (!response.isReadable()) {
                 SDMShop2.LOGGER.warn("[ShopPriceClientApi] Received empty response from server!");
                 return Collections.emptyMap();
@@ -243,20 +192,18 @@ class ShopNetworkManagerNative {
             }
 
             return result;
-        });
+        }));
     }
 
     /**
      * Запросить серверные условия для одного товара
      */
-    @Environment(EnvType.CLIENT)
     public static CompletableFuture<Map<ConditionComponent, Boolean>> fetchServerCondition(ShopOffer shopOffer) {
-        return AsyncBridge.askServer(AsyncClientTasks.GET_CONDITIONS_FOR_OFFER, buf -> {
+        return new OfferConditionsRequest(NetworkPayload.bytes(buf -> {
             buf.writeResourceLocation(SDMShopClient.Shop.getId());
             buf.writeBoolean(false); // пакетный режим = false
             buf.writeUUID(shopOffer.getUUID());
-            return buf;
-        }).thenApply((response) -> {
+        })).send().thenApply(payload -> payload.read(response -> {
             if (!response.isReadable()) {
                 SDMShop2.LOGGER.warn("[ShopConditionClientApi] Received empty response from server!");
                 return Collections.emptyMap();
@@ -269,41 +216,28 @@ class ShopNetworkManagerNative {
             return NetworkExtern.readMap(
                     response, localConditions, FriendlyByteBuf::readBoolean, "ShopConditionClientApi"
             );
-        });
+        }));
     }
 
-    @Environment(EnvType.CLIENT)
     public static CompletableFuture<Boolean> purchaseOffer(ShopOffer shopOffer, @Nullable String chosenGroupId, int amount) {
         if (shopOffer == null || amount <= 0) {
             return CompletableFuture.completedFuture(false);
         }
 
-        return AsyncBridge.askServer(AsyncClientTasks.PURCHASE_SHOP_OFFER, buf -> {
-            buf.writeResourceLocation(SDMShopClient.Shop.getId());
-            buf.writeUUID(shopOffer.getUUID());
-            buf.writeUtf(chosenGroupId == null ? "" : chosenGroupId);
-            buf.writeVarInt(amount);
-            return buf;
-        }).thenApply(response -> {
-            try {
-                return response.isReadable() && response.readBoolean();
-            } finally {
-                response.release();
-            }
-        });
+        return new PurchaseOfferRequest(SDMShopClient.Shop.getId(), shopOffer.getUUID(),
+                chosenGroupId == null ? "" : chosenGroupId, amount).send()
+                .thenApply(Boolean.TRUE::equals);
     }
 
     /**
      * Запросить серверные условия для списка товаров (батч)
      */
-    @Environment(EnvType.CLIENT)
     public static CompletableFuture<Map<UUID, Map<ConditionComponent, Boolean>>> fetchServerConditions(Collection<ShopOffer> shopOffers) {
-        return AsyncBridge.askServer(AsyncClientTasks.GET_CONDITIONS_FOR_OFFER, buf -> {
+        return new OfferConditionsRequest(NetworkPayload.bytes(buf -> {
             buf.writeResourceLocation(SDMShopClient.Shop.getId());
             buf.writeBoolean(true); // пакетный режим = true
             NetworkExtern.writeOffersUUIDs(buf, shopOffers);
-            return buf;
-        }).thenApply((response) -> {
+        })).send().thenApply(payload -> payload.read(response -> {
             if (!response.isReadable()) {
                 SDMShop2.LOGGER.warn("[ShopConditionClientApi] Received empty response from server!");
                 return Collections.emptyMap();
@@ -332,6 +266,6 @@ class ShopNetworkManagerNative {
             }
 
             return result;
-        });
+        }));
     }
 }

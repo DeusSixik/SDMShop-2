@@ -2,8 +2,6 @@ package dev.sixik.sdmshop2.libs.sdmeconomy;
 
 import it.unimi.dsi.fastutil.objects.Object2ObjectOpenHashMap;
 import lombok.Getter;
-import net.fabricmc.api.EnvType;
-import net.fabricmc.api.Environment;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.entity.player.Player;
 import org.jetbrains.annotations.Nullable;
@@ -11,7 +9,6 @@ import org.jetbrains.annotations.Nullable;
 import java.math.BigDecimal;
 import java.util.UUID;
 
-@Environment(EnvType.CLIENT)
 public class SDMEconomyServiceClient extends SDMEconomyService {
 
     public static Object2ObjectOpenHashMap<ResourceLocation, IExternalCurrency> CURRENCIES = new Object2ObjectOpenHashMap<>();
@@ -30,6 +27,23 @@ public class SDMEconomyServiceClient extends SDMEconomyService {
         Object2ObjectOpenHashMap<ResourceLocation, IExternalCurrency> map = new Object2ObjectOpenHashMap<>(SDMEconomyCurrencyRegistry.getCurrenciesMap());
         if(SDMEconomyPlatform.server == null)
             map.putAll(SDMEconomyServiceClient.CURRENCIES);
+        return map;
+    }
+
+    /**
+     * Возвращает копию реестра хранимых валют для клиента.
+     *
+     * <p>При подключении к удалённому серверу синхронизированные валюты имеют приоритет над
+     * локальными регистрациями. Во встроенном сервере используется серверный реестр.
+     *
+     * @return изменяемая копия карты хранимых валют
+     */
+    public static Object2ObjectOpenHashMap<ResourceLocation, IStoredCurrency> getAllStoredCurrencies() {
+        Object2ObjectOpenHashMap<ResourceLocation, IStoredCurrency> map =
+                new Object2ObjectOpenHashMap<>(SDMEconomyCurrencyRegistry.getStoredCurrenciesMap());
+        if (SDMEconomyPlatform.server == null) {
+            map.putAll(STORED_CURRENCIES);
+        }
         return map;
     }
 

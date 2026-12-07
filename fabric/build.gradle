@@ -1,84 +1,63 @@
 plugins {
-    id 'com.github.johnrengelman.shadow'
+    id 'dev.kikugie.loom-back-compat'
+    id 'java-library'
 }
+apply from: rootProject.file('build.gradle')
 
-architectury {
-    platformSetupLoomIde()
-    fabric()
-}
-
-configurations {
-    common {
-        canBeResolved = true
-        canBeConsumed = false
-    }
-    compileClasspath.extendsFrom common
-    runtimeClasspath.extendsFrom common
-    developmentFabric.extendsFrom common
-
-    // Files in this configuration will be bundled into your mod using the Shadow plugin.
-    // Don't use the `shadow` configuration from the plugin itself as it's meant for excluding files.
-    shadowBundle {
-        canBeResolved = true
-        canBeConsumed = false
-    }
-}
-
-repositories {
-    maven { url = "https://api.modrinth.com/maven" } // LazyDFU
-    maven { url = "https://maven.terraformersmc.com/releases/" } // Mod Menu, EMI
-    maven { url = "https://mvn.devos.one/snapshots/" } // Create Fabric, Porting Lib, Forge Tags, Milk Lib, Registrate Fabric
-    maven { url = "https://cursemaven.com" } // Forge Config API Port
-    maven { url = "https://maven.cafeteria.dev/releases" } // Fake Player API
-    maven { url = "https://maven.jamieswhiteshirt.com/libs-release" } // Reach Entity Attributes
-    maven { url = "https://jitpack.io/" } // Mixin Extras, Fabric ASM
-    maven { url = "https://maven.latvian.dev/releases" } // kjs
-}
+def mc = stonecutter.current.version
 
 dependencies {
-    modImplementation "net.fabricmc:fabric-loader:$rootProject.fabric_loader_version"
+    minecraft "com.mojang:minecraft:${mc}"
+    modImplementation "net.fabricmc:fabric-loader:${loader_version}"
+    modImplementation "net.fabricmc.fabric-api:fabric-api:${fabric_api_version}"
+    // SDMAL вкладывается в JAR мода (jar-in-jar): отдельно ставить её не нужно. Если рядом стоит
+    // более новая отдельная SDMAL, лоадер возьмёт её.
+    modImplementation "com.github.DeusSixik.SDM-Advanced-Library:sdmal-fabric-${mc}:${sdmal_version}"
+    include "com.github.DeusSixik.SDM-Advanced-Library:sdmal-fabric-${mc}:${sdmal_version}"
+    modImplementation("com.github.DeusSixik.UniGui:unigui-fabric-${mc}:v${unigui_version}") { transitive = false }
 
-    modImplementation "net.fabricmc.fabric-api:fabric-api:$rootProject.fabric_api_version"
+    def common = rootProject.project(":common:${mc}")
+    if ('kubejs' in integrations) {
+        modCompileOnly("dev.latvian.mods:kubejs-fabric:${common.kjs_version}") { transitive = false }
+        modCompileOnly("dev.latvian.mods:rhino-fabric:${common.rhino_version}") { transitive = false }
+    }
+    if (('kubejs' in integrations || 'ftbquests' in integrations) && common.hasProperty('integration_architectury_version')) {
+        modCompileOnly("dev.architectury:architectury-fabric:${common.integration_architectury_version}") { transitive = false }
+    }
+    if ('ftbquests' in integrations && common.hasProperty('json5_version')) compileOnly "de.marhali:json5-java:${common.json5_version}"
+    if ('crafttweaker' in integrations) modCompileOnly("com.blamejared.crafttweaker:${common.crafttweaker_artifact}:${common.crafttweaker_version}") { transitive = false }
+    if ('ftbquests' in integrations) {
+        modCompileOnly("dev.ftb.mods:ftb-quests-fabric:${common.ftbquests_version}") { transitive = false }
+        modCompileOnly("dev.ftb.mods:ftb-library-fabric:${common.ftblibrary_version}") { transitive = false }
+    }
 
-    modImplementation "dev.architectury:architectury-fabric:$rootProject.architectury_api_version"
-
-    common(project(path: ':common', configuration: 'namedElements')) { transitive false }
-    shadowBundle project(path: ':common', configuration: 'transformProductionFabric')
-
-    modImplementation("dev.latvian.mods:kubejs-fabric:${kjs_version}")
-    modImplementation('com.blamejared.crafttweaker:CraftTweaker-fabric-1.20.1:14.0.60')
-
-    minecraftClientRuntimeLibraries("com.github.ben-manes.caffeine:caffeine:3.2.3")
-    minecraftClientRuntimeLibraries("org.mongodb:mongodb-driver-sync:5.6.5")
-    minecraftClientRuntimeLibraries("org.yaml:snakeyaml:2.2")
-    minecraftClientRuntimeLibraries("com.github.DeusSixik:YamlConfig:1.2.0")
-
-    minecraftServerRuntimeLibraries("com.github.ben-manes.caffeine:caffeine:3.2.3")
-    minecraftServerRuntimeLibraries("org.mongodb:mongodb-driver-sync:5.6.5")
-    minecraftServerRuntimeLibraries("org.yaml:snakeyaml:2.2")
-    minecraftServerRuntimeLibraries("com.github.DeusSixik:YamlConfig:1.2.0")
-
-    include("com.github.ben-manes.caffeine:caffeine:3.2.3")
-    include("org.mongodb:mongodb-driver-sync:5.6.5")
-    include("org.yaml:snakeyaml:2.2")
-    include("com.github.DeusSixik:YamlConfig:1.2.0")
-
-    modImplementation("com.github.DeusSixik.UniGui:unigui-fabric-${minecraft_version}:${unigui_version}")
-}
-
-processResources {
-    inputs.property 'version', project.version
-
-    filesMatching('fabric.mod.json') {
-        expand version: project.version
+    ["com.github.ben-manes.caffeine:caffeine:${caffeine_version}",
+     "org.mongodb:mongodb-driver-sync:${mongodb_version}",
+     "org.yaml:snakeyaml:${snakeyaml_version}",
+     "com.github.DeusSixik:YamlConfig:${yamlconfig_version}"].each {
+        implementation it
+        include it
     }
 }
-
-shadowJar {
-    configurations = [project.configurations.shadowBundle]
-    archiveClassifier = 'dev-shadow'
+if (stonecutter.eval(mc, '<26.1')) {
+    dependencies { mappings loom.officialMojangMappings() }
 }
-
-remapJar {
-    input.set shadowJar.archiveFile
+loom {
+    mods {
+        "${mod_id}" { sourceSet sourceSets.main }
+        sdmshop2_gametest { sourceSet sourceSets.gametest }
+    }
+    runs {
+        configureEach { runDir(name == 'gametest' ? "run/gametest-${project.name}" : "run/${project.name}") }
+        // runGametest: выделенный сервер прогоняет игровые тесты, пишет JUnit-отчёт и завершается.
+        gametest {
+            server()
+            name 'Game Test Server'
+            source sourceSets.gametest
+            vmArg '-Dfabric-api.gametest'
+            vmArg "-Dfabric-api.gametest.report-file=${layout.buildDirectory.file('gametest/report.xml').get().asFile}"
+        }
+    }
 }
+registerGameTest('runGametest', "run/gametest-${project.name}")
+registerCollect(loomx.modJar.flatMap { it.archiveFile })

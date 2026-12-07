@@ -7,6 +7,8 @@ public final class ClientCacheKeys {
     public static final String EDITOR_HISTORY = "editor_history";
     public static final String EDIT_SESSION = "edit_session";
     public static final String OFFER_PRESETS = "offer_presets";
+    /** Множитель масштаба окна магазина поверх GUI Scale Minecraft (см. {@code ShopUiScale}). */
+    public static final String SHOP_UI_SCALE = "shop_ui_scale";
 
     private ClientCacheKeys() {
     }

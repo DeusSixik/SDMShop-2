@@ -1,14 +1,17 @@
 package dev.sixik.sdmshop2.libs.shop.base;
 
-import dev.architectury.platform.Platform;
+import dev.sixik.sdmshop2.utils.Ids;
+import dev.sixik.sdmshop2.libs.platform.loader.PlatformHooks;
 import dev.sixik.sdmshop2.SDMShop2;
 import dev.sixik.sdmshop2.libs.platform.SDMPlatform;
 import dev.sixik.sdmshop2.libs.platform.ServerOperation;
-import dev.sixik.sdmshop2.libs.platform.utils.repository.RepositoryStorage;
-import dev.sixik.sdmshop2.libs.platform.utils.repositoryManager.RepoDefinition;
-import dev.sixik.sdmshop2.libs.platform.utils.repositoryManager.RepositoryManager;
+import dev.sixik.sdmshop2.libs.platform.utils.repository.AsyncRepositoryStorage;
+import dev.sixik.sdmshop2.libs.platform.utils.repository.JsonObjectCodec;
+import dev.sixik.sdmshop2.libs.platform.utils.repository.ModRepositories;
+import dev.sixik.sdmal.api.repository.RepositoryManager;
 import dev.sixik.sdmshop2.libs.shop.events.ShopServerEvents;
 import dev.sixik.sdmshop2.libs.shop.generator.DefaultShopGenerator;
+import dev.sixik.sdmshop2.libs.shop.scripting.api.ShopScripts;
 import dev.sixik.sdmshop2.libs.shop.scripting.events.ShopScriptEvents;
 import it.unimi.dsi.fastutil.objects.Object2ObjectOpenHashMap;
 import lombok.Getter;
@@ -40,7 +43,7 @@ public final class ShopTable {
     public static volatile ShopTable Instance;
 
     private final ExecutorService ioExecutor;
-    private RepositoryStorage<ResourceLocation, ShopInstance> shopsRepository;
+    private AsyncRepositoryStorage<ResourceLocation, ShopInstance> shopsRepository;
 
     /**
      * Путь к директории магазинов в папке сохранения мира.
@@ -75,17 +78,16 @@ public final class ShopTable {
         this.ioExecutor = Executors.newSingleThreadExecutor();
         this.server = server;
         this.shopDirWorld = SDMPlatform.resolveSdmDir(server.getWorldPath(LevelResource.ROOT), "shop");
-        this.shopDirConfig = SDMPlatform.resolveSdmDir(Platform.getConfigFolder(), "shop");
-        this.shopsDir = SDMPlatform.resolveSdmDir(Platform.getConfigFolder(), "shop/shops");
+        this.shopDirConfig = SDMPlatform.resolveSdmDir(PlatformHooks.get().configDir(), "shop");
+        this.shopsDir = SDMPlatform.resolveSdmDir(PlatformHooks.get().configDir(), "shop/shops");
         this.manager = manager;
-        this.manager.init();
 
-        shopsRepository = new RepositoryStorage<>(manager.createRepository(
+        shopsRepository = new AsyncRepositoryStorage<>(ModRepositories.open(manager, 
             shopsDir,
             SDMShop2.getConfig().mongodb.shopsCollection,
-            new RepoDefinition<>(
+            JsonObjectCodec.definition(
                     ResourceLocation::toString,
-                    ResourceLocation::new,
+                    Ids::parse,
                     ShopInstance::getId,
                     shop -> shop.serialize().getAsJsonObject(),
                     json -> {
@@ -220,6 +222,7 @@ public final class ShopTable {
             shopsRepository.loadAll();
 
             ShopScriptEvents.SCRIPT_SHOP_LOAD_EVENT.invoker().invoke(server, this);
+            ShopScripts.fireShopLoaded(server, this);
             ShopServerEvents.SHOP_LOAD_EVENT.invoker().invoke(server, this);
             DefaultShopGenerator.registerDefaultIfEmpty(this);
 

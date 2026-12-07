@@ -1,0 +1,16 @@
+modLoader = "javafml"
+loaderVersion = "${loader_version_range}"
+license = "${mod_license}"
+
+# Игровые тесты SDMShop2: мод есть только в запуске gameTestServer и не попадает в JAR.
+[[mods]]
+modId = "sdmshop2_gametest"
+version = "${mod_version}"
+displayName = "SDMShop2 Game Tests"
+
+[[dependencies.sdmshop2_gametest]]
+modId = "${mod_id}"
+type = "required"
+versionRange = "*"
+ordering = "AFTER"
+side = "BOTH"

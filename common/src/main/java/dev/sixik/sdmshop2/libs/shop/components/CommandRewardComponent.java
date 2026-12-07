@@ -1,5 +1,7 @@
 package dev.sixik.sdmshop2.libs.shop.components;
 
+import dev.sixik.sdmshop2.utils.McCompat;
+
 import dev.sixik.sdmshop2.libs.sdmeconomy.icons.CurrencyIcon;
 import dev.sixik.sdmshop2.libs.sdmeconomy.icons.IconType;
 import dev.sixik.sdmshop2.libs.shop.client.ui.widgets.ShopRenderWidgets;
@@ -12,8 +14,6 @@ import dev.sixik.unigui.api.widget.Widget;
 
 import lombok.Getter;
 
-import net.fabricmc.api.EnvType;
-import net.fabricmc.api.Environment;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerPlayer;
@@ -48,11 +48,11 @@ public class CommandRewardComponent extends RewardComponent {
     @Override
     public void reward(ServerPlayer player, int amount) {
         CommandSourceStack source =
-                player.createCommandSourceStack().withPermission(2).withSuppressedOutput();
+                McCompat.withPermission(player.createCommandSourceStack(), 2).withSuppressedOutput();
 
         String format = formatCommand(command, player);
         for (int i = 0; i < amount; i++) {
-            player.getServer().getCommands().performPrefixedCommand(source, format);
+            McCompat.server(player).getCommands().performPrefixedCommand(source, format);
         }
     }
 
@@ -67,7 +67,6 @@ public class CommandRewardComponent extends RewardComponent {
      * @return a fresh label with the configured display name, or the default name when blank.
      */
     @Override
-    @Environment(EnvType.CLIENT)
     public Widget createRender() {
         return ShopRenderWidgets.text(
                 displayName != null && !displayName.isBlank() ? displayName : EMPTY);

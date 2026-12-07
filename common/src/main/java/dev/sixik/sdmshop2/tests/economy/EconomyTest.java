@@ -3,10 +3,7 @@ package dev.sixik.sdmshop2.tests.economy;
 import com.google.gson.Gson;
 import com.google.gson.GsonBuilder;
 import com.google.gson.JsonElement;
-import dev.architectury.event.EventResult;
-import dev.architectury.event.events.common.PlayerEvent;
 import dev.sixik.sdmshop2.SDMShop2;
-import dev.sixik.sdmshop2.libs.platform.utils.network.async.AsyncBridge;
 import dev.sixik.sdmshop2.libs.sdmeconomy.BankAccount;
 import dev.sixik.sdmshop2.libs.sdmeconomy.DynamicStoredCurrency;
 import dev.sixik.sdmshop2.libs.sdmeconomy.SDMEconomyPlatform;
@@ -24,14 +21,11 @@ import dev.sixik.sdmshop2.libs.shop.components.promo.conditions.PromoTimeCompone
 import dev.sixik.sdmshop2.libs.shop.components.promo.effects.DiscountComponent;
 import dev.sixik.sdmshop2.libs.shop.generator.DefaultShopGenerator;
 import dev.sixik.sdmshop2.libs.shop.network.ShopNetworkManager;
-import dev.sixik.sdmshop2.libs.shop.network.async.AsyncServerTasks;
 import dev.sixik.sdmshop2.libs.shop.processors.ShopTransactionProcessor;
 import dev.sixik.sdmshop2.libs.shop.scripting.ScriptConditionComponent;
 import dev.sixik.sdmshop2.libs.shop.scripting.ScriptRewardComponent;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.world.entity.item.ItemEntity;
-import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.Items;
 
 import java.io.File;
@@ -44,32 +38,13 @@ import java.util.UUID;
 
 public class EconomyTest {
 
-    public static void init() {
-
-        PlayerEvent.DROP_ITEM.register((EconomyTest::drop));
-    }
-
-    private static EventResult drop(Player player, ItemEntity itemEntity) {
-        if(!(player instanceof ServerPlayer))
-            return EventResult.interruptDefault();
-
-        ShopInstance shop = ShopTable.Instance.getShop(DefaultShopGenerator.ID);
-        if(shop == null) {
-//            DefaultShopGenerator.registerDefault();
-            shop = ShopTable.Instance.getShop(DefaultShopGenerator.ID);
-        }
-
-        ShopNetworkManager.sendShopDataAndOpen(shop, (ServerPlayer) player);
-        return EventResult.interruptDefault();
-    }
-
     public static void commandTest(ServerPlayer player) {
 
         try {
             ResourceLocation debug = ResourceLocation.tryBuild("sdm", "debug");
 
             DynamicStoredCurrency cur = new DynamicStoredCurrency(debug);
-            BankAccount account = SDMEconomyService.getInstance().getAccount(player.getGameProfile().getId());
+            BankAccount account = SDMEconomyService.getInstance().getAccount(player.getUUID());
 
             if (!account.hasMoney(cur))
                 account.setBalance(cur, BigDecimal.valueOf(300));
@@ -127,10 +102,7 @@ public class EconomyTest {
 
 
 
-        AsyncBridge.askPlayer(SDMEconomyPlatform.server.getPlayerList().getPlayers().get(0), AsyncServerTasks.SEND_SHOP_DATA, buf ->{
-            manager.serializeNetwork(buf);
-            return buf;
-        });
+        ShopNetworkManager.sendShopData(manager, SDMEconomyPlatform.server.getPlayerList().getPlayers().get(0));
     }
 
     public static void save(ShopInstance manager) {

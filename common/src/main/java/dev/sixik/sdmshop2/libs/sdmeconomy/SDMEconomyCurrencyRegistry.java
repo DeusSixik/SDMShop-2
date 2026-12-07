@@ -1,12 +1,18 @@
 package dev.sixik.sdmshop2.libs.sdmeconomy;
 
+import dev.sixik.sdmshop2.utils.NbtExtern;
+
 import com.google.gson.Gson;
 import com.google.gson.GsonBuilder;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
-import dev.sixik.sdmshop2.libs.platform.utils.repository.Repository;
-import dev.sixik.sdmshop2.libs.platform.utils.repositoryManager.RepoDefinition;
-import dev.sixik.sdmshop2.libs.platform.utils.repositoryManager.RepositoryManager;
+import dev.sixik.sdmal.api.repository.ChangeAwareRepository;
+import dev.sixik.sdmal.api.repository.Repository;
+import dev.sixik.sdmal.api.repository.RepositoryChange;
+import dev.sixik.sdmal.api.repository.RepositoryManager;
+import dev.sixik.sdmal.api.repository.RepositorySubscription;
+import dev.sixik.sdmshop2.libs.platform.utils.repository.JsonObjectCodec;
+import dev.sixik.sdmshop2.libs.platform.utils.repository.ModRepositories;
 import dev.sixik.sdmshop2.libs.sdmeconomy.custom_currency.SimpleTextCurrency;
 import it.unimi.dsi.fastutil.objects.Object2ObjectOpenHashMap;
 import net.minecraft.nbt.CompoundTag;
@@ -19,10 +25,13 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 import java.io.*;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.StandardCopyOption;
 import java.util.ArrayList;
 import java.util.Collection;
+import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.concurrent.ConcurrentHashMap;
@@ -49,8 +58,18 @@ public class SDMEconomyCurrencyRegistry {
     private static final Map<ResourceLocation, IStoredCurrency> STORED_CURRENCIES = new ConcurrentHashMap<>();
     private static final Map<ResourceLocation, IStoredCurrency> CUSTOM_STORED_CURRENCIES = new ConcurrentHashMap<>();
 
+    /**
+     * Хранилище пользовательских валют (JSON-папка или MongoDB). Хранит оба вида:
+     * внешние валюты ({@link IExternalCurrency}) и текстовые ({@link SimpleTextCurrency}),
+     * чтобы при MongoDB все сервера сети видели одинаковый набор валют.
+     */
     @Nullable
-    private static volatile Repository<ResourceLocation, IExternalCurrency> repository;
+    private static volatile Repository<ResourceLocation, ICurrency> repository;
+    private static volatile boolean repositoryFileBacked;
+    @Nullable
+    private static volatile RepositorySubscription repositorySubscription;
+
+    private static final String MIGRATED_SUFFIX = ".migrated";
 
     public static void registerType(ResourceLocation id, ICurrencyType<?> type) {
         Objects.requireNonNull(id, "id");
@@ -68,30 +87,39 @@ public class SDMEconomyCurrencyRegistry {
 
     public static void initRepository(RepositoryManager manager) {
         Objects.requireNonNull(manager, "manager");
-        manager.init();
+        shutdownRepository();
 
-        repository = manager.createRepository(
+        Repository<ResourceLocation, ICurrency> repo = ModRepositories.open(
+                manager,
                 SDMEconomyPlatform.getCurrenciesDir(),
                 currenciesCollectionName(),
-                new RepoDefinition<>(
+                JsonObjectCodec.definition(
                         SDMEconomyCurrencyRegistry::currencyStorageKey,
                         SDMEconomyCurrencyRegistry::currencyStorageId,
-                        IExternalCurrency::getId,
-                        SDMEconomyCurrencyRegistry::serializeStoredCurrency,
-                        SDMEconomyCurrencyRegistry::deserializeStoredCurrency
+                        ICurrency::getId,
+                        SDMEconomyCurrencyRegistry::serializeRepositoryCurrency,
+                        SDMEconomyCurrencyRegistry::deserializeRepositoryCurrency
                 )
         );
+        // JSON-репозиторий пишет в ту же папку, что и старые файлы валют: их не нужно переносить.
+        repository = repo;
+        repositoryFileBacked = ModRepositories.isFileBacked(repo);
 
-        repository.setSyncCallbacks(
-                SDMEconomyCurrencyRegistry::reloadRemoteCurrency,
-                SDMEconomyCurrencyRegistry::deleteRemoteCurrency
-        );
+        if (repo instanceof ChangeAwareRepository<ResourceLocation, ICurrency> changeAware) {
+            repositorySubscription = changeAware.subscribe(SDMEconomyCurrencyRegistry::onRemoteCurrencyChange);
+        }
 
         reload();
     }
 
     public static void shutdownRepository() {
+        RepositorySubscription subscription = repositorySubscription;
+        repositorySubscription = null;
+        if (subscription != null) {
+            subscription.close();
+        }
         repository = null;
+        repositoryFileBacked = false;
     }
 
     @SuppressWarnings("unchecked")
@@ -106,13 +134,27 @@ public class SDMEconomyCurrencyRegistry {
         }
 
         try {
-            Repository<ResourceLocation, IExternalCurrency> repo = repository;
+            // Не сохраняем то, что потом не сможем загрузить (например, валюту-предмет с пустым предметом):
+            // иначе после перезапуска валюта молча пропадёт.
+            if (type.deserialize(id, type.serialize(currency)) == null) {
+                throw new IllegalArgumentException("Currency type returned null while validating " + id);
+            }
+        } catch (Exception e) {
+            LOGGER.error("Cannot save currency {}: it does not survive a serialization round-trip", id, e);
+            return false;
+        }
+
+        try {
+            // Запись с тем же ID (файл или документ MongoDB) перезаписывается целиком,
+            // поэтому смена вида валюты (текст -> предмет) не оставляет старых данных.
+            Repository<ResourceLocation, ICurrency> repo = repository;
             if (repo != null) {
-                repo.save(id, currency);
+                repo.upsert(id, currency);
             } else {
                 saveCurrencyToFile(currency, type);
             }
 
+            CUSTOM_STORED_CURRENCIES.remove(id);
             CURRENCIES.put(id, currency);
             SDMEconomyPlatform.broadcastCurrencies();
             LOGGER.info("Registered new currency with id: '{}'", id);
@@ -129,7 +171,15 @@ public class SDMEconomyCurrencyRegistry {
         SimpleTextCurrency textCurrency = toSimpleTextCurrency(currency);
 
         try {
-            saveStoredCurrencyToFile(textCurrency);
+            // Текстовые валюты хранятся там же, где внешние: при MongoDB они общие для всех серверов.
+            Repository<ResourceLocation, ICurrency> repo = repository;
+            if (repo != null) {
+                repo.upsert(id, textCurrency);
+            } else {
+                saveStoredCurrencyToFile(textCurrency);
+            }
+
+            CURRENCIES.remove(id);
             CUSTOM_STORED_CURRENCIES.put(id, textCurrency);
             SDMEconomyPlatform.broadcastCurrencies();
             LOGGER.info("Registered stored currency with id: '{}'", id);
@@ -140,17 +190,30 @@ public class SDMEconomyCurrencyRegistry {
         }
     }
 
+    /**
+     * Удаляет пользовательскую валюту (внешнюю или текстовую) с диска/из репозитория и из реестра.
+     *
+     * <p>Встроенные валюты из {@link #registerStoredCurrency(IStoredCurrency)} (например {@code sdm:coin})
+     * удалить нельзя, но можно удалить пользовательскую валюту с тем же ID, которая их перекрывает.</p>
+     *
+     * @return {@code true}, если что-то было удалено
+     */
     public static boolean deleteCurrency(ResourceLocation id) {
-        if (id == null || ResourceLocation.tryBuild("sdm", "coin").equals(id)) {
+        if (id == null) {
+            return false;
+        }
+
+        if (STORED_CURRENCIES.containsKey(id) && !CURRENCIES.containsKey(id) && !CUSTOM_STORED_CURRENCIES.containsKey(id)) {
             return false;
         }
 
         try {
-            Repository<ResourceLocation, IExternalCurrency> repo = repository;
+            Repository<ResourceLocation, ICurrency> repo = repository;
             if (repo != null) {
                 repo.delete(id);
             }
 
+            // Для MongoDB заодно убираем возможный устаревший локальный файл.
             deleteCurrencyFile(id);
             boolean removed = CURRENCIES.remove(id) != null;
             removed |= CUSTOM_STORED_CURRENCIES.remove(id) != null;
@@ -163,28 +226,38 @@ public class SDMEconomyCurrencyRegistry {
         }
     }
 
+    /**
+     * Ищет внешнюю валюту по строковому ID.
+     *
+     * @param id ID валюты; без пространства имён используется {@code sdm}, не {@code null}
+     * @return валюта или {@code null}, если ID некорректен либо отсутствует в реестре
+     * @throws NullPointerException если {@code id} равен {@code null}
+     */
     @Nullable
     public static IExternalCurrency getCurrency(String id) {
-        return getCurrency(
-                id.contains(":")
-                        ? ResourceLocation.tryParse(id)
-                        : ResourceLocation.tryBuild("sdm", id)
-        );
+        Objects.requireNonNull(id, "id");
+        ResourceLocation currencyId = id.contains(":")
+                ? ResourceLocation.tryParse(id)
+                : ResourceLocation.tryBuild("sdm", id);
+        return currencyId == null ? null : getCurrency(currencyId);
     }
 
     @Nullable
-    public static IExternalCurrency getCurrency(ResourceLocation id) {
-        return CURRENCIES.get(id);
+    public static IExternalCurrency getCurrency(@Nullable ResourceLocation id) {
+        return id == null ? null : CURRENCIES.get(id);
     }
 
     @Nullable
-    public static IStoredCurrency getStoredCurrency(ResourceLocation id) {
+    public static IStoredCurrency getStoredCurrency(@Nullable ResourceLocation id) {
+        if (id == null) {
+            return null;
+        }
         IStoredCurrency custom = CUSTOM_STORED_CURRENCIES.get(id);
         return custom == null ? STORED_CURRENCIES.get(id) : custom;
     }
 
     @Nullable
-    public static ICurrency getAnyCurrency(ResourceLocation id) {
+    public static ICurrency getAnyCurrency(@Nullable ResourceLocation id) {
         IExternalCurrency external = getCurrency(id);
         if (external != null) {
             return external;
@@ -220,50 +293,109 @@ public class SDMEconomyCurrencyRegistry {
     }
 
     public static void reload() {
-        Repository<ResourceLocation, IExternalCurrency> repo = repository;
+        Repository<ResourceLocation, ICurrency> repo = repository;
         CURRENCIES.clear();
         CUSTOM_STORED_CURRENCIES.clear();
 
         if (repo != null) {
-            CURRENCIES.putAll(repo.loadAll());
-            migrateLegacyCurrencyFiles(repo);
+            repo.findAll().values().forEach(SDMEconomyCurrencyRegistry::putLoaded);
+            migrateCurrencyFiles(repo);
         } else {
-            CURRENCIES.putAll(loadCurrencyFiles(SDMEconomyPlatform.getCurrenciesDir(), false));
+            readCurrencyFiles(SDMEconomyPlatform.getCurrenciesDir(), false)
+                    .forEach(file -> putLoaded(file.currency()));
         }
     }
 
     public static void reload(Path configDir) {
         CURRENCIES.clear();
         CUSTOM_STORED_CURRENCIES.clear();
-        CURRENCIES.putAll(loadCurrencyFiles(configDir, false));
+        readCurrencyFiles(configDir, false).forEach(file -> putLoaded(file.currency()));
     }
 
-    private static void reloadRemoteCurrency(ResourceLocation id) {
-        Repository<ResourceLocation, IExternalCurrency> repo = repository;
-        if (repo == null) return;
+    /**
+     * Кладёт валюту в нужную карту и убирает её из другой: один ID — один вид валюты.
+     */
+    private static void putLoaded(@Nullable ICurrency currency) {
+        if (currency == null || currency.getId() == null) {
+            return;
+        }
 
-        IExternalCurrency currency = repo.load(id);
+        ResourceLocation id = currency.getId();
+        if (currency instanceof IExternalCurrency external) {
+            CUSTOM_STORED_CURRENCIES.remove(id);
+            CURRENCIES.put(id, external);
+        } else if (currency instanceof IStoredCurrency stored) {
+            CURRENCIES.remove(id);
+            CUSTOM_STORED_CURRENCIES.put(id, stored);
+        }
+    }
+
+    private static void onRemoteCurrencyChange(RepositoryChange<ResourceLocation> change) {
+        if (change.kind() == RepositoryChange.Kind.DELETE) {
+            deleteRemoteCurrency(change.key());
+        } else {
+            reloadRemoteCurrency(change.key());
+        }
+    }
+
+    /**
+     * Вызывается при изменении валюты другим сервером (MongoDB change stream).
+     */
+    private static void reloadRemoteCurrency(ResourceLocation id) {
+        Repository<ResourceLocation, ICurrency> repo = repository;
+        if (repo == null || id == null) return;
+
+        ICurrency currency = repo.find(id).orElse(null);
         if (currency == null) {
             CURRENCIES.remove(id);
+            CUSTOM_STORED_CURRENCIES.remove(id);
         } else {
-            CURRENCIES.put(id, currency);
+            putLoaded(currency);
         }
 
         SDMEconomyPlatform.broadcastCurrencies();
     }
 
     private static void deleteRemoteCurrency(ResourceLocation id) {
+        if (id == null) return;
         CURRENCIES.remove(id);
+        CUSTOM_STORED_CURRENCIES.remove(id);
         SDMEconomyPlatform.broadcastCurrencies();
     }
 
-    private static void migrateLegacyCurrencyFiles(Repository<ResourceLocation, IExternalCurrency> repo) {
-        Map<ResourceLocation, IExternalCurrency> legacy = loadCurrencyFiles(SDMEconomyPlatform.getCurrenciesDir(), true);
-        legacy.forEach((id, currency) -> {
-            if (CURRENCIES.putIfAbsent(id, currency) == null) {
-                repo.save(id, currency);
+    /**
+     * Переносит валюты из файлов папки {@code currencies} в репозиторий.
+     *
+     * <ul>
+     *     <li>JSON-репозиторий работает с той же папкой, поэтому переносятся только legacy-файлы без поля
+     *     {@code id} (они перезаписываются уже с ID).</li>
+     *     <li>Для MongoDB (и других внешних хранилищ) переносятся все файлы, которых ещё нет в базе.
+     *     После переноса файл переименовывается в {@code *.json.migrated}: база становится единственным
+     *     источником, и удалённая на другом сервере валюта не "воскреснет" из локального файла.</li>
+     * </ul>
+     */
+    private static void migrateCurrencyFiles(Repository<ResourceLocation, ICurrency> repo) {
+        Path dir = SDMEconomyPlatform.getCurrenciesDir();
+        boolean fileBacked = repositoryFileBacked;
+
+        for (FileCurrency file : readCurrencyFiles(dir, fileBacked)) {
+            ResourceLocation id = file.currency().getId();
+            boolean known = CURRENCIES.containsKey(id) || CUSTOM_STORED_CURRENCIES.containsKey(id);
+            try {
+                if (!known) {
+                    repo.upsert(id, file.currency());
+                    putLoaded(file.currency());
+                    LOGGER.info("Migrated currency '{}' from file {} to repository", id, file.path());
+                }
+
+                if (!fileBacked) {
+                    Files.move(file.path(), file.path().resolveSibling(file.path().getFileName() + MIGRATED_SUFFIX),
+                            StandardCopyOption.REPLACE_EXISTING);
+                }
+            } catch (Exception e) {
+                LOGGER.error("Failed to migrate currency '{}' from file {}", id, file.path(), e);
             }
-        });
+        }
     }
 
     private static String currenciesCollectionName() {
@@ -286,8 +418,10 @@ public class SDMEconomyCurrencyRegistry {
         return ResourceLocation.tryBuild("sdm", id);
     }
 
-    private static Map<ResourceLocation, IExternalCurrency> loadCurrencyFiles(Path configDir, boolean legacyOnly) {
-        Map<ResourceLocation, IExternalCurrency> out = new Object2ObjectOpenHashMap<>();
+    private record FileCurrency(Path path, ICurrency currency) { }
+
+    private static List<FileCurrency> readCurrencyFiles(Path configDir, boolean legacyOnly) {
+        List<FileCurrency> out = new ArrayList<>();
 
         if(!Files.exists(configDir)) {
             LOGGER.error("Can't reload currencies because, currencies folder not exists!");
@@ -298,7 +432,13 @@ public class SDMEconomyCurrencyRegistry {
             files
                     .filter(Files::isRegularFile)
                     .filter(path -> FilenameUtils.getExtension(path.getFileName().toString()).equals("json"))
-                    .forEach(path -> loadCurrencyFile(configDir, path.toFile(), legacyOnly, out));
+                    .sorted()
+                    .forEach(path -> {
+                        ICurrency currency = readCurrencyFile(configDir, path, legacyOnly);
+                        if (currency != null) {
+                            out.add(new FileCurrency(path, currency));
+                        }
+                    });
         } catch (IOException e) {
             LOGGER.error("Can't reload currencies from {}", configDir, e);
         }
@@ -306,29 +446,24 @@ public class SDMEconomyCurrencyRegistry {
         return out;
     }
 
-    private static void loadCurrencyFile(Path root, File file, boolean legacyOnly, Map<ResourceLocation, IExternalCurrency> out) {
-        try (BufferedReader reader = new BufferedReader(new FileReader(file))) {
+    @Nullable
+    private static ICurrency readCurrencyFile(Path root, Path file, boolean legacyOnly) {
+        try (BufferedReader reader = Files.newBufferedReader(file, StandardCharsets.UTF_8)) {
             final JsonObject json = JsonParser.parseReader(reader).getAsJsonObject();
             if (legacyOnly && json.has(ID_FIELD)) {
-                return;
+                return null;
             }
 
-            if (isTextCurrencyJson(json)) {
-                IStoredCurrency currency = deserializeTextCurrency(root, file.toPath(), json);
-                if (currency != null) {
-                    CUSTOM_STORED_CURRENCIES.put(currency.getId(), currency);
-                    LOGGER.info("Loaded stored currency: {}", currency.getId());
-                }
-                return;
-            }
-
-            IExternalCurrency currency = deserializeCurrency(root, file.toPath(), json);
+            ICurrency currency = isTextCurrencyJson(json)
+                    ? deserializeTextCurrency(root, file, json)
+                    : deserializeCurrency(root, file, json);
             if (currency != null) {
-                out.put(currency.getId(), currency);
                 LOGGER.info("Loaded currency: {}", currency.getId());
             }
+            return currency;
         } catch (Exception e) {
-            LOGGER.error("Error loading currency from file '{}'", file.getName(), e);
+            LOGGER.error("Error loading currency from file '{}'", file.getFileName(), e);
+            return null;
         }
     }
 
@@ -372,9 +507,9 @@ public class SDMEconomyCurrencyRegistry {
         for (Tag nbtCurrency : nbtCurrencies) {
             CompoundTag data = (CompoundTag) nbtCurrency;
 
-            ResourceLocation id = ResourceLocation.tryParse(data.getString("key"));
+            ResourceLocation id = ResourceLocation.tryParse(NbtExtern.getString(data, "key"));
             if (id == null) {
-                LOGGER.error("Invalid currency id in network data: {}", data.getString("key"));
+                LOGGER.error("Invalid currency id in network data: {}", NbtExtern.getString(data, "key"));
                 continue;
             }
 
@@ -387,8 +522,15 @@ public class SDMEconomyCurrencyRegistry {
                 continue;
             }
 
-            IExternalCurrency obj = deserializeNbtUnchecked(type, id, data.get("data"));
-            out.put(id, obj);
+            // Одна битая валюта не должна ломать синхронизацию всех остальных.
+            try {
+                IExternalCurrency obj = deserializeNbtUnchecked(type, id, data.get("data"));
+                if (obj != null) {
+                    out.put(id, obj);
+                }
+            } catch (Exception e) {
+                LOGGER.error("Failed to deserialize currency {} from network data", id, e);
+            }
         }
 
         return out;
@@ -406,13 +548,13 @@ public class SDMEconomyCurrencyRegistry {
                 continue;
             }
 
-            ResourceLocation id = ResourceLocation.tryParse(data.getString("key"));
+            ResourceLocation id = ResourceLocation.tryParse(NbtExtern.getString(data, "key"));
             if (id == null) {
-                LOGGER.error("Invalid stored currency id in network data: {}", data.getString("key"));
+                LOGGER.error("Invalid stored currency id in network data: {}", NbtExtern.getString(data, "key"));
                 continue;
             }
 
-            IStoredCurrency currency = deserializeTextCurrency(id, data.getCompound("data"));
+            IStoredCurrency currency = deserializeTextCurrency(id, NbtExtern.getCompound(data, "data"));
             if (currency != null) {
                 out.put(id, currency);
             }
@@ -421,8 +563,22 @@ public class SDMEconomyCurrencyRegistry {
         return out;
     }
 
+    private static JsonObject serializeRepositoryCurrency(ICurrency currency) {
+        if (currency instanceof IExternalCurrency external) {
+            return serializeExternalCurrency(external);
+        }
+
+        if (currency instanceof IStoredCurrency stored) {
+            JsonObject json = serializeTextCurrencyJson(stored);
+            json.addProperty(ID_FIELD, stored.getId().toString());
+            return json;
+        }
+
+        throw new IllegalStateException("Unsupported currency class " + currency.getClass().getName());
+    }
+
     @SuppressWarnings("unchecked")
-    private static <T extends IExternalCurrency> JsonObject serializeStoredCurrency(T currency) {
+    private static <T extends IExternalCurrency> JsonObject serializeExternalCurrency(T currency) {
         ICurrencyType<T> type = (ICurrencyType<T>) TYPES_BY_CLASS.get(currency.getClass());
         if (type == null) {
             throw new IllegalStateException("No ICurrencyType registered for class " + currency.getClass().getName());
@@ -434,13 +590,9 @@ public class SDMEconomyCurrencyRegistry {
     }
 
     @Nullable
-    private static IExternalCurrency deserializeStoredCurrency(JsonObject json) {
+    private static ICurrency deserializeRepositoryCurrency(JsonObject json) {
         if (isTextCurrencyJson(json)) {
-            IStoredCurrency currency = deserializeTextCurrency(null, null, json);
-            if (currency != null) {
-                CUSTOM_STORED_CURRENCIES.put(currency.getId(), currency);
-            }
-            return null;
+            return deserializeTextCurrency(null, null, json);
         }
         return deserializeCurrency(null, null, json);
     }
@@ -459,7 +611,7 @@ public class SDMEconomyCurrencyRegistry {
         }
 
         ResourceLocation typeId = ResourceLocation.tryParse(json.get(TYPE_FIELD).getAsString());
-        ICurrencyType<?> typeFactory = TYPES.get(typeId);
+        ICurrencyType<?> typeFactory = typeId == null ? null : TYPES.get(typeId);
         if (typeFactory == null) {
             LOGGER.error("Unknown currency type '{}' for currency '{}'", typeId, currencyId);
             return null;
@@ -488,7 +640,7 @@ public class SDMEconomyCurrencyRegistry {
             throw new IOException("Failed to create currency directory: " + parent);
         }
 
-        try (FileWriter writer = new FileWriter(file)) {
+        try (Writer writer = Files.newBufferedWriter(file.toPath(), StandardCharsets.UTF_8)) {
             GSON.toJson(json, writer);
         }
     }
@@ -504,7 +656,7 @@ public class SDMEconomyCurrencyRegistry {
             throw new IOException("Failed to create currency directory: " + parent);
         }
 
-        try (FileWriter writer = new FileWriter(file)) {
+        try (Writer writer = Files.newBufferedWriter(file.toPath(), StandardCharsets.UTF_8)) {
             GSON.toJson(json, writer);
         }
     }
@@ -555,7 +707,7 @@ public class SDMEconomyCurrencyRegistry {
             return false;
         }
 
-        return TEXT_TYPE_ID.equals(ResourceLocation.tryParse(data.getString(TYPE_FIELD)));
+        return TEXT_TYPE_ID.equals(ResourceLocation.tryParse(NbtExtern.getString(data, TYPE_FIELD)));
     }
 
     @Nullable
@@ -578,9 +730,9 @@ public class SDMEconomyCurrencyRegistry {
             return null;
         }
 
-        String displayName = tag == null || !tag.contains(DISPLAY_NAME_FIELD) ? id.toString() : tag.getString(DISPLAY_NAME_FIELD);
-        String iconText = tag == null || !tag.contains(ICON_TEXT_FIELD) ? "$" : tag.getString(ICON_TEXT_FIELD);
-        ResourceLocation iconTexture = tag != null && tag.contains("icon_texture") ? ResourceLocation.tryParse(tag.getString("icon_texture")) : null;
+        String displayName = tag == null || !tag.contains(DISPLAY_NAME_FIELD) ? id.toString() : NbtExtern.getString(tag, DISPLAY_NAME_FIELD);
+        String iconText = tag == null || !tag.contains(ICON_TEXT_FIELD) ? "$" : NbtExtern.getString(tag, ICON_TEXT_FIELD);
+        ResourceLocation iconTexture = tag != null && tag.contains("icon_texture") ? ResourceLocation.tryParse(NbtExtern.getString(tag, "icon_texture")) : null;
         return new SimpleTextCurrency(id, displayName, iconText, iconTexture);
     }
 
@@ -639,8 +791,8 @@ public class SDMEconomyCurrencyRegistry {
     @Nullable
     private static ICurrencyType<?> readNetworkCurrencyType(CompoundTag data) {
         if (data.contains(TYPE_FIELD)) {
-            ResourceLocation typeId = ResourceLocation.tryParse(data.getString(TYPE_FIELD));
-            ICurrencyType<?> type = TYPES.get(typeId);
+            ResourceLocation typeId = ResourceLocation.tryParse(NbtExtern.getString(data, TYPE_FIELD));
+            ICurrencyType<?> type = typeId == null ? null : TYPES.get(typeId);
             if (type == null) {
                 LOGGER.error("Unknown currency type: {}", typeId);
             }
@@ -649,14 +801,14 @@ public class SDMEconomyCurrencyRegistry {
 
         if (data.contains(LEGACY_OWNER_FIELD)) {
             try {
-                Class<?> clz = Class.forName(data.getString(LEGACY_OWNER_FIELD));
+                Class<?> clz = Class.forName(NbtExtern.getString(data, LEGACY_OWNER_FIELD));
                 ICurrencyType<?> type = TYPES_BY_CLASS.get(clz);
                 if (type == null) {
                     LOGGER.error("Unknown legacy currency owner type: {}", clz.getName());
                 }
                 return type;
             } catch (ClassNotFoundException e) {
-                LOGGER.error("Unknown legacy currency owner type: {}", data.getString(LEGACY_OWNER_FIELD));
+                LOGGER.error("Unknown legacy currency owner type: {}", NbtExtern.getString(data, LEGACY_OWNER_FIELD));
             }
         }
 

@@ -1,97 +1,74 @@
+// Forge 1.21.1+: ForgeGradle 7. Начиная с 1.20.5 Forge работает на mojmap, ремап зависимостей не нужен.
 plugins {
-    id 'com.github.johnrengelman.shadow'
+    id 'java-library'
+    id 'net.minecraftforge.gradle' version '7.0.40'
+    id 'net.minecraftforge.jarjar' version '0.2.3'
 }
+apply from: rootProject.file('build.gradle')
 
-loom {
-    forge {
-        mixinConfig "sdmshop2.mixins.json"
+def mc = stonecutter.current.version
+minecraft {
+    mavenizerOutput = layout.buildDirectory.dir('mavenizer/repo')
+    if (stonecutter.eval(mc, '<26.1')) { mappings channel: 'official', version: mc }
+    runs {
+        configureEach {
+            workingDir = layout.projectDirectory.dir('run')
+            args "--mixin.config=${mod_id}.mixins.json"
+            mods {
+                register(mod_id) { source sourceSets.main }
+            }
+        }
+        register('client')
+        register('server') { args '--nogui' }
+        // runGametestGameTestServer: прогоняет игровые тесты (мод sdmshop2_gametest) и завершается.
+        register('gameTestServer') {
+            workingDir = layout.projectDirectory.dir('run/gametest')
+            systemProperty 'forge.enabledGameTestNamespaces', 'sdmshop2_gametest'
+        }
     }
 }
-
-architectury {
-    platformSetupLoomIde()
-    forge()
-}
-
+// ForgeGradle 7 не передаёт Forge группировку папок мода: build/classes/java/<set> и build/resources/<set>
+// становятся двумя модулями с одним пакетом, и слой модулей не собирается (runServer тоже). Ресурсы
+// кладутся в папку классов — один source set = одна папка = один мод.
+sourceSets.configureEach { output.resourcesDir = java.destinationDirectory }
+// ForgeGradle создаёт запуски (runGametest*) для source set'ов с зависимостью на Minecraft:
+// gametest наследует её от main, поэтому получает runGametestGameTestServer со своим classpath.
 configurations {
-    common {
-        canBeResolved = true
-        canBeConsumed = false
-    }
-    compileClasspath.extendsFrom common
-    runtimeClasspath.extendsFrom common
-    developmentForge.extendsFrom common
-
-    // Files in this configuration will be bundled into your mod using the Shadow plugin.
-    // Don't use the `shadow` configuration from the plugin itself as it's meant for excluding files.
-    shadowBundle {
-        canBeResolved = true
-        canBeConsumed = false
-    }
+    gametestImplementation.extendsFrom implementation
+    gametestRuntimeOnly.extendsFrom runtimeOnly
 }
-
+// UniGui 1.7.1 (Forge 1.21.1) содержит внутри пакет org.jetbrains.annotations; отдельный jar аннотаций
+// в рантайме даёт два модуля с одним пакетом. В рантайме аннотации не нужны.
+configurations.matching { it.name.endsWith('untimeClasspath') }.configureEach {
+    exclude group: 'org.jetbrains', module: 'annotations'
+}
+// Библиотеки (caffeine, mongo, yaml) вкладываются в JAR через Forge JarJar.
+jarJar.register()
 repositories {
-    maven { url = "https://maven.theillusivec4.top/" } // Curios
-    maven { url = "https://maven.terraformersmc.com/releases/" } // Mod Menu, EMI
-    maven { // Create Forge and Registrate Forge
-        url = "https://maven.tterrag.com/"
-        content {
-            includeGroup("com.tterrag.registrate")
-            includeGroup("com.simibubi.create")
-        }
-    }
-    maven { url = "https://jitpack.io/" } // Mixin Extras, Fabric ASM
-    maven {
-        // saps.dev Maven (KubeJS and Rhino)
-        url = "https://maven.latvian.dev/releases"
-        content {
-            includeGroup "dev.latvian.mods"
-        }
-    }
+    minecraft.mavenizer(it)
+    maven fg.forgeMaven
+    maven fg.minecraftLibsMaven
 }
-
 dependencies {
-    forge "net.minecraftforge:forge:$rootProject.forge_version"
-
-    modImplementation "dev.architectury:architectury-forge:$rootProject.architectury_api_version"
-
-    common(project(path: ':common', configuration: 'namedElements')) { transitive false }
-    shadowBundle project(path: ':common', configuration: 'transformProductionForge')
-
-    modImplementation("dev.latvian.mods:kubejs-forge:${kjs_version}")
-
-    modImplementation('com.blamejared.crafttweaker:CraftTweaker-forge-1.20.1:14.0.60')
-
-    minecraftClientRuntimeLibraries("com.github.ben-manes.caffeine:caffeine:3.2.3")
-    minecraftClientRuntimeLibraries("org.mongodb:mongodb-driver-sync:5.6.5")
-    minecraftClientRuntimeLibraries("org.yaml:snakeyaml:2.2")
-    minecraftClientRuntimeLibraries("com.github.DeusSixik:YamlConfig:1.2.0")
-    minecraftServerRuntimeLibraries("com.github.ben-manes.caffeine:caffeine:3.2.3")
-    minecraftServerRuntimeLibraries("org.mongodb:mongodb-driver-sync:5.6.5")
-    minecraftServerRuntimeLibraries("org.yaml:snakeyaml:2.2")
-    minecraftServerRuntimeLibraries("com.github.DeusSixik:YamlConfig:1.2.0")
-
-    include("com.github.ben-manes.caffeine:caffeine:3.2.3")
-    include("org.mongodb:mongodb-driver-sync:5.6.5")
-    include("org.yaml:snakeyaml:2.2")
-    include("com.github.DeusSixik:YamlConfig:1.2.0")
-
-    modImplementation("com.github.DeusSixik.UniGui:unigui-forge-${minecraft_version}:${unigui_version}")
-}
-
-processResources {
-    inputs.property 'version', project.version
-
-    filesMatching('META-INF/mods.toml') {
-        expand version: project.version
+    implementation minecraft.dependency("forge-${mc}", "net.minecraftforge:forge:${mc}-${loader_version}")
+    if (stonecutter.eval(mc, '>=26.1')) {
+        annotationProcessor 'net.minecraftforge:eventbus-validator:7.0.6'
+    }
+    // SDMAL вкладывается в JAR мода (jar-in-jar): отдельно ставить её не нужно. Если рядом стоит
+    // более новая отдельная SDMAL, лоадер возьмёт её.
+    implementation "com.github.DeusSixik.SDM-Advanced-Library:sdmal-forge-${mc}:${sdmal_version}"
+    jarJar "com.github.DeusSixik.SDM-Advanced-Library:sdmal-forge-${mc}:${sdmal_version}"
+    implementation "com.github.DeusSixik.UniGui:unigui-forge-${mc}:v${unigui_version}"
+    ["com.github.ben-manes.caffeine:caffeine:${caffeine_version}",
+     "org.mongodb:mongodb-driver-sync:${mongodb_version}",
+     "org.yaml:snakeyaml:${snakeyaml_version}",
+     "com.github.DeusSixik:YamlConfig:${yamlconfig_version}"].each { String dep ->
+        implementation dep
+        jarJar dep
     }
 }
-
-shadowJar {
-    configurations = [project.configurations.shadowBundle]
-    archiveClassifier = 'dev-shadow'
+tasks.named('jar', Jar) {
+    manifest.attributes('MixinConfigs': "${mod_id}.mixins.json")
 }
-
-remapJar {
-    input.set shadowJar.archiveFile
-}
+registerGameTest('runGametestGameTestServer', 'run/gametest')
+registerCollect(tasks.named('jarJar').flatMap { it.archiveFile })

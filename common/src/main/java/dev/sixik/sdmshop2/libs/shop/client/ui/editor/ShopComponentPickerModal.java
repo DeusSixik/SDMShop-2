@@ -6,16 +6,11 @@ import dev.sixik.sdmshop2.libs.shop.SDMShopConstants;
 import dev.sixik.sdmshop2.libs.shop.base.ShopOffer;
 import dev.sixik.sdmshop2.libs.shop.client.cache.ShopClientCache;
 import dev.sixik.sdmshop2.libs.shop.client.ui.ShopScreenController;
-import dev.sixik.sdmshop2.libs.shop.client.ui.editor.unity.UnityIcons;
-import dev.sixik.sdmshop2.libs.shop.client.ui.theme.ShopEditorStyles;
 import dev.sixik.sdmshop2.libs.shop.client.ui.widgets.ShopItemWidget;
 import dev.sixik.sdmshop2.libs.shop.components.api.IComponentType;
 import dev.sixik.sdmshop2.libs.shop.components.api.ShopComponentRegistry;
-import dev.sixik.unigui.api.event.EventPhase;
-import dev.sixik.unigui.api.event.PointerEnteredEvent;
-import dev.sixik.unigui.api.event.PointerExitedEvent;
-import dev.sixik.unigui.api.event.PointerPressedEvent;
-import dev.sixik.unigui.api.event.PointerReleasedEvent;
+import dev.sixik.sdmshop2.utils.McCompat;
+import dev.sixik.unigui.api.event.*;
 import dev.sixik.unigui.api.input.PointerButton;
 import dev.sixik.unigui.api.layout.*;
 import dev.sixik.unigui.api.math.ColorView;
@@ -24,6 +19,7 @@ import dev.sixik.unigui.api.math.MutableRect;
 import dev.sixik.unigui.api.math.RectView;
 import dev.sixik.unigui.api.widget.Widget;
 import dev.sixik.unigui.api.widget.render.WidgetRender;
+import dev.sixik.unigui.editor.style.EditorStyles;
 import dev.sixik.unigui.widgets.containers.*;
 import dev.sixik.unigui.widgets.display.Label;
 import dev.sixik.unigui.widgets.feedback.OverlayHostAware;
@@ -31,7 +27,6 @@ import dev.sixik.unigui.widgets.feedback.OverlayLayer;
 import dev.sixik.unigui.widgets.interaction.Button;
 import dev.sixik.unigui.widgets.interaction.ComboBox;
 import dev.sixik.unigui.widgets.interaction.TextField;
-
 import net.minecraft.client.resources.language.I18n;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
@@ -52,18 +47,13 @@ public class ShopComponentPickerModal extends Box implements OverlayHostAware {
 
     private final ShopOffer targetOffer;
     private final VBox windowCard = new VBox();
-
+    private final List<CategoryFilter> categoryFilters = new ArrayList<>();
     private String searchQuery = "";
     private String selectedCategoryKey = "all";
     private boolean favoritesOnly = false;
     private boolean closing = false;
-
     private VBox listContainer;
     private Button favoritesBtn;
-
-    private record CategoryFilter(String key, String displayName) {}
-
-    private final List<CategoryFilter> categoryFilters = new ArrayList<>();
 
     public ShopComponentPickerModal(ShopOffer targetOffer) {
         this.targetOffer = targetOffer;
@@ -97,6 +87,23 @@ public class ShopComponentPickerModal extends Box implements OverlayHostAware {
         buildModalWindow();
     }
 
+    private static String translateOrFallback(String key, String fallback) {
+        if (key != null && McCompat.hasTranslation(key)) {
+            return Component.translatable(key).getString();
+        }
+        return fallback;
+    }
+
+    private static boolean isDescendantOf(Widget child, Widget ancestor) {
+        if (child == null || ancestor == null) return false;
+        Widget current = child;
+        while (current != null) {
+            if (current == ancestor) return true;
+            current = current.parent();
+        }
+        return false;
+    }
+
     private void initCategoryFilters() {
         categoryFilters.clear();
         categoryFilters.add(
@@ -125,13 +132,6 @@ public class ShopComponentPickerModal extends Box implements OverlayHostAware {
                 new CategoryFilter(
                         SDMShopConstants.MISC_GROUP,
                         translateOrFallback(SDMShopConstants.MISC_GROUP, "Misc")));
-    }
-
-    private static String translateOrFallback(String key, String fallback) {
-        if (key != null && I18n.exists(key)) {
-            return Component.translatable(key).getString();
-        }
-        return fallback;
     }
 
     @Override
@@ -166,9 +166,9 @@ public class ShopComponentPickerModal extends Box implements OverlayHostAware {
         windowCard.themeEnabled(false);
         windowCard.boxVisualEnabled(true);
         windowCard.backgroundVisible(true);
-        windowCard.background().set(ShopEditorStyles.BG_WINDOW);
+        windowCard.background().set(EditorStyles.BG_WINDOW);
         windowCard.borderVisible(true);
-        windowCard.borderColor().set(ShopEditorStyles.BORDER_DEFAULT);
+        windowCard.borderColor().set(EditorStyles.BORDER_DEFAULT);
         windowCard.borderWidth(1.0f);
         windowCard.radius(4.0f);
         windowCard.spacing(6.0f);
@@ -191,9 +191,9 @@ public class ShopComponentPickerModal extends Box implements OverlayHostAware {
                                 .flexNone());
 
         Label title = new Label(I18n.get("shop.ui.component_picker.title"));
-        title.color().set(ShopEditorStyles.TEXT_BOLD);
+        title.color().set(EditorStyles.TEXT_BOLD);
 
-        Button closeBtn = UnityIcons.createCloseButton(this::closeSelf);
+        Button closeBtn = ShopEditorIcons.closeButton(this::closeSelf);
 
         header.addChild(title);
         header.addChild(closeBtn);
@@ -209,18 +209,9 @@ public class ShopComponentPickerModal extends Box implements OverlayHostAware {
                                 .alignItems(Align.CENTER)
                                 .flexNone());
 
-        TextField searchField = new TextField();
+        TextField searchField = EditorStyles.searchField();
         searchField.placeholder(I18n.get("shop.ui.component_picker.search"));
-        searchField.themeEnabled(false);
-        searchField.boxVisualEnabled(true);
-        searchField.backgroundVisible(true);
-        searchField.background().set(ShopEditorStyles.BG_INPUT);
-        searchField.borderVisible(true);
-        searchField.borderColor().set(ShopEditorStyles.BORDER_INPUT);
-        searchField.borderWidth(1.0f);
-        searchField.radius(2.0f);
-        searchField.textColor().set(ShopEditorStyles.TEXT_PRIMARY);
-        searchField.placeholderColor().set(ShopEditorStyles.TEXT_MUTED);
+        searchField.placeholderColor().set(EditorStyles.TEXT_MUTED);
         searchField.layout(style -> style.height(20.0f).flexGrow(1.0f));
         searchField.onTextChanged(
                 event -> {
@@ -232,7 +223,7 @@ public class ShopComponentPickerModal extends Box implements OverlayHostAware {
                 });
 
         favoritesBtn = new Button(I18n.get("shop.ui.component_picker.favorites"));
-        ShopEditorStyles.styleButton(favoritesBtn);
+        EditorStyles.styleButton(favoritesBtn);
         favoritesBtn.layout(style -> style.height(20.0f).padding(6.0f, 0.0f).flexNone());
         favoritesBtn.onClick(
                 event -> {
@@ -241,8 +232,8 @@ public class ShopComponentPickerModal extends Box implements OverlayHostAware {
                             .textColor()
                             .set(
                                     this.favoritesOnly
-                                            ? ShopEditorStyles.AUDIO_GOLD
-                                            : ShopEditorStyles.TEXT_PRIMARY);
+                                            ? EditorStyles.AUDIO_GOLD
+                                            : EditorStyles.TEXT_PRIMARY);
                     refreshGrid();
                 });
 
@@ -259,7 +250,7 @@ public class ShopComponentPickerModal extends Box implements OverlayHostAware {
         ComboBox categoryCombo = new ComboBox();
         categoryCombo.items(categoryDisplayNames);
         categoryCombo.selectedIndex(0);
-        ShopEditorStyles.styleComboBox(categoryCombo);
+        EditorStyles.styleComboBox(categoryCombo);
         categoryCombo.layout(style -> style.widthPercent(100.0f).height(20.0f).flexNone());
         categoryCombo.onSelectionChanged(
                 event -> {
@@ -280,11 +271,10 @@ public class ShopComponentPickerModal extends Box implements OverlayHostAware {
                 style -> style.widthPercent(100.0f).padding(2.0f).flexGrow(0.0f).flexShrink(0.0f));
 
         ScrollView scroll = new ScrollView(listContainer);
-        scroll.scrollStep(24.0f);
-        scroll.scrollbarGap(2.0f);
-        scroll.scrollbarTrackColor().set(ShopEditorStyles.BORDER_DEFAULT);
-        scroll.scrollbarThumbColor().set(ShopEditorStyles.TEXT_MUTED);
+        EditorStyles.styleScroll(scroll);
+        // styleScroll включает overlay-полосы поверх контента; резервируем под полосу отдельную колонку.
         scroll.overlayScrollBars(false);
+        scroll.scrollStep(24.0f);
         scroll.layout(
                 layout ->
                         layout.widthPercent(100.0f)
@@ -307,7 +297,7 @@ public class ShopComponentPickerModal extends Box implements OverlayHostAware {
                                 .flexShrink(0.0f));
 
         Button cancelBtn = new Button(I18n.get("shop.ui.common.cancel"));
-        ShopEditorStyles.styleButton(cancelBtn);
+        EditorStyles.styleButton(cancelBtn);
         cancelBtn.layout(style -> style.fixed(80.0f, 22.0f));
         cancelBtn.onClick(event -> closeSelf());
         footer.addChild(cancelBtn);
@@ -361,7 +351,7 @@ public class ShopComponentPickerModal extends Box implements OverlayHostAware {
 
         if (categorized.isEmpty()) {
             Label empty = new Label(I18n.get("shop.ui.component_picker.empty"));
-            empty.color().set(ShopEditorStyles.TEXT_MUTED);
+            empty.color().set(EditorStyles.TEXT_MUTED);
             empty.layout(style -> style.margin(12.0f).alignSelf(Align.CENTER));
             listContainer.addChild(empty);
             return;
@@ -374,7 +364,7 @@ public class ShopComponentPickerModal extends Box implements OverlayHostAware {
             // Переведенное человекочитаемое имя группы компонентов
             String catTitle = translateOrFallback(catKey, catKey);
             Label sectionTitle = new Label(catTitle);
-            sectionTitle.color().set(ShopEditorStyles.TEXT_BOLD);
+            sectionTitle.color().set(EditorStyles.TEXT_BOLD);
             sectionTitle.layout(style -> style.margin(4.0f, 2.0f));
             listContainer.addChild(sectionTitle);
 
@@ -413,23 +403,23 @@ public class ShopComponentPickerModal extends Box implements OverlayHostAware {
         card.themeEnabled(false);
         card.boxVisualEnabled(true);
         card.backgroundVisible(true);
-        card.background().set(ShopEditorStyles.BG_WORKSPACE);
+        card.background().set(EditorStyles.BG_WORKSPACE);
         card.borderVisible(true);
-        card.borderColor().set(ShopEditorStyles.BORDER_DEFAULT);
+        card.borderColor().set(EditorStyles.BORDER_DEFAULT);
         card.borderWidth(1.0f);
         card.radius(3.0f);
 
         card.on(
                 PointerEnteredEvent.TYPE,
                 e -> {
-                    card.background().set(ShopEditorStyles.BG_HEADER_HOVER);
-                    card.borderColor().set(ShopEditorStyles.BORDER_INPUT_FOCUS);
+                    card.background().set(EditorStyles.BG_HEADER_HOVER);
+                    card.borderColor().set(EditorStyles.BORDER_INPUT_FOCUS);
                 });
         card.on(
                 PointerExitedEvent.TYPE,
                 e -> {
-                    card.background().set(ShopEditorStyles.BG_WORKSPACE);
-                    card.borderColor().set(ShopEditorStyles.BORDER_DEFAULT);
+                    card.background().set(EditorStyles.BG_WORKSPACE);
+                    card.borderColor().set(EditorStyles.BORDER_DEFAULT);
                 });
 
         // Верхний ряд: спейсер слева, иконка по центру, векторная звезда избранного справа
@@ -468,11 +458,11 @@ public class ShopComponentPickerModal extends Box implements OverlayHostAware {
                             boolean isFav = ShopClientCache.isFavoriteComponent(type.getId());
                             ColorView color =
                                     isFav
-                                            ? ShopEditorStyles.AUDIO_GOLD
+                                            ? EditorStyles.AUDIO_GOLD
                                             : (b.hovered()
-                                                    ? ShopEditorStyles.TEXT_PRIMARY
-                                                    : ShopEditorStyles.TEXT_MUTED);
-                            UnityIcons.drawStar(draw, cx, cy, 6.0f, color, isFav);
+                                            ? EditorStyles.TEXT_PRIMARY
+                                            : EditorStyles.TEXT_MUTED);
+                            ShopEditorIcons.drawStar(draw, cx, cy, 6.0f, color, isFav);
                         }));
         starBtn.on(
                 PointerPressedEvent.TYPE,
@@ -501,14 +491,14 @@ public class ShopComponentPickerModal extends Box implements OverlayHostAware {
 
         // Заголовок компонента
         Label nameLbl = new Label(type.getTranslation().getString());
-        nameLbl.color().set(ShopEditorStyles.TEXT_PRIMARY);
+        nameLbl.color().set(EditorStyles.TEXT_PRIMARY);
         nameLbl.layout(style -> style.alignSelf(Align.CENTER));
         card.addChild(nameLbl);
 
         // ID компонента (subtitle)
         String path = type.getId().getPath();
         Label idLbl = new Label(path);
-        idLbl.color().set(ShopEditorStyles.TEXT_MUTED);
+        idLbl.color().set(EditorStyles.TEXT_MUTED);
         idLbl.layout(style -> style.alignSelf(Align.CENTER));
         card.addChild(idLbl);
 
@@ -553,16 +543,6 @@ public class ShopComponentPickerModal extends Box implements OverlayHostAware {
         return card;
     }
 
-    private static boolean isDescendantOf(Widget child, Widget ancestor) {
-        if (child == null || ancestor == null) return false;
-        Widget current = child;
-        while (current != null) {
-            if (current == ancestor) return true;
-            current = current.parent();
-        }
-        return false;
-    }
-
     private ItemStack resolveIconStack(CurrencyIcon icon) {
         if (icon != null) {
             if (icon.type() == IconType.ITEM) {
@@ -579,5 +559,8 @@ public class ShopComponentPickerModal extends Box implements OverlayHostAware {
         } else {
             ShopScreenController.closeModal(this);
         }
+    }
+
+    private record CategoryFilter(String key, String displayName) {
     }
 }

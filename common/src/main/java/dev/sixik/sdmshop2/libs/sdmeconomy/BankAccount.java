@@ -16,8 +16,10 @@ import org.jetbrains.annotations.Nullable;
 
 import java.math.BigDecimal;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 
@@ -71,11 +73,15 @@ public class BankAccount {
     private Runnable onUpdate = () -> {};
 
     public BankAccount(Player player) {
-        this(player.getGameProfile());
+        this(player.getUUID());
     }
 
     public BankAccount(GameProfile profile) {
+        //? if >=1.21.9 {
+        /*this(profile.id());
+        *///?} else {
         this(profile.getId());
+        //?}
     }
 
     public BankAccount(UUID gameProfileId) {
@@ -93,6 +99,8 @@ public class BankAccount {
      * Устанавливает количество конкретной валюты
      */
     public void setBalance(IStoredCurrency currency, BigDecimal amount) {
+        Objects.requireNonNull(currency, "currency");
+        Objects.requireNonNull(amount, "amount");
         try {
             balances.put(currency.getId(), amount);
             markDirty();
@@ -102,16 +110,78 @@ public class BankAccount {
     }
 
     /**
-     * Изменяет количество конкретной валюты
+     * Изменяет количество конкретной валюты.
+     *
+     * <p>Если у игрока ещё нет записи для валюты, изменение применяется к
+     * {@link IStoredCurrency#getDefaultBalance()}, чтобы результат совпадал с тем,
+     * что до этого возвращал {@link #getBalance(IStoredCurrency)}. Операция атомарна
+     * для одного аккаунта и одной валюты.</p>
+     *
      * @param amount Сколько добавить или убавить
      */
     public void modify(IStoredCurrency currency, BigDecimal amount) {
+        Objects.requireNonNull(currency, "currency");
+        Objects.requireNonNull(amount, "amount");
         try {
-            balances.merge(currency.getId(), amount, BigDecimal::add);
+            balances.compute(currency.getId(), (id, current) -> {
+                BigDecimal base = current != null ? current : currency.getDefaultBalance();
+                return (base == null ? BigDecimal.ZERO : base).add(amount);
+            });
             markDirty();
         } finally {
             onUpdate.run();
         }
+    }
+
+    /**
+     * Атомарно списывает сумму, только если на балансе достаточно средств.
+     *
+     * <p>Проверка и списание выполняются одной операцией над записью валюты, поэтому два
+     * параллельных списания не могут вместе увести баланс в минус (в отличие от
+     * {@code getBalance(...)} + {@code modify(...)}).</p>
+     *
+     * @param amount положительная сумма списания
+     * @return {@code true}, если средства списаны; {@code false}, если их не хватило
+     * @throws IllegalArgumentException если {@code amount} отрицательна
+     */
+    public boolean tryWithdraw(IStoredCurrency currency, BigDecimal amount) {
+        Objects.requireNonNull(currency, "currency");
+        Objects.requireNonNull(amount, "amount");
+        if (amount.signum() < 0) {
+            throw new IllegalArgumentException("Withdraw amount must not be negative: " + amount);
+        }
+
+        final boolean[] withdrawn = {false};
+        balances.compute(currency.getId(), (id, current) -> {
+            BigDecimal base = current != null ? current : currency.getDefaultBalance();
+            if (base == null) {
+                base = BigDecimal.ZERO;
+            }
+            if (base.compareTo(amount) < 0) {
+                return current;
+            }
+            withdrawn[0] = true;
+            return base.subtract(amount);
+        });
+
+        if (withdrawn[0]) {
+            markDirty();
+            onUpdate.run();
+        }
+        return withdrawn[0];
+    }
+
+    /**
+     * Заменяет балансы данными из другого экземпляра того же аккаунта (например, пришедшими
+     * из MongoDB с другого сервера). Объект остаётся тем же, поэтому ссылки на него в игровом
+     * коде не устаревают. Аккаунт помечается чистым, сохранение не запускается.
+     */
+    public void replaceBalancesFrom(BankAccount other) {
+        Objects.requireNonNull(other, "other");
+        Map<ResourceLocation, BigDecimal> snapshot = new HashMap<>(other.balances);
+        balances.keySet().retainAll(snapshot.keySet());
+        balances.putAll(snapshot);
+        markClean();
     }
 
     public boolean hasMoney(ResourceLocation moneyId) {
@@ -168,17 +238,25 @@ public class BankAccount {
 
     public void deserializeNbt(final CompoundTag nbt) {
         final ListTag list = NbtExtern.getOrThrow(nbt, "balances");
-
-        balances.clear();
+        final Map<ResourceLocation, BigDecimal> parsed = new HashMap<>();
 
         for (int i = 0; i < list.size(); i++) {
-            final CompoundTag entry = list.getCompound(i);
+            final CompoundTag entry = NbtExtern.getCompound(list, i);
+            final ResourceLocation id = ResourceLocation.tryParse(NbtExtern.getString(entry, "id"));
+            if (id == null) {
+                SDMEconomyService.LOGGER.error("Skipping balance with invalid currency id '{}'", NbtExtern.getString(entry, "id"));
+                continue;
+            }
 
-            balances.put(
-                    ResourceLocation.tryParse(entry.getString("id")),
-                    new BigDecimal(entry.getString("val"))
-            );
+            try {
+                parsed.put(id, new BigDecimal(NbtExtern.getString(entry, "val")));
+            } catch (NumberFormatException exception) {
+                SDMEconomyService.LOGGER.error("Skipping invalid balance '{}' for currency {}", NbtExtern.getString(entry, "val"), id);
+            }
         }
+
+        balances.keySet().retainAll(parsed.keySet());
+        balances.putAll(parsed);
     }
 
     public JsonObject serializeJson() {

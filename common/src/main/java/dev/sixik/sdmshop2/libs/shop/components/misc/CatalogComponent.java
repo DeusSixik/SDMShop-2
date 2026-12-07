@@ -1,25 +1,55 @@
 package dev.sixik.sdmshop2.libs.shop.components.misc;
 
+import dev.sixik.sdmshop2.utils.Ids;
 import dev.sixik.sdmshop2.libs.shop.components.api.IComponentType;
 import dev.sixik.sdmshop2.libs.shop.components.api.ShopComponent;
 import dev.sixik.sdmshop2.libs.shop.components.api.annotation.ComponentConfig;
 import dev.sixik.sdmshop2.libs.shop.components.api.annotation.ComponentConfigOptions;
 import dev.sixik.sdmshop2.libs.shop.serializer.ComponentSerializer;
+import com.google.gson.JsonNull;
 import dev.sixik.sdmshop2.libs.shop.serializer.SerializedComponentType;
+import dev.sixik.sdmshop2.libs.shop.serializer.codec.FieldCodec;
 import dev.sixik.sdmshop2.libs.shop.serializer.codec.FieldCodecs;
 import lombok.Getter;
 import lombok.Setter;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.item.ItemStack;
 
+import java.util.Objects;
 import java.util.UUID;
 
 public class CatalogComponent extends ShopComponent {
 
     public static final IComponentType<CatalogComponent> TYPE = new Type();
 
+    /**
+     * Codec for storing a category definition as a nested value (for example inside
+     * {@link ShopCategoriesContainerComponent}). Uses the component's own serializer directly,
+     * so it does not depend on the component registry.
+     */
+    public static final FieldCodec<CatalogComponent> CODEC = FieldCodec.<CatalogComponent>builder()
+            .schema("catalog_component")
+            .json(
+                    (json, key, value) -> {
+                        if (value != null) json.add(key, TYPE.serialize(value));
+                    },
+                    (json, key, defaultValue) -> json.has(key) && json.get(key).isJsonObject()
+                            ? TYPE.deserialize(json.getAsJsonObject(key))
+                            : defaultValue
+            )
+            .jsonElement(
+                    value -> value == null ? JsonNull.INSTANCE : TYPE.serialize(value),
+                    (element, defaultValue) -> element != null && element.isJsonObject()
+                            ? TYPE.deserialize(element.getAsJsonObject())
+                            : defaultValue
+            )
+            .network((buf, value) -> TYPE.toNetwork(buf, value), TYPE::fromNetwork)
+            .copy(value -> value == null ? null : copyOf(value))
+            .equality(CatalogComponent::contentEquals)
+            .build();
+
     protected static final String NULL = "none";
-    public static final ResourceLocation EMPTY_ICON_TEXTURE = new ResourceLocation("sdm", "empty_icon");
+    public static final ResourceLocation EMPTY_ICON_TEXTURE = Ids.of("sdm", "empty_icon");
 
     public enum IconType {
         NONE,
@@ -91,6 +121,24 @@ public class CatalogComponent extends ShopComponent {
                 source.getIconItem(),
                 source.getIconTexture()
         );
+    }
+
+    /**
+     * Compares all persisted fields of two categories.
+     *
+     * @param first first category, may be null.
+     * @param second second category, may be null.
+     * @return true when both are null or all persisted fields match.
+     */
+    public static boolean contentEquals(CatalogComponent first, CatalogComponent second) {
+        if (first == second) return true;
+        if (first == null || second == null) return false;
+        return first.order == second.order
+                && Objects.equals(first.id, second.id)
+                && Objects.equals(first.uuid, second.uuid)
+                && first.iconType == second.iconType
+                && Objects.equals(first.iconTexture, second.iconTexture)
+                && ItemStack.matches(first.iconItem, second.iconItem);
     }
 
     public void copyIconFrom(CatalogComponent source) {

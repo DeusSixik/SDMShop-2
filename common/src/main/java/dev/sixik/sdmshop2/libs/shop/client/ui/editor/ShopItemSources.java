@@ -1,8 +1,5 @@
 package dev.sixik.sdmshop2.libs.shop.client.ui.editor;
 
-import dev.sixik.unigui.api.layout.*;
-import dev.sixik.unigui.widgets.containers.*;
-
 import net.minecraft.client.Minecraft;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.ResourceLocation;
@@ -14,13 +11,20 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 
-/** Item data sources shared by picker views. */
+/**
+ * Item data sources shared by picker views.
+ */
 public final class ShopItemSources {
-    /** Registry snapshot, created lazily on the client thread. */
+    /**
+     * Registry snapshot, created lazily on the client thread.
+     */
     private static List<ItemStack> CACHED_REGISTRY_ITEMS;
 
-    /** Prevents instantiation. */
-    private ShopItemSources() {}
+    /**
+     * Prevents instantiation.
+     */
+    private ShopItemSources() {
+    }
 
     /**
      * Matches a stack against its registry identifier, display name or description key.
@@ -55,7 +59,7 @@ public final class ShopItemSources {
 
         // 3. Check description ID
         try {
-            String descId = stack.getDescriptionId().toLowerCase(Locale.ROOT);
+            String descId = stack.getItem().getDescriptionId().toLowerCase(Locale.ROOT);
             if (descId.contains(q)) return true;
         } catch (Throwable ignored) {
         }
@@ -95,25 +99,19 @@ public final class ShopItemSources {
             if (mc != null && mc.player != null) {
                 var inv = mc.player.getInventory();
                 if (inv != null) {
-                    if (inv.items != null) {
-                        for (ItemStack s : inv.items) {
-                            if (s != null && !s.isEmpty()) {
-                                list.add(s.copy());
-                            }
-                        }
-                    }
-                    if (inv.offhand != null) {
-                        for (ItemStack s : inv.offhand) {
-                            if (s != null && !s.isEmpty()) {
-                                list.add(s.copy());
-                            }
-                        }
-                    }
-                    if (inv.armor != null) {
-                        for (ItemStack s : inv.armor) {
-                            if (s != null && !s.isEmpty()) {
-                                list.add(s.copy());
-                            }
+                    // Порядок как раньше: основной инвентарь (0-35), вторая рука (40), броня (36-39).
+                    // Индексы контейнера одинаковы на всех версиях; поля items/armor/offhand с 1.21.5 закрыты.
+                    int size = inv.getContainerSize();
+                    int[] order = new int[size];
+                    int n = 0;
+                    for (int i = 0; i < Math.min(36, size); i++) order[n++] = i;
+                    if (size > 40) order[n++] = 40;
+                    for (int i = 36; i < Math.min(40, size); i++) order[n++] = i;
+                    for (int i = 41; i < size; i++) order[n++] = i;
+                    for (int k = 0; k < n; k++) {
+                        ItemStack s = inv.getItem(order[k]);
+                        if (s != null && !s.isEmpty()) {
+                            list.add(s.copy());
                         }
                     }
                 }

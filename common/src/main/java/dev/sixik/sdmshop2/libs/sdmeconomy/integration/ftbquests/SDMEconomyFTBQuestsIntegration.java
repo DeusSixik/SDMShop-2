@@ -1,7 +1,7 @@
 package dev.sixik.sdmshop2.libs.sdmeconomy.integration.ftbquests;
 
+import dev.sixik.sdmshop2.utils.Ids;
 import dev.ftb.mods.ftblibrary.icon.Icon;
-import dev.ftb.mods.ftblibrary.icon.ItemIcon;
 import dev.ftb.mods.ftbquests.quest.reward.RewardTypes;
 import dev.ftb.mods.ftbquests.quest.task.TaskTypes;
 import dev.sixik.sdmshop2.SDMShop2;
@@ -24,12 +24,12 @@ public final class SDMEconomyFTBQuestsIntegration {
         loaded = true;
         try {
             SDMEconomyCurrencyTask.TYPE = TaskTypes.register(
-                    new ResourceLocation(SDMEconomyPlatform.MODID, "currency"),
+                    Ids.of(SDMEconomyPlatform.MODID, "currency"),
                     SDMEconomyCurrencyTask::new,
                     SDMEconomyFTBQuestsIntegration::defaultIcon
             );
             SDMEconomyCurrencyReward.TYPE = RewardTypes.register(
-                    new ResourceLocation(SDMEconomyPlatform.MODID, "currency"),
+                    Ids.of(SDMEconomyPlatform.MODID, "currency"),
                     SDMEconomyCurrencyReward::new,
                     SDMEconomyFTBQuestsIntegration::defaultIcon
             );
@@ -39,7 +39,8 @@ public final class SDMEconomyFTBQuestsIntegration {
         }
     }
 
+    @SuppressWarnings("rawtypes")
     public static Icon defaultIcon() {
-        return ItemIcon.getItemIcon(Items.GOLD_NUGGET.getDefaultInstance());
+        return FTBQuestsCompat.itemIcon(Items.GOLD_NUGGET);
     }
 }

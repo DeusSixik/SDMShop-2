@@ -6,55 +6,72 @@ import dev.sixik.sdmshop2.libs.sdmeconomy.SDMEconomyServiceClient;
 import dev.sixik.sdmshop2.libs.sdmeconomy.custom_currency.ExternalItemCurrency;
 import dev.sixik.sdmshop2.libs.sdmeconomy.icons.CurrencyIcon;
 import dev.sixik.sdmshop2.libs.sdmeconomy.icons.IconType;
+import dev.sixik.sdmshop2.libs.shop.client.ui.api.ShopOfferPresentation;
 import dev.sixik.sdmshop2.libs.shop.client.ui.editor.ShopEditorState;
+import dev.sixik.sdmshop2.libs.shop.client.ui.theme.ShopStyles;
 import dev.sixik.sdmshop2.libs.shop.client.ui.theme.ShopTheme;
 import dev.sixik.sdmshop2.libs.shop.client.ui.widgets.ShopItemWidget;
 import dev.sixik.unigui.api.layout.Align;
 import dev.sixik.unigui.api.layout.Justify;
+import dev.sixik.unigui.api.layout.Overflow;
 import dev.sixik.unigui.api.render.SimpleTextureHandle;
+import dev.sixik.unigui.api.text.TextOverflowMode;
 import dev.sixik.unigui.api.widget.Widget;
-import dev.sixik.unigui.widgets.containers.Box;
 import dev.sixik.unigui.widgets.containers.HBox;
 import dev.sixik.unigui.widgets.containers.LinearBox;
 import dev.sixik.unigui.widgets.core.Orientation;
 import dev.sixik.unigui.widgets.display.ImageView;
 import dev.sixik.unigui.widgets.display.Label;
-import dev.sixik.unigui.widgets.display.Separator;
-
 import net.minecraft.client.Minecraft;
-import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
-
 import org.jetbrains.annotations.Nullable;
 
-import java.util.*;
+import java.math.BigDecimal;
+import java.util.HashSet;
+import java.util.Set;
 
-/** Reusable player-balance view, including unsaved editor currency previews. */
+/**
+ * Reusable player-balance view, including unsaved editor currency previews.
+ */
 public final class ShopCurrencyPanel extends LinearBox {
-    /** Creates a vertical currency balance panel. */
+    /**
+     * Creates a vertical currency balance panel.
+     */
     public ShopCurrencyPanel() {
         super(Orientation.VERTICAL);
     }
 
+    private static String formatCompactBalance(BigDecimal balance) {
+        double val = balance.doubleValue();
+        if (Math.abs(val) >= 1_000_000.0) {
+            return ShopOfferPresentation.formatAmount(val / 1_000_000.0) + "M";
+        }
+        return ShopOfferPresentation.formatAmount(val);
+    }
+
+    private static Widget itemIcon(ItemStack stack) {
+        ShopItemWidget itemWidget = new ShopItemWidget(stack, 13.0f);
+        itemWidget.decorations(false);
+        itemWidget.layout(s -> s.fixed(14.0f, 14.0f).flexNone());
+        return itemWidget;
+    }
+
+    private static Widget textureIcon(String tex) {
+        ImageView img = new ImageView(new SimpleTextureHandle(tex, 14, 14, tex));
+        img.layout(s -> s.size(14.0f, 14.0f).flexNone());
+        return img;
+    }
+
     public void refreshCurrencies() {
         this.clearChildren();
-        Label yourMoneyLabel =
-                new Label(Component.translatable("shop.ui.tabs.money_title").getString());
-        yourMoneyLabel.color(ShopTheme.color(ShopTheme.GOLD_PRIMARY));
-        this.addChild(yourMoneyLabel);
-        Separator divider = new Separator();
-        divider.orientation(Orientation.HORIZONTAL);
-        divider.thickness(1);
-        divider.color().setArgb(ShopTheme.GOLD_MUTED);
-        divider.layout(style -> style.widthPercent(100).height(1).margin(1, 0).flexNone());
-        this.addChild(divider);
         Minecraft mc = Minecraft.getInstance();
         Player player = mc != null ? mc.player : null;
         if (player == null) return;
+
         boolean isEditor = ShopEditorState.get().isEditorMode();
         Set<ResourceLocation> processedIds = new HashSet<>();
         if (isEditor) {
@@ -83,33 +100,49 @@ public final class ShopCurrencyPanel extends LinearBox {
             @Nullable CurrencyDraft draft,
             @Nullable ICurrency currency) {
         HBox row = new HBox();
+        ShopStyles.surface(row, ShopTheme.BG_CARD, ShopTheme.BORDER_SEPARATOR, ShopTheme.RADIUS_BUTTON);
         row.layout(
                 style ->
                         style.alignItems(Align.CENTER)
                                 .justifyContent(Justify.SPACE_BETWEEN)
-                                .height(18.0f)
+                                .height(22.0f)
+                                .padding(6.0f, 0.0f)
+                                .gap(4.0f)
                                 .widthPercent(100.0f)
+                                .minWidth(0.0f)
+                                .overflow(Overflow.HIDDEN)
                                 .flexNone());
+
         HBox leftPart = new HBox();
-        leftPart.layout(style -> style.alignItems(Align.CENTER).gap(4.0f).flexNone());
+        leftPart.layout(
+                style ->
+                        style.alignItems(Align.CENTER)
+                                .gap(5.0f)
+                                .minWidth(0.0f)
+                                .overflow(Overflow.HIDDEN)
+                                .flexGrow(1.0f)
+                                .flexShrink(1.0f));
         Widget iconWidget = buildCurrencyIconWidget(draft, currency);
         if (iconWidget != null) {
             leftPart.addChild(iconWidget);
         }
         Label nameLabel = new Label(displayName);
-        nameLabel.color(ShopTheme.color(ShopTheme.TEXT_SECONDARY));
+        nameLabel.overflowMode(TextOverflowMode.ELLIPSIS);
+        nameLabel.color().setArgb(ShopTheme.TEXT_SECONDARY);
+        nameLabel.layout(style -> style.minWidth(0.0f).flexShrink(1.0f));
         leftPart.addChild(nameLabel);
-        java.math.BigDecimal balance = java.math.BigDecimal.ZERO;
+
+        BigDecimal balance = BigDecimal.ZERO;
         if (currency != null) {
-            java.math.BigDecimal b = SDMEconomyServiceClient.getBalance(currency, player);
+            BigDecimal b = SDMEconomyServiceClient.getBalance(currency, player);
             if (b != null) balance = b;
         }
-        String balanceStr = balance.stripTrailingZeros().toPlainString();
+        String balanceStr = formatCompactBalance(balance);
         Label balanceLabel = new Label(balanceStr);
-        // Нулевой баланс приглушён, ненулевой выделен золотом
-        balanceLabel.color(
-                ShopTheme.color(
-                        balance.signum() == 0 ? ShopTheme.TEXT_MUTED : ShopTheme.TEXT_GOLD));
+        balanceLabel.color().setArgb(
+                balance.signum() == 0 ? ShopTheme.TEXT_MUTED : ShopTheme.TEXT_GOLD);
+        balanceLabel.layout(style -> style.flexNone());
+
         row.addChild(leftPart);
         row.addChild(balanceLabel);
         this.addChild(row);
@@ -117,34 +150,22 @@ public final class ShopCurrencyPanel extends LinearBox {
 
     private Widget buildCurrencyIconWidget(
             @Nullable CurrencyDraft draft, @Nullable ICurrency currency) {
-        // 1. Check draft if present
         if (draft != null) {
             if (draft.kind() == CurrencyDraft.Kind.ITEM
                     && draft.itemStack() != null
                     && !draft.itemStack().isEmpty()) {
-                ShopItemWidget itemWidget = new ShopItemWidget(draft.itemStack(), 14.0f);
-                itemWidget.decorations(false);
-                itemWidget.layout(s -> s.fixed(14.0f, 14.0f).flexNone());
-                return itemWidget;
+                return itemIcon(draft.itemStack());
             } else if (draft.kind() == CurrencyDraft.Kind.TEXTURE && draft.iconTexture() != null) {
-                String tex = draft.iconTexture().toString();
-                ImageView img = new ImageView(new SimpleTextureHandle(tex, 14, 14, tex));
-                img.layout(s -> s.size(14.0f, 14.0f).flexNone());
-                return img;
+                return textureIcon(draft.iconTexture().toString());
             } else if (draft.kind() == CurrencyDraft.Kind.TEXT) {
                 String sym = draft.iconText();
                 if (sym == null || sym.isBlank()) sym = "$";
                 return createTextIconBadge(sym);
             }
         }
-        // 2. Check external item currency
         if (currency instanceof ExternalItemCurrency eic && !eic.getItemType().isEmpty()) {
-            ShopItemWidget itemWidget = new ShopItemWidget(eic.getItemType(), 14.0f);
-            itemWidget.decorations(false);
-            itemWidget.layout(s -> s.fixed(14.0f, 14.0f).flexNone());
-            return itemWidget;
+            return itemIcon(eic.getItemType());
         }
-        // 3. Check registered currency icon
         if (currency != null) {
             CurrencyIcon curIcon = currency.getIcon();
             if (curIcon != null) {
@@ -153,26 +174,17 @@ public final class ShopCurrencyPanel extends LinearBox {
                             curIcon.icon() instanceof ItemStack s
                                     ? s
                                     : (curIcon.icon() instanceof Item it
-                                            ? it.getDefaultInstance()
-                                            : null);
+                                    ? it.getDefaultInstance()
+                                    : null);
                     if (iconStack != null && !iconStack.isEmpty()) {
-                        ShopItemWidget itemWidget = new ShopItemWidget(iconStack, 14.0f);
-                        itemWidget.decorations(false);
-                        itemWidget.layout(s -> s.fixed(14.0f, 14.0f).flexNone());
-                        return itemWidget;
+                        return itemIcon(iconStack);
                     }
                 } else if (curIcon.type() == IconType.TEXTURE) {
                     if (curIcon.icon() instanceof ResourceLocation loc) {
-                        String tex = loc.toString();
-                        ImageView img = new ImageView(new SimpleTextureHandle(tex, 14, 14, tex));
-                        img.layout(s -> s.size(14.0f, 14.0f).flexNone());
-                        return img;
+                        return textureIcon(loc.toString());
                     } else if (curIcon.icon() instanceof String str) {
                         if (str.contains(":") || str.contains("/") || str.endsWith(".png")) {
-                            ImageView img =
-                                    new ImageView(new SimpleTextureHandle(str, 14, 14, str));
-                            img.layout(s -> s.size(14.0f, 14.0f).flexNone());
-                            return img;
+                            return textureIcon(str);
                         } else {
                             return createTextIconBadge(str);
                         }
@@ -182,32 +194,28 @@ public final class ShopCurrencyPanel extends LinearBox {
                     return createTextIconBadge(sym);
                 }
             }
-            // Fallback: extract symbol from currency formatting
             String sym = "$";
             try {
-                sym = currency.format(java.math.BigDecimal.ONE).replaceAll("[0-9.,\\s]", "");
+                sym = currency.format(BigDecimal.ONE).replaceAll("[0-9.,\\s]", "");
                 if (sym.isBlank()) sym = "$";
             } catch (Exception ignored) {
             }
             return createTextIconBadge(sym);
         }
-        // 4. Default fallback: Gold Nugget
-        ShopItemWidget itemWidget = new ShopItemWidget(new ItemStack(Items.GOLD_NUGGET), 14.0f);
-        itemWidget.decorations(false);
-        itemWidget.layout(s -> s.fixed(14.0f, 14.0f).flexNone());
-        return itemWidget;
+        return itemIcon(new ItemStack(Items.GOLD_NUGGET));
     }
 
-    private Box createTextIconBadge(String symbol) {
-        Box badge = new Box();
+    private HBox createTextIconBadge(String symbol) {
+        HBox badge = new HBox();
+        ShopStyles.surface(badge, ShopTheme.GOLD_SUBTLE_BG, ShopTheme.GOLD_SOFT_BORDER, ShopTheme.RADIUS_BADGE);
         badge.layout(
                 s ->
-                        s.size(14.0f, 14.0f)
+                        s.fixed(14.0f, 14.0f)
                                 .alignItems(Align.CENTER)
                                 .justifyContent(Justify.CENTER)
                                 .flexNone());
         Label iconLbl = new Label(symbol);
-        iconLbl.color(ShopTheme.color(ShopTheme.GOLD_PRIMARY));
+        iconLbl.color().setArgb(ShopTheme.TEXT_GOLD);
         badge.addChild(iconLbl);
         return badge;
     }

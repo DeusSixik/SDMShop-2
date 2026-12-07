@@ -7,80 +7,63 @@ import dev.sixik.sdmshop2.libs.sdmeconomy.custom_currency.ExternalItemCurrency;
 import dev.sixik.sdmshop2.libs.sdmeconomy.icons.CurrencyIcon;
 import dev.sixik.sdmshop2.libs.sdmeconomy.icons.IconType;
 import dev.sixik.sdmshop2.libs.shop.client.ui.api.ShopUiSubscription;
-import dev.sixik.sdmshop2.libs.shop.client.ui.theme.ShopEditorStyles;
 import dev.sixik.sdmshop2.libs.shop.client.ui.theme.ShopTheme;
 import dev.sixik.sdmshop2.libs.shop.client.ui.widgets.ShopItemWidget;
+import dev.sixik.sdmshop2.utils.Ids;
 import dev.sixik.unigui.api.core.FrameContext;
 import dev.sixik.unigui.api.event.PointerPressedEvent;
 import dev.sixik.unigui.api.input.PointerButton;
-import dev.sixik.unigui.api.layout.*;
+import dev.sixik.unigui.api.layout.Align;
+import dev.sixik.unigui.api.layout.AlignContent;
+import dev.sixik.unigui.api.layout.Justify;
+import dev.sixik.unigui.api.layout.Overflow;
 import dev.sixik.unigui.api.render.SimpleTextureHandle;
 import dev.sixik.unigui.api.widget.Widget;
-import dev.sixik.unigui.widgets.containers.Box;
-import dev.sixik.unigui.widgets.containers.GridBox;
-import dev.sixik.unigui.widgets.containers.LinearBox;
-import dev.sixik.unigui.widgets.containers.ScrollView;
-import dev.sixik.unigui.widgets.containers.VBox;
+import dev.sixik.unigui.editor.ContextMenus;
+import dev.sixik.unigui.editor.style.EditorStyles;
+import dev.sixik.unigui.widgets.containers.*;
 import dev.sixik.unigui.widgets.core.Orientation;
 import dev.sixik.unigui.widgets.display.ImageView;
 import dev.sixik.unigui.widgets.display.Label;
-import dev.sixik.unigui.widgets.feedback.ContextMenu;
-import dev.sixik.unigui.widgets.feedback.OverlayLayer;
-
+import net.minecraft.client.resources.language.I18n;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.item.ItemStack;
-
 import org.jetbrains.annotations.Nullable;
 
-import java.util.ArrayList;
-import java.util.Comparator;
-import java.util.HashMap;
-import java.util.LinkedHashSet;
-import java.util.List;
-import java.util.Map;
-import java.util.Set;
-import net.minecraft.client.resources.language.I18n;
+import java.util.*;
 
-/** Центральная рабочая панель «Money» (список валют магазина). */
+/**
+ * Центральная рабочая панель «Money» (список валют магазина).
+ */
 public class ShopMoneyWorkspaceView extends LinearBox {
-    /** Editor notification registration released with this view. */
+    /**
+     * Editor notification registration released with this view.
+     */
     private final ShopUiSubscription stateSubscription;
-
-    /** Releases editor notifications before disposing child widgets. */
-    @Override
-    public void dispose() {
-        stateSubscription.close();
-        super.dispose();
-    }
-
     private final GridBox grid = new GridBox();
-    private ScrollView scrollView;
     private final Map<Object, Widget> currencyCards = new HashMap<>();
+    private final ScrollView scrollView;
     private Object pendingScrollCurrency;
-    private ContextMenu activeCurrencyContextMenu;
-
     public ShopMoneyWorkspaceView() {
         super(Orientation.VERTICAL);
         spacing(0.0f);
         layout(style -> style.sizePercent(100.0f, 100.0f).flexGrow(1.0f).flexShrink(1.0f));
 
+        // Адаптивная сетка: столбцов столько, сколько карточек минимальной ширины влезает.
         grid.columns(3);
+        grid.minColumnWidth(ShopTheme.GRID_CARD_MIN_WIDTH);
+        grid.maxColumns(ShopTheme.GRID_MAX_COLUMNS);
         grid.horizontalSpacing(8.0f);
         grid.verticalSpacing(8.0f);
         grid.layout(
                 style ->
-                        style.gridTemplateColumns(
-                                        GridTrack.fr(1.0f), GridTrack.fr(1.0f), GridTrack.fr(1.0f))
-                                .alignContent(AlignContent.START)
+                        style.alignContent(AlignContent.START)
                                 .gap(8.0f)
                                 .widthPercent(100.0f)
                                 .padding(8.0f));
 
         this.scrollView = new ScrollView(grid);
-        this.scrollView.scrollStep(24.0f);
-        this.scrollView.scrollbarGap(2.0f);
-        this.scrollView.scrollbarTrackColor().set(ShopEditorStyles.BORDER_DEFAULT);
-        this.scrollView.scrollbarThumbColor().set(ShopEditorStyles.TEXT_MUTED);
+        EditorStyles.styleScroll(this.scrollView);
         this.scrollView.layout(
                 style ->
                         style.sizePercent(100.0f, 100.0f)
@@ -92,6 +75,15 @@ public class ShopMoneyWorkspaceView extends LinearBox {
 
         stateSubscription = ShopEditorState.get().subscribe(this::refreshView);
         refreshView();
+    }
+
+    /**
+     * Releases editor notifications before disposing child widgets.
+     */
+    @Override
+    public void dispose() {
+        stateSubscription.close();
+        super.dispose();
     }
 
     public void refreshView() {
@@ -111,16 +103,16 @@ public class ShopMoneyWorkspaceView extends LinearBox {
         addCard.themeEnabled(false);
         addCard.boxVisualEnabled(true);
         addCard.backgroundVisible(true);
-        addCard.background(ShopEditorStyles.BG_PANEL);
+        addCard.background(EditorStyles.BG_PANEL);
         addCard.borderVisible(true);
-        addCard.border(ShopEditorStyles.SELECTION_BLUE);
+        addCard.border(EditorStyles.SELECTION_BLUE);
         addCard.borderWidth(1.0f);
         addCard.radius(ShopTheme.RADIUS_CARD);
 
         Label plus = new Label("+");
-        plus.color(ShopEditorStyles.SELECTION_BLUE);
+        plus.color(EditorStyles.SELECTION_BLUE);
         Label addLbl = new Label(I18n.get("shop.ui.money_workspace.add"));
-        addLbl.color(ShopEditorStyles.TEXT_PRIMARY);
+        addLbl.color(EditorStyles.TEXT_PRIMARY);
 
         addCard.addChild(plus);
         addCard.addChild(addLbl);
@@ -139,7 +131,7 @@ public class ShopMoneyWorkspaceView extends LinearBox {
         Object currentTarget = ShopEditorState.get().getSelectedTarget();
 
         // 2. Стабильный, единый список валют (порядок не скачет при клике)
-        ResourceLocation defaultId = new ResourceLocation("sdm", "coin");
+        ResourceLocation defaultId = Ids.of("sdm", "coin");
         Set<ResourceLocation> serverIds = new LinkedHashSet<>();
         List<ResourceLocation> otherServerIds = new ArrayList<>();
 
@@ -202,18 +194,18 @@ public class ShopMoneyWorkspaceView extends LinearBox {
         boolean isSelected =
                 (currentTarget != null)
                         && (currentTarget == draft
-                                || currentTarget == liveCur
-                                || (currentTarget instanceof CurrencyDraft cd && cd.id().equals(id))
-                                || (currentTarget instanceof ICurrency ic
-                                        && ic.getId().equals(id)));
+                        || currentTarget == liveCur
+                        || (currentTarget instanceof CurrencyDraft cd && cd.id().equals(id))
+                        || (currentTarget instanceof ICurrency ic
+                        && ic.getId().equals(id)));
 
         card.themeEnabled(false);
 
         card.boxVisualEnabled(true);
         card.backgroundVisible(true);
-        card.background(isSelected ? ShopEditorStyles.BG_HEADER_HOVER : ShopEditorStyles.BG_PANEL);
+        card.background(isSelected ? EditorStyles.BG_HEADER_HOVER : EditorStyles.BG_PANEL);
         card.borderVisible(true);
-        card.border(isSelected ? ShopEditorStyles.SELECTION_BLUE : ShopEditorStyles.BORDER_DEFAULT);
+        card.border(isSelected ? EditorStyles.SELECTION_BLUE : EditorStyles.BORDER_DEFAULT);
         card.borderWidth(isSelected ? 2.0f : 1.0f);
         card.radius(ShopTheme.RADIUS_CARD);
 
@@ -232,12 +224,12 @@ public class ShopMoneyWorkspaceView extends LinearBox {
             displayName = displayName + " " + I18n.get("shop.ui.common.draft_suffix");
         }
         Label nameLbl = new Label(displayName);
-        nameLbl.color(isSelected ? ShopEditorStyles.TEXT_BOLD : ShopEditorStyles.TEXT_PRIMARY);
+        nameLbl.color(isSelected ? EditorStyles.TEXT_BOLD : EditorStyles.TEXT_PRIMARY);
         card.addChild(nameLbl);
 
         // 3. ID
         Label idLbl = new Label(id.toString());
-        idLbl.color(ShopEditorStyles.TEXT_MUTED);
+        idLbl.color(EditorStyles.TEXT_MUTED);
         card.addChild(idLbl);
 
         // 4. Обработчик клика (позиция в сетке не меняется)
@@ -282,7 +274,7 @@ public class ShopMoneyWorkspaceView extends LinearBox {
                     && !draft.itemStack().isEmpty()) {
                 ShopItemWidget itemSlot =
                         new ShopItemWidget(draft.itemStack(), 20.0f).asSlot(24.0f, 24.0f);
-                itemSlot.background().set(ShopEditorStyles.BG_INPUT);
+                itemSlot.background().set(EditorStyles.BG_INPUT);
                 itemSlot.borderWidth(1.0f);
                 itemSlot.radius(3.0f);
                 itemSlot.layout(s -> s.fixed(24.0f, 24.0f).flexNone());
@@ -297,9 +289,9 @@ public class ShopMoneyWorkspaceView extends LinearBox {
                 badge.themeEnabled(false);
                 badge.boxVisualEnabled(true);
                 badge.backgroundVisible(true);
-                badge.background(ShopEditorStyles.BG_INPUT);
+                badge.background(EditorStyles.BG_INPUT);
                 badge.borderVisible(true);
-                badge.border(ShopEditorStyles.BORDER_DEFAULT);
+                badge.border(EditorStyles.BORDER_DEFAULT);
                 badge.borderWidth(1.0f);
                 badge.radius(3.0f);
                 badge.layout(
@@ -313,7 +305,7 @@ public class ShopMoneyWorkspaceView extends LinearBox {
                                 draft.iconText() != null && !draft.iconText().isBlank()
                                         ? draft.iconText()
                                         : "$");
-                sym.color().set(ShopEditorStyles.WARNING_YELLOW);
+                sym.color().set(EditorStyles.WARNING_YELLOW);
                 badge.addChild(sym);
                 return badge;
             }
@@ -322,7 +314,7 @@ public class ShopMoneyWorkspaceView extends LinearBox {
         if (liveCur instanceof ExternalItemCurrency eic && !eic.getItemType().isEmpty()) {
             ShopItemWidget itemSlot =
                     new ShopItemWidget(eic.getItemType(), 20.0f).asSlot(24.0f, 24.0f);
-            itemSlot.background().set(ShopEditorStyles.BG_INPUT);
+            itemSlot.background().set(EditorStyles.BG_INPUT);
             itemSlot.borderWidth(1.0f);
             itemSlot.radius(3.0f);
             itemSlot.layout(s -> s.fixed(24.0f, 24.0f).flexNone());
@@ -335,7 +327,7 @@ public class ShopMoneyWorkspaceView extends LinearBox {
                     && curIcon.icon() instanceof ItemStack stack
                     && !stack.isEmpty()) {
                 ShopItemWidget itemSlot = new ShopItemWidget(stack, 20.0f).asSlot(24.0f, 24.0f);
-                itemSlot.background().set(ShopEditorStyles.BG_INPUT);
+                itemSlot.background().set(EditorStyles.BG_INPUT);
                 itemSlot.borderWidth(1.0f);
                 itemSlot.radius(3.0f);
                 itemSlot.layout(s -> s.fixed(24.0f, 24.0f).flexNone());
@@ -373,9 +365,9 @@ public class ShopMoneyWorkspaceView extends LinearBox {
         badge.themeEnabled(false);
         badge.boxVisualEnabled(true);
         badge.backgroundVisible(true);
-        badge.background(ShopEditorStyles.BG_INPUT);
+        badge.background(EditorStyles.BG_INPUT);
         badge.borderVisible(true);
-        badge.border(ShopEditorStyles.BORDER_DEFAULT);
+        badge.border(EditorStyles.BORDER_DEFAULT);
         badge.borderWidth(1.0f);
         badge.radius(3.0f);
         badge.layout(
@@ -385,73 +377,39 @@ public class ShopMoneyWorkspaceView extends LinearBox {
                                 .justifyContent(Justify.CENTER)
                                 .flexNone());
         Label sym = new Label(symbol);
-        sym.color().set(ShopEditorStyles.WARNING_YELLOW);
+        sym.color().set(EditorStyles.WARNING_YELLOW);
         badge.addChild(sym);
         return badge;
     }
 
     private void openCurrencyContextMenu(float x, float y, Object target) {
-        OverlayLayer overlay = findOverlayLayer(this);
-        if (overlay == null) return;
-
-        if (activeCurrencyContextMenu != null) {
-            overlay.removeOverlay(activeCurrencyContextMenu);
-            activeCurrencyContextMenu = null;
-        }
-
-        float menuWidth = 140.0f;
-        ContextMenu menu = new ContextMenu();
-        ShopEditorStyles.styleContextMenu(menu);
-
         boolean canDelete =
                 !(target instanceof ICurrency cur
-                                && ShopEditorState.get().isDefaultCurrency(cur.getId()))
+                        && ShopEditorState.get().isDefaultCurrency(cur.getId()))
                         && !(target instanceof CurrencyDraft draft
-                                && ShopEditorState.get().isDefaultCurrency(draft.id()));
-
-        // 1. Duplicate
-        ShopEditorStyles.addContextMenuItem(
-                menu,
-                "Duplicate",
-                true,
-                menuWidth,
-                () -> {
-                    if (target instanceof CurrencyDraft draft) {
-                        ShopEditorState.get().duplicateCurrency(draft);
-                    } else if (target instanceof ICurrency cur) {
-                        ShopEditorState.get().duplicateCurrency(cur);
-                    }
-                    refreshView();
-                });
-
-        // 2. Delete
-        ShopEditorStyles.addContextMenuItem(
-                menu,
-                "Delete",
-                canDelete,
-                menuWidth,
-                () -> {
-                    if (target instanceof CurrencyDraft draft) {
-                        ShopEditorState.get().deleteCurrency(draft);
-                    } else if (target instanceof ICurrency cur) {
-                        ShopEditorState.get().deleteCurrency(cur);
-                    }
-                    refreshView();
-                });
-
-        menu.openAt(x, y);
-        overlay.addOverlay(menu);
-        activeCurrencyContextMenu = menu;
+                        && ShopEditorState.get().isDefaultCurrency(draft.id()));
+        ShopEditorMenus.open(
+                x,
+                y,
+                List.of(
+                        ContextMenus.Entry.of("Duplicate", () -> {
+                            if (target instanceof CurrencyDraft draft) {
+                                ShopEditorState.get().duplicateCurrency(draft);
+                            } else if (target instanceof ICurrency cur) {
+                                ShopEditorState.get().duplicateCurrency(cur);
+                            }
+                            refreshView();
+                        }),
+                        ContextMenus.Entry.of("Delete", canDelete, () -> {
+                            if (target instanceof CurrencyDraft draft) {
+                                ShopEditorState.get().deleteCurrency(draft);
+                            } else if (target instanceof ICurrency cur) {
+                                ShopEditorState.get().deleteCurrency(cur);
+                            }
+                            refreshView();
+                        })));
     }
 
-    private static OverlayLayer findOverlayLayer(Widget start) {
-        Widget current = start;
-        while (current != null) {
-            if (current instanceof OverlayLayer layer) return layer;
-            current = current.parent();
-        }
-        return ShopEditorScreen.getActiveOverlay();
-    }
 
     public void scrollToCurrency(Object target) {
         if (target == null) return;

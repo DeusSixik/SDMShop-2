@@ -1,13 +1,12 @@
 package dev.sixik.sdmshop2.libs.sdmeconomy;
 
-import dev.architectury.event.events.common.PlayerEvent;
-import dev.architectury.platform.Platform;
+import dev.sixik.sdmshop2.libs.platform.loader.PlatformEvents;
+import dev.sixik.sdmshop2.libs.platform.loader.PlatformHooks;
+import dev.sixik.sdmshop2.libs.platform.PlatformNetwork;
 import dev.sixik.sdmshop2.libs.platform.SDMPlatform;
 import dev.sixik.sdmshop2.libs.platform.ServerOperation;
-import dev.sixik.sdmshop2.libs.platform.utils.repositoryManager.JsonRepositoryManager;
-import dev.sixik.sdmshop2.libs.platform.utils.repositoryManager.MongoRepositoryManager;
-import dev.sixik.sdmshop2.libs.platform.utils.repositoryManager.RepositoryManager;
-import dev.sixik.sdmshop2.libs.platform.utils.repositoryManager.RepositoryManagerRegistry;
+import dev.sixik.sdmal.api.repository.RepositoryManager;
+import dev.sixik.sdmshop2.libs.platform.utils.repository.ModRepositories;
 import dev.sixik.sdmshop2.libs.sdmeconomy.config.SDMEconomyConfigHolder;
 import dev.sixik.sdmshop2.libs.sdmeconomy.config.SDMEconomyDataStorageConfig;
 import dev.sixik.sdmshop2.libs.sdmeconomy.custom_currency.BasicCoinCurrency;
@@ -24,6 +23,7 @@ import net.minecraft.world.level.storage.LevelResource;
 import org.jetbrains.annotations.Nullable;
 
 import java.nio.file.Path;
+import java.util.UUID;
 import java.util.concurrent.atomic.AtomicBoolean;
 
 public class SDMEconomyPlatform {
@@ -43,15 +43,12 @@ public class SDMEconomyPlatform {
     public static RepositoryManager getRepositoryManager(MinecraftServer server) {
         if (instance == null) {
             final var config = SDMEconomyPlatform.getDataStorageConfig();
-            instance = switch (config.storageType) {
-                case JSON -> new JsonRepositoryManager(SDMPlatform.resolveSdmDir(Platform.getConfigFolder(), "economy"));
-                case MONGODB -> new MongoRepositoryManager(config.mongodb.uri, config.mongodb.database, config.mongodb.serverName);
-                case CUSTOM -> RepositoryManagerRegistry.createOrDefault(
-                        "sdm_economy",
-                        server,
-                        () -> new JsonRepositoryManager(SDMPlatform.resolveSdmDir(Platform.getConfigFolder(), "economy"))
-                );
-            };
+            instance = ModRepositories.createManager(
+                    config.storageType,
+                    SDMPlatform.resolveSdmDir(PlatformHooks.get().configDir(), "economy"),
+                    config.mongodb.uri, config.mongodb.database, config.mongodb.serverName,
+                    "sdm_economy"
+            );
         }
 
         return instance;
@@ -107,14 +104,14 @@ public class SDMEconomyPlatform {
             }
         });
 
-        SDMEconomyPlatform.loadConfigDir(Platform.getConfigFolder());
+        SDMEconomyPlatform.loadConfigDir(PlatformHooks.get().configDir());
         SDMEconomyCurrencyRegistry.registerStoredCurrency(BasicCoinCurrency.CURRENCY);
         SDMEconomyCurrencyRegistry.registerType(ResourceLocation.tryBuild("minecraft", "item"), ExternalItemCurrency.TYPE);
         shutdownHook();
 
         SDMEconomyNetwork.init();
-        PlayerEvent.PLAYER_JOIN.register(SDMEconomyPlatform::onPlayerJoin);
-        PlayerEvent.PLAYER_QUIT.register(SDMEconomyPlatform::onPlayerLeft);
+        PlatformEvents.onPlayerJoin(SDMEconomyPlatform::onPlayerJoin);
+        PlatformEvents.onPlayerQuit(SDMEconomyPlatform::onPlayerLeft);
 
         SDMEconomyIntegrations.init();
     }
@@ -144,7 +141,7 @@ public class SDMEconomyPlatform {
     public static void onPlayerLeft(ServerPlayer player) {
         SDMEconomyService service = SDMEconomyService.getInstance();
         if (service != null) {
-            service.unloadPlayer(player.getGameProfile().getId());
+            service.unloadPlayer(player.getUUID());
         }
     }
 
@@ -173,19 +170,37 @@ public class SDMEconomyPlatform {
     }
 
     public static void broadcastCurrencies() {
-        if (server == null) return;
+        final MinecraftServer current = server;
+        if (current == null) return;
+
+        // Вызов может прийти из потока MongoDB change stream: список игроков читаем только в серверном потоке.
+        if (!current.isSameThread()) {
+            current.execute(SDMEconomyPlatform::broadcastCurrencies);
+            return;
+        }
 
         final CompoundTag nbt = SDMEconomyCurrencyRegistry.serializeCurrencies();
-        final SendDynamicCurrencyS2C packet = new SendDynamicCurrencyS2C(nbt);
+        final SendDynamicCurrencyS2C packet = SendDynamicCurrencyS2C.of(nbt);
 
-        for (ServerPlayer player : server.getPlayerList().getPlayers()) {
-            packet.sendTo(player);
-        }
+        PlatformNetwork.trySend(packet, current.getPlayerList().getPlayers());
     }
 
     public static void onPlayerJoin(ServerPlayer player) {
-        new SendDynamicCurrencyS2C().sendTo(player);
-        new SendPlayerAccountS2C(player).sendTo(player);
+        // У игрока может не быть мода (на Fabric ванильный клиент может зайти на сервер).
+        if (!PlatformNetwork.trySend(SendDynamicCurrencyS2C.current(), player)) return;
+        PlatformNetwork.trySend(SendPlayerAccountS2C.of(player), player);
+    }
+
+    /**
+     * Отправляет игроку актуальный аккаунт, если он онлайн. Безопасно вызывать из любого потока.
+     */
+    public static void syncPlayerAccount(UUID gameProfileId) {
+        final MinecraftServer current = server;
+        if (current == null || gameProfileId == null) {
+            return;
+        }
+
+        current.execute(() -> syncPlayerAccount(current.getPlayerList().getPlayer(gameProfileId)));
     }
 
     public static void syncPlayerAccount(ServerPlayer player) {
@@ -193,6 +208,6 @@ public class SDMEconomyPlatform {
             return;
         }
 
-        new SendPlayerAccountS2C(player).sendTo(player);
+        PlatformNetwork.trySend(SendPlayerAccountS2C.of(player), player);
     }
 }

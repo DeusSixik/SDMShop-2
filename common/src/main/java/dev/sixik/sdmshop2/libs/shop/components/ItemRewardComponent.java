@@ -1,5 +1,6 @@
 package dev.sixik.sdmshop2.libs.shop.components;
 
+import dev.sixik.sdmshop2.utils.ItemStacks;
 import dev.sixik.sdmshop2.libs.sdmeconomy.icons.CurrencyIcon;
 import dev.sixik.sdmshop2.libs.sdmeconomy.icons.IconType;
 import dev.sixik.sdmshop2.libs.shop.client.ui.widgets.ShopRenderWidgets;
@@ -15,8 +16,6 @@ import dev.sixik.unigui.api.widget.Widget;
 
 import lombok.Getter;
 
-import net.fabricmc.api.EnvType;
-import net.fabricmc.api.Environment;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerPlayer;
@@ -63,7 +62,6 @@ public class ItemRewardComponent extends RewardComponent {
     }
 
     @Override
-    @Environment(EnvType.CLIENT)
     public @Nullable Widget createRender() {
         return ShopRenderWidgets.item(rewardItem.copyWithCount(amount));
     }
@@ -72,7 +70,7 @@ public class ItemRewardComponent extends RewardComponent {
     public @Nullable Component getDisplayTitle() {
         return Component.empty()
                 .append(rewardItem.getHoverName())
-                .withStyle(rewardItem.getRarity().color);
+                .withStyle(ItemStacks.rarityColor(rewardItem));
     }
 
     private static class Type extends SerializedComponentType<ItemRewardComponent> {
