@@ -12,8 +12,8 @@ import dev.sixik.sdmshop2.libs.shop.editor.ShopEditSession;
 import dev.sixik.sdmshop2.libs.shop.register.ShopRegister;
 import dev.sixik.unigui.api.screen.UniScreen;
 import dev.sixik.unigui.api.widget.Widget;
-import dev.sixik.unigui.editor.EditorPanel;
-import dev.sixik.unigui.editor.EditorShell;
+import dev.sixik.unigui.editor.EditorContext;
+import dev.sixik.unigui.editorkit.EditorShell;
 import dev.sixik.unigui.editor.style.ToolButton;
 import dev.sixik.unigui.widgets.containers.StackPanel;
 import dev.sixik.unigui.widgets.docking.DockingRoot;
@@ -71,7 +71,7 @@ public class ShopEditorScreenTest {
         EditorShell shell = ShopEditorScreen.getShell();
         assertNotNull(shell);
         assertEquals(ShopEditorScreen.PANEL_IDS,
-                shell.panels().stream().map(EditorPanel::id).toList());
+                shell.panels().stream().map(EditorShell.Panel::id).toList());
 
         for (String id : ShopEditorScreen.PANEL_IDS) {
             assertNotNull(dockingRoot.findPane(id), "Pane must be open in the default layout: " + id);
@@ -85,13 +85,14 @@ public class ShopEditorScreenTest {
         assertTrue(root instanceof StackPanel);
         assertNotNull(ShopEditorScreen.getActiveOverlay());
 
-        EditorShell shell = ShopEditorScreen.getShell();
-        assertTrue(shell.context().commands().menus().contains(I18n.get("shop.ui.editor.menu.file")),
+        EditorContext context = ShopEditorScreen.editorContext();
+        assertNotNull(context);
+        assertTrue(context.commands().menus().contains(I18n.get("shop.ui.editor.menu.file")),
                 "Menu bar must contain the File menu");
-        assertTrue(shell.context().commands().menus().contains("Window"),
+        assertTrue(context.commands().menus().contains("Window"),
                 "Menu bar must contain the Window menu");
         for (String id : ShopEditorScreen.PANEL_IDS) {
-            assertTrue(shell.context().commands().find("window.open." + id).isPresent(),
+            assertTrue(context.commands().find("window.open." + id).isPresent(),
                     "Window menu must open pane " + id);
         }
 

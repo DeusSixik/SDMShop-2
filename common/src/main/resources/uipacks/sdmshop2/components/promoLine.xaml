@@ -1,0 +1,13 @@
+<Component xmlns:x="https://unigui.dev/xaml" x:Name="SdmShopPromoLine">
+    <Component.Contract>
+        <Param Name="Text" Type="string" Default="-20%"/>
+        <Param Name="Time" Type="string" Default="2h"/>
+        <Param Name="Active" Type="bool" Default="true"/>
+    </Component.Contract>
+    <!-- A promotion or its effect. Active ones get a green dot; Time is how long it still lasts. -->
+    <HBox id="promo" spacing="4" alignItems="center">
+        <Label id="active" text="●" color="#FF6BD66B" visible="{Param Active}"/>
+        <Label id="text" flexGrow="1" text="{Param Text}"/>
+        <Label id="time" text="{Param Time}" color="#FF8A8F98"/>
+    </HBox>
+</Component>

@@ -2,6 +2,7 @@ package dev.sixik.sdmshop2.forge;
 
 import dev.sixik.sdmshop2.libs.platform.loader.PlatformEvents;
 import dev.sixik.sdmshop2.libs.shop.client.SDMShopClientKeybinds;
+import dev.sixik.sdmshop2.libs.shop.client.ui.xaml.ShopUiScreen;
 import net.minecraft.client.Minecraft;
 import net.minecraftforge.event.TickEvent;
 //? if <26.1 {
@@ -25,5 +26,6 @@ final class SDMShop2ForgeClient {
         });
         //?}
         SDMShopClientKeybinds.init();
+        ShopUiScreen.init();
     }
 }

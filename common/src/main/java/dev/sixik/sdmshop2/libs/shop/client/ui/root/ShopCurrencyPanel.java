@@ -148,7 +148,17 @@ public final class ShopCurrencyPanel extends LinearBox {
         this.addChild(row);
     }
 
-    private Widget buildCurrencyIconWidget(
+    /**
+     * Creates the icon of a live currency as shown in the wallet panel.
+     *
+     * @param currency currency to draw, or null for the fallback coin.
+     * @return fresh 14x14 icon widget.
+     */
+    public static Widget currencyIcon(@Nullable ICurrency currency) {
+        return buildCurrencyIconWidget(null, currency);
+    }
+
+    private static Widget buildCurrencyIconWidget(
             @Nullable CurrencyDraft draft, @Nullable ICurrency currency) {
         if (draft != null) {
             if (draft.kind() == CurrencyDraft.Kind.ITEM
@@ -205,7 +215,7 @@ public final class ShopCurrencyPanel extends LinearBox {
         return itemIcon(new ItemStack(Items.GOLD_NUGGET));
     }
 
-    private HBox createTextIconBadge(String symbol) {
+    private static HBox createTextIconBadge(String symbol) {
         HBox badge = new HBox();
         ShopStyles.surface(badge, ShopTheme.GOLD_SUBTLE_BG, ShopTheme.GOLD_SOFT_BORDER, ShopTheme.RADIUS_BADGE);
         badge.layout(

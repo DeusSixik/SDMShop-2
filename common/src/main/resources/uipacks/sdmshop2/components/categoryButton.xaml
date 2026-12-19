@@ -1,0 +1,16 @@
+<Component xmlns:x="https://unigui.dev/xaml" x:Name="SdmShopCategoryButton">
+    <Component.Contract>
+        <Param Name="Title" Type="string" Default="All"/>
+        <Param Name="Count" Type="int" Default="0"/>
+        <Param Name="Icon" Type="string" Default=""/>
+        <Param Name="Selected" Type="bool" Default="false"/>
+        <Event Name="Pick" Direction="Out"/>
+    </Component.Contract>
+    <!-- A category in the side list. The screen marks the chosen one with Selected and listens to Pick. -->
+    <HBox id="category" spacing="4" alignItems="center">
+        <Label id="marker" text="▸" color="#FFE8C468" visible="{Param Selected}"/>
+        <SdmShopIcon id="icon" icon="{Param Icon}" size="12"/>
+        <Button id="pick" flexGrow="1" text="{Param Title}" onClick="{Raise Pick}"/>
+        <Label id="count" text="{Param Count}" color="#FF8A8F98"/>
+    </HBox>
+</Component>

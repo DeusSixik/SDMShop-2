@@ -1,0 +1,122 @@
+<Component xmlns:x="https://unigui.dev/xaml" x:Name="SdmShopOfferCard">
+    <Component.Contract>
+        <Param Name="Offer" Type="struct:SdmShopOffer"/>
+        <Var Name="Title" Type="string" Default=""/>
+        <Var Name="Icon" Type="string" Default=""/>
+        <Var Name="Star" Type="string" Default="☆"/>
+        <Var Name="PriceText" Type="string" Default=""/>
+        <Var Name="Discounted" Type="bool" Default="false"/>
+        <Var Name="Surcharged" Type="bool" Default="false"/>
+        <Var Name="SaleText" Type="string" Default=""/>
+        <Var Name="SurchargeText" Type="string" Default=""/>
+        <Var Name="Limited" Type="bool" Default="false"/>
+        <Var Name="LimitText" Type="string" Default=""/>
+        <Var Name="OnCooldown" Type="bool" Default="false"/>
+        <Var Name="CooldownText" Type="string" Default=""/>
+        <Var Name="CanBuy" Type="bool" Default="false"/>
+        <Event Name="Open" Direction="Out"/>
+        <Event Name="Favorite" Direction="Out"/>
+    </Component.Contract>
+    <Component.Graph>
+        <Comment Id="card" Text="shop.ui.pack.comment.card.card" X="-20" Y="-50" Width="1000" Height="620"/>
+        <Comment Id="price" Text="shop.ui.pack.comment.card.price" X="-20" Y="650" Width="1240" Height="620"/>
+        <Comment Id="limits" Text="shop.ui.pack.comment.card.limits" X="-20" Y="1350" Width="1240" Height="620"/>
+        <Node Id="construct" Type="Event.Construct" X="0" Y="0"/>
+        <Node Id="offer" Type="Param.Get" X="0" Y="220" Name="Offer"/>
+        <Node Id="info" Type="Struct.Break" X="240" Y="220" Struct="SdmShopOffer"/>
+        <Node Id="setTitle" Type="Var.Set" X="240" Y="0" Name="Title"/>
+        <Node Id="setIcon" Type="Var.Set" X="480" Y="0" Name="Icon"/>
+        <Node Id="starOn" Type="Value.Literal" X="480" Y="330" ValueType="string" Value="★"/>
+        <Node Id="starOff" Type="Value.Literal" X="480" Y="440" ValueType="string" Value="☆"/>
+        <Node Id="star" Type="Logic.Select" X="720" Y="330"/>
+        <Node Id="setStar" Type="Var.Set" X="720" Y="0" Name="Star"/>
+        <Node Id="priceText" Type="SdmShop.PriceText" X="0" Y="810"/>
+        <Node Id="price" Type="SdmShop.Price" X="0" Y="920"/>
+        <Node Id="priceInfo" Type="Struct.Break" X="240" Y="920" Struct="SdmShopPrice"/>
+        <Node Id="percent" Type="SdmShop.FormatAmount" X="480" Y="1030"/>
+        <Node Id="saleText" Type="Text.Concat" X="720" Y="1030" a="-"/>
+        <Node Id="salePercent" Type="Text.Concat" X="960" Y="1030" b="%"/>
+        <Node Id="extraText" Type="Text.Concat" X="720" Y="1140" a="+"/>
+        <Node Id="extraPercent" Type="Text.Concat" X="960" Y="1140" b="%"/>
+        <Node Id="setPrice" Type="Var.Set" X="0" Y="700" Name="PriceText"/>
+        <Node Id="setDiscounted" Type="Var.Set" X="240" Y="700" Name="Discounted"/>
+        <Node Id="setSurcharged" Type="Var.Set" X="480" Y="700" Name="Surcharged"/>
+        <Node Id="setSale" Type="Var.Set" X="720" Y="700" Name="SaleText"/>
+        <Node Id="setExtra" Type="Var.Set" X="960" Y="700" Name="SurchargeText"/>
+        <Node Id="limit" Type="SdmShop.Limit" X="0" Y="1510"/>
+        <Node Id="limitInfo" Type="Struct.Break" X="240" Y="1510" Struct="SdmShopLimit"/>
+        <Node Id="limitText" Type="SdmShop.Translate" X="480" Y="1620" key="shop.ui.pack.limit"/>
+        <Node Id="cooldown" Type="SdmShop.Cooldown" X="0" Y="1730"/>
+        <Node Id="notReady" Type="Logic.Not" X="240" Y="1730"/>
+        <Node Id="duration" Type="SdmShop.FormatDuration" X="240" Y="1840"/>
+        <Node Id="cooldownText" Type="SdmShop.Translate" X="480" Y="1840" key="shop.ui.pack.cooldown"/>
+        <Node Id="canBuy" Type="SdmShop.CanPurchase" X="720" Y="1840"/>
+        <Node Id="setLimited" Type="Var.Set" X="0" Y="1400" Name="Limited"/>
+        <Node Id="setLimit" Type="Var.Set" X="240" Y="1400" Name="LimitText"/>
+        <Node Id="setOnCooldown" Type="Var.Set" X="480" Y="1400" Name="OnCooldown"/>
+        <Node Id="setCooldown" Type="Var.Set" X="720" Y="1400" Name="CooldownText"/>
+        <Node Id="setCanBuy" Type="Var.Set" X="960" Y="1400" Name="CanBuy"/>
+        <Wire From="offer.value" To="info.value"/>
+        <Wire From="info.title" To="setTitle.value"/>
+        <Wire From="info.icon" To="setIcon.value"/>
+        <Wire From="info.favorite" To="star.condition"/>
+        <Wire From="starOn.value" To="star.a"/>
+        <Wire From="starOff.value" To="star.b"/>
+        <Wire From="star.result" To="setStar.value"/>
+        <Wire From="offer.value" To="priceText.offer"/>
+        <Wire From="offer.value" To="price.offer"/>
+        <Wire From="priceText.text" To="setPrice.value"/>
+        <Wire From="price.price" To="priceInfo.value"/>
+        <Wire From="priceInfo.discounted" To="setDiscounted.value"/>
+        <Wire From="priceInfo.surcharged" To="setSurcharged.value"/>
+        <Wire From="priceInfo.changePercent" To="percent.amount"/>
+        <Wire From="percent.text" To="saleText.b"/>
+        <Wire From="saleText.result" To="salePercent.a"/>
+        <Wire From="salePercent.result" To="setSale.value"/>
+        <Wire From="percent.text" To="extraText.b"/>
+        <Wire From="extraText.result" To="extraPercent.a"/>
+        <Wire From="extraPercent.result" To="setExtra.value"/>
+        <Wire From="offer.value" To="limit.offer"/>
+        <Wire From="offer.value" To="cooldown.offer"/>
+        <Wire From="offer.value" To="canBuy.offer"/>
+        <Wire From="limit.limit" To="limitInfo.value"/>
+        <Wire From="limitInfo.limited" To="setLimited.value"/>
+        <Wire From="limitInfo.available" To="limitText.arg1"/>
+        <Wire From="limitInfo.capacity" To="limitText.arg2"/>
+        <Wire From="limitText.text" To="setLimit.value"/>
+        <Wire From="cooldown.ready" To="notReady.value"/>
+        <Wire From="notReady.result" To="setOnCooldown.value"/>
+        <Wire From="cooldown.remainingMs" To="duration.milliseconds"/>
+        <Wire From="duration.text" To="cooldownText.arg1"/>
+        <Wire From="cooldownText.text" To="setCooldown.value"/>
+        <Wire From="canBuy.result" To="setCanBuy.value"/>
+        <Wire From="construct.then" To="setTitle.exec"/>
+        <Wire From="setTitle.then" To="setIcon.exec"/>
+        <Wire From="setIcon.then" To="setStar.exec"/>
+        <Wire From="setStar.then" To="setPrice.exec"/>
+        <Wire From="setPrice.then" To="setDiscounted.exec"/>
+        <Wire From="setDiscounted.then" To="setSurcharged.exec"/>
+        <Wire From="setSurcharged.then" To="setSale.exec"/>
+        <Wire From="setSale.then" To="setExtra.exec"/>
+        <Wire From="setExtra.then" To="setLimited.exec"/>
+        <Wire From="setLimited.then" To="setLimit.exec"/>
+        <Wire From="setLimit.then" To="setOnCooldown.exec"/>
+        <Wire From="setOnCooldown.then" To="setCooldown.exec"/>
+        <Wire From="setCooldown.then" To="setCanBuy.exec"/>
+    </Component.Graph>
+    <HBox id="card" spacing="6" alignItems="center" padding="4" background="#1E2026E0">
+        <Button id="favorite" text="{Var Star}" onClick="{Raise Favorite}"/>
+        <SdmShopIcon id="icon" icon="{Var Icon}" size="16"/>
+        <VBox flexGrow="1" spacing="1">
+            <Label id="title" text="{Var Title}"/>
+            <HBox spacing="6">
+                <Label id="limit" text="{Var LimitText}" color="#FF8A8F98" visible="{Var Limited}"/>
+                <Label id="cooldown" text="{Var CooldownText}" color="#FFE06C6C" visible="{Var OnCooldown}"/>
+            </HBox>
+        </VBox>
+        <Label id="sale" text="{Var SaleText}" color="#FF6BD66B" visible="{Var Discounted}"/>
+        <Label id="surcharge" text="{Var SurchargeText}" color="#FFE06C6C" visible="{Var Surcharged}"/>
+        <Label id="price" text="{Var PriceText}" color="#FFE8C468"/>
+        <Button id="buy" text="{Lang shop.ui.pack.buy}" enabled="{Var CanBuy}" onClick="{Raise Open}"/>
+    </HBox>
+</Component>

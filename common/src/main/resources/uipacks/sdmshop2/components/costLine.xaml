@@ -1,0 +1,18 @@
+<Component xmlns:x="https://unigui.dev/xaml" x:Name="SdmShopCostLine">
+    <Component.Contract>
+        <Param Name="Icon" Type="string" Default="item:minecraft:emerald"/>
+        <Param Name="Title" Type="string" Default="Emerald"/>
+        <Param Name="Amount" Type="string" Default="25.60"/>
+        <Param Name="BaseAmount" Type="string" Default="32"/>
+        <Param Name="Changed" Type="bool" Default="true"/>
+        <Param Name="Missing" Type="bool" Default="false"/>
+    </Component.Contract>
+    <!-- One cost of the chosen group: the old price is shown only when a promotion changed it. -->
+    <HBox id="cost" spacing="4" alignItems="center">
+        <SdmShopIcon id="icon" icon="{Param Icon}" size="12"/>
+        <Label id="base" text="{Param BaseAmount}" color="#FF8A8F98" visible="{Param Changed}"/>
+        <Label id="amount" text="{Param Amount}" color="#FFE8C468"/>
+        <Label id="title" flexGrow="1" text="{Param Title}"/>
+        <Label id="missing" text="{Lang shop.ui.pack.not_enough}" color="#FFE06C6C" visible="{Param Missing}"/>
+    </HBox>
+</Component>

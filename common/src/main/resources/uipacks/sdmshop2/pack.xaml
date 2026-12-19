@@ -1,0 +1,1 @@
+<Pack Id="sdmshop2" Version="1.0" Name="SDM Shop" Description="Default UI pack of SDM Shop. Copy it in the UniGUI UI Editor and rebuild the shop window your way: data comes from the 'SDM Shop' nodes, purchases go through the Purchase function and are checked by the server."/>
