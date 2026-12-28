@@ -1,14 +1,20 @@
 package dev.sixik.sdmshop2.libs.shop.client.ui.xaml;
 
 import dev.sixik.sdmshop2.libs.shop.base.ShopOffer;
-import dev.sixik.sdmshop2.libs.shop.client.cache.ClientCacheKeys;
+import dev.sixik.sdmshop2.libs.shop.client.cache.PersistentEditSession;
 import dev.sixik.sdmshop2.libs.shop.client.cache.ShopClientCache;
 import dev.sixik.sdmshop2.libs.shop.client.ui.api.ShopOfferPresentation;
 import dev.sixik.sdmshop2.libs.shop.client.ui.editor.ShopEditorScreen;
 import dev.sixik.sdmshop2.libs.shop.client.ui.editor.ShopEditorState;
+import dev.sixik.sdmshop2.libs.shop.client.ui.editor.ShopExistingSessionModal;
+import dev.sixik.sdmshop2.libs.shop.client.ui.ShopUiScale;
+import dev.sixik.sdmshop2.libs.shop.client.ui.widgets.ShopToasts;
+import dev.sixik.sdmshop2.libs.shop.client.SDMShopClient;
+import dev.sixik.unigui.api.widget.Widget;
+import dev.sixik.unigui.impl.core.DefaultUIContext;
+import dev.sixik.unigui.widgets.feedback.OverlayLayer;
 import dev.sixik.sdmshop2.libs.shop.network.ShopNetworkManager;
 import dev.sixik.sdmshop2.utils.ShopUtils;
-import dev.sixik.sdmshop2.libs.shop.serializer.codec.FieldCodecs;
 import dev.sixik.unigui.xaml.component.Args;
 import dev.sixik.unigui.xaml.component.ComponentInstance;
 import dev.sixik.unigui.xaml.component.Contract;
@@ -33,8 +39,8 @@ import static dev.sixik.sdmshop2.libs.shop.client.ui.xaml.ShopUiStructs.*;
  * скидки и акции — делает граф пака с помощью нод {@link ShopUiNodes}. Пак по умолчанию лежит в
  * {@code uipacks/sdmshop2/}; игрок переделывает его в UI Editor, а покупку всегда проверяет сервер.</p>
  *
- * <p>Встроенный Java-экран остаётся основным: пак открывается, только если игрок включил его в настройках
- * ({@link #enabled()}) и экран {@value #SCREEN} нашёлся.</p>
+ * <p>Магазин открывается этим экраном; встроенный Java-экран остаётся запасным — он открывается, если экран
+ * {@value #SCREEN} не нашёлся или не загрузился.</p>
  */
 public final class ShopUiScreen {
     /**
@@ -75,6 +81,13 @@ public final class ShopUiScreen {
                     .description("Opens the shop editor for admins")
                     .body(ShopUiScreen::openEditor))
             .function("Close", f -> f.description("Closes the window").body(ShopUiScreen::closeScreen))
+            .function("SetUiScale", f -> f.input("scale", "float").output("applied", "float")
+                    .description("Sets the shop window scale (multiplier over Minecraft GUI Scale, 0.5-1.5) and "
+                            + "returns the stored value")
+                    .body(ShopUiScreen::setUiScale))
+            .function("ShowToast", f -> f.input("text", "string").input("ok", "bool")
+                    .description("Shows a short message at the bottom of the window, green or red")
+                    .body(ShopUiScreen::showToast))
             .sample("Title", "Shop")
             .sample("IsAdmin", true)
             .sample("Offers", ShopUiSamples.offers())
@@ -101,6 +114,7 @@ public final class ShopUiScreen {
             ShopUiStructs.register();
             ShopUiNodes.register();
             ShopUiWidgets.register();
+            ShopUiBlocks.register();
             ShopUiLang.register();
             registration = UiMods.register(contract());
         } catch (RuntimeException | LinkageError broken) {
@@ -108,22 +122,6 @@ public final class ShopUiScreen {
             failed = true;
             LOGGER.error("Failed to register the {} UI contract; the built-in shop screen is used", SCREEN, broken);
         }
-    }
-
-    /**
-     * @return включил ли игрок экран из UI-пака
-     */
-    public static boolean enabled() {
-        Boolean value = ShopClientCache.get().get(ClientCacheKeys.SHOP_CUSTOM_UI, FieldCodecs.BOOL, false);
-        return value != null && value;
-    }
-
-    /**
-     * @param value открывать ли магазин экраном из UI-пака
-     */
-    public static void setEnabled(boolean value) {
-        ShopClientCache.get().set(ClientCacheKeys.SHOP_CUSTOM_UI, FieldCodecs.BOOL, value);
-        ShopClientCache.saveAsync();
     }
 
     /**
@@ -135,16 +133,24 @@ public final class ShopUiScreen {
     }
 
     /**
-     * Открывает экран пака, если он включён и найден.
+     * Открывает экран пака, если он найден.
      *
      * @return {@code true}, если экран открыт; иначе вызывающий открывает Java-экран
      */
     public static boolean tryOpen() {
-        if (!enabled() || !available()) return false;
+        if (!available()) return false;
         try {
             close();
             ShopUiPrices.clear();
-            UiScreenHandle handle = UiMods.open(SCREEN, data());
+            UiScreenHandle handle = UiMods.screen(SCREEN, data());
+            // Масштаб как у встроенного окна: GUI Scale Minecraft × множитель игрока.
+            if (handle.screen() != null) {
+                handle.screen().scaleWithGameGui(true);
+                if (handle.screen().context() instanceof DefaultUIContext context) {
+                    context.scaleProvider(ShopUiScale.provider());
+                }
+            }
+            handle.openGui();
             current = handle;
             requestPrices();
             return true;
@@ -278,6 +284,15 @@ public final class ShopUiScreen {
 
     private static Object openEditor(ComponentInstance screen, Args args) {
         if (!ShopUtils.isPlayerAdmin(ShopUiData.player())) return false;
+        PersistentEditSession saved = ShopClientCache.getEditSession();
+        if (saved != null && saved.shopId() != null && SDMShopClient.Shop != null
+                && !saved.shopId().equals(SDMShopClient.Shop.getId())) {
+            // Несохранённая сессия другого магазина: спрашиваем игрока, как во встроенном окне.
+            OverlayLayer layer = overlay(screen);
+            if (layer == null) return false;
+            layer.addOverlay(new ShopExistingSessionModal(saved, SDMShopClient.Shop.getId()));
+            return false;
+        }
         close();
         ShopEditorState.get().startEditor(false);
         ShopEditorScreen.open();
@@ -286,6 +301,34 @@ public final class ShopUiScreen {
 
     private static Object closeScreen(ComponentInstance screen, Args args) {
         close();
+        return null;
+    }
+
+    private static Object setUiScale(ComponentInstance screen, Args args) {
+        if (args.get("scale") instanceof Number number) ShopUiScale.set(number.floatValue());
+        return (double) ShopUiScale.get();
+    }
+
+    private static Object showToast(ComponentInstance screen, Args args) {
+        String text = args.get("text") instanceof String value ? value : "";
+        ShopToasts.show(overlay(screen), text, Boolean.TRUE.equals(args.get("ok")));
+        return null;
+    }
+
+    /**
+     * @return слой подсказок и окон экрана: корень пака или первый {@code OverlayLayer} под ним
+     */
+    static @Nullable OverlayLayer overlay(ComponentInstance screen) {
+        return screen == null ? null : findOverlay(screen.widget());
+    }
+
+    private static @Nullable OverlayLayer findOverlay(@Nullable Widget widget) {
+        if (widget == null) return null;
+        if (widget instanceof OverlayLayer layer) return layer;
+        for (Widget child : widget.children()) {
+            OverlayLayer found = findOverlay(child);
+            if (found != null) return found;
+        }
         return null;
     }
 }

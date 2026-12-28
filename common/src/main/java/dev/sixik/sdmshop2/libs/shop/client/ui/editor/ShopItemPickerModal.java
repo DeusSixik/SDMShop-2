@@ -51,7 +51,6 @@ public class ShopItemPickerModal extends Box implements OverlayHostAware {
         this.onSelect = onSelect;
 
         themeEnabled(false);
-        boxVisualEnabled(true);
         backgroundVisible(true);
         background(new MutableColor(0.0f, 0.0f, 0.0f, 0.70f));
 
@@ -107,7 +106,6 @@ public class ShopItemPickerModal extends Box implements OverlayHostAware {
 
     private void buildModalWindow() {
         windowCard.themeEnabled(false);
-        windowCard.boxVisualEnabled(true);
         windowCard.backgroundVisible(true);
         windowCard.background().set(EditorStyles.BG_WINDOW);
         windowCard.borderVisible(true);

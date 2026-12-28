@@ -6,7 +6,6 @@ import dev.sixik.unigui.api.layout.LayoutSize;
 import dev.sixik.unigui.api.math.ColorView;
 import dev.sixik.unigui.api.math.RectView;
 import dev.sixik.unigui.api.render.DrawScope;
-import dev.sixik.unigui.api.render.RenderContext;
 import dev.sixik.unigui.api.widget.Visibility;
 import dev.sixik.unigui.impl.widget.WidgetBase;
 import net.minecraft.client.Minecraft;
@@ -59,12 +58,11 @@ public final class ShopStrikethroughLabel extends WidgetBase {
     }
 
     @Override
-    public void render(RenderContext context) {
-        if (visibility() != Visibility.VISIBLE || context == null || text.isEmpty()) return;
+    protected void paintContent(DrawScope draw) {
+        if (text.isEmpty()) return;
         RectView b = layoutBounds();
         if (b.width() <= 0.0f || b.height() <= 0.0f) return;
 
-        DrawScope draw = new DrawScope(context, transform(), b);
         float textY = b.y() + Math.max(0.0f, (b.height() - 8.0f) * 0.5f);
         draw.pushTextClip(b.x(), b.y(), b.width(), b.height());
         try {

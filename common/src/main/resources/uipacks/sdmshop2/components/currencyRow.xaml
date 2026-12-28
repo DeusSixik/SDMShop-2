@@ -1,0 +1,33 @@
+<Component xmlns:x="https://unigui.dev/xaml" x:Name="SdmShopCurrencyRow">
+    <Component.Contract>
+        <Param Name="Icon" Type="string" Default="text:$"/>
+        <Param Name="Title" Type="string" Default="Coins"/>
+        <Param Name="Balance" Type="string" Default="0"/>
+        <Param Name="Empty" Type="bool" Default="true"/>
+        <Var Name="HasBalance" Type="bool" Default="false"/>
+    </Component.Contract>
+    <Component.Graph>
+        <Comment Id="state" Text="shop.ui.pack.comment.currency.state" X="-20" Y="-50" Width="520" Height="510"/>
+        <Node Id="construct" Type="Event.Construct" X="0" Y="0"/>
+        <Node Id="get1" Type="Param.Get" X="240" Y="330" Name="Empty"/>
+        <Node Id="not2" Type="Logic.Not" X="240" Y="220"/>
+        <Node Id="set3" Type="Var.Set" X="240" Y="0" Name="HasBalance"/>
+        <Wire From="get1.value" To="not2.value"/>
+        <Wire From="not2.result" To="set3.value"/>
+        <Wire From="construct.then" To="set3.exec"/>
+    </Component.Graph>
+    <!-- A currency in the wallet: icon, name and the player's balance. -->
+    <HBox id="currency" width="100%" height="22" padding="0 6" spacing="5" alignItems="center"
+          justifyContent="space-between" themeEnabled="false" background="#161A24FF" radius="5" borderVisible="true" borderColor="#1D2331FF" borderWidth="1">
+        <HBox spacing="5" alignItems="center" flexGrow="1" minWidth="0">
+            <SdmShopIcon icon="{Param Icon}" size="14"/>
+            <Label text="{Param Title}" color="#9AA6BAFF" flexGrow="1" minWidth="0" overflowMode="ellipsis"/>
+        </HBox>
+        <SdmShopPanel shown="{Var HasBalance}" >
+            <Label text="{Param Balance}" color="#F8D373FF"/>
+        </SdmShopPanel>
+        <SdmShopPanel shown="{Param Empty}" >
+            <Label text="{Param Balance}" color="#657189FF"/>
+        </SdmShopPanel>
+    </HBox>
+</Component>

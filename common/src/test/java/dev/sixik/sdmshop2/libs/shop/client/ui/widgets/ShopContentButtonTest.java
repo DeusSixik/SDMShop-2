@@ -11,7 +11,7 @@ import dev.sixik.unigui.api.math.MutableRect;
 import dev.sixik.unigui.api.widget.Widget;
 import dev.sixik.unigui.impl.input.TransformHitTester;
 import dev.sixik.unigui.widgets.containers.HBox;
-import dev.sixik.unigui.widgets.containers.PanelWidget;
+import dev.sixik.unigui.widgets.containers.ChildContainer;
 import dev.sixik.unigui.widgets.display.ImageView;
 import dev.sixik.unigui.widgets.display.Label;
 import dev.sixik.unigui.widgets.interaction.Button;
@@ -79,7 +79,7 @@ class ShopContentButtonTest {
     }
 
     private static Button findStarButton(Widget widget) {
-        if (widget instanceof Button button && button.children().stream().anyMatch(ImageView.class::isInstance)) return button;
+        if (widget instanceof ShopContentButton button && button.getContent() instanceof ImageView) return button;
         for (Widget child : widget.children()) {
             Button found = findStarButton(child);
             if (found != null) return found;
@@ -88,7 +88,7 @@ class ShopContentButtonTest {
     }
 
     private static void flushTree(Widget widget) {
-        if (widget instanceof PanelWidget panel) panel.applyQueuedMutations();
+        if (widget instanceof ChildContainer panel) panel.applyQueuedMutations();
         for (Widget child : widget.children()) flushTree(child);
     }
 }

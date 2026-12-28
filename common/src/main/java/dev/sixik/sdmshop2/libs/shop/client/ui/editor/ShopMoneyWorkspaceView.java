@@ -101,7 +101,6 @@ public class ShopMoneyWorkspaceView extends LinearBox {
                                 .justifyContent(Justify.CENTER)
                                 .flexNone());
         addCard.themeEnabled(false);
-        addCard.boxVisualEnabled(true);
         addCard.backgroundVisible(true);
         addCard.background(EditorStyles.BG_PANEL);
         addCard.borderVisible(true);
@@ -201,7 +200,6 @@ public class ShopMoneyWorkspaceView extends LinearBox {
 
         card.themeEnabled(false);
 
-        card.boxVisualEnabled(true);
         card.backgroundVisible(true);
         card.background(isSelected ? EditorStyles.BG_HEADER_HOVER : EditorStyles.BG_PANEL);
         card.borderVisible(true);
@@ -287,7 +285,6 @@ public class ShopMoneyWorkspaceView extends LinearBox {
             } else {
                 Box badge = new Box();
                 badge.themeEnabled(false);
-                badge.boxVisualEnabled(true);
                 badge.backgroundVisible(true);
                 badge.background(EditorStyles.BG_INPUT);
                 badge.borderVisible(true);
@@ -363,7 +360,6 @@ public class ShopMoneyWorkspaceView extends LinearBox {
         }
         Box badge = new Box();
         badge.themeEnabled(false);
-        badge.boxVisualEnabled(true);
         badge.backgroundVisible(true);
         badge.background(EditorStyles.BG_INPUT);
         badge.borderVisible(true);

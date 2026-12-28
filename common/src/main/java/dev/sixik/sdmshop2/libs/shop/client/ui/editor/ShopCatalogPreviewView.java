@@ -378,7 +378,6 @@ public class ShopCatalogPreviewView extends LinearBox {
 
         card.themeEnabled(false);
 
-        card.boxVisualEnabled(true);
         card.backgroundVisible(true);
         card.background(EditorStyles.BG_PANEL);
         card.borderVisible(true);

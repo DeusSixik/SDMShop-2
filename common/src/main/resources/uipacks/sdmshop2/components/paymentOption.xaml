@@ -1,0 +1,58 @@
+<Component xmlns:x="https://unigui.dev/xaml" x:Name="SdmShopPaymentOption">
+    <Component.Contract>
+        <Param Name="Offer" Type="string" Default=""/>
+        <Param Name="Group" Type="string" Default=""/>
+        <Param Name="Selected" Type="bool" Default="false"/>
+        <Param Name="Affordable" Type="bool" Default="true"/>
+        <Param Name="Checked" Type="bool" Default="true"/>
+        <Var Name="Plain" Type="bool" Default="true"/>
+        <Var Name="ShowOk" Type="bool" Default="false"/>
+        <Var Name="ShowNo" Type="bool" Default="false"/>
+        <Event Name="Pick" Direction="Out"/>
+    </Component.Contract>
+    <Component.Graph>
+        <Comment Id="state" Text="shop.ui.pack.comment.payment.state" X="-20" Y="-50" Width="1000" Height="840"/>
+        <Node Id="construct" Type="Event.Construct" X="0" Y="0"/>
+        <Node Id="get1" Type="Param.Get" X="240" Y="330" Name="Selected"/>
+        <Node Id="not2" Type="Logic.Not" X="240" Y="220"/>
+        <Node Id="get3" Type="Param.Get" X="480" Y="330" Name="Checked"/>
+        <Node Id="get4" Type="Param.Get" X="480" Y="550" Name="Affordable"/>
+        <Node Id="and5" Type="Logic.And" X="480" Y="220"/>
+        <Node Id="get6" Type="Param.Get" X="720" Y="330" Name="Checked"/>
+        <Node Id="get7" Type="Param.Get" X="720" Y="660" Name="Affordable"/>
+        <Node Id="not8" Type="Logic.Not" X="720" Y="550"/>
+        <Node Id="and9" Type="Logic.And" X="720" Y="220"/>
+        <Node Id="set10" Type="Var.Set" X="240" Y="0" Name="Plain"/>
+        <Node Id="set11" Type="Var.Set" X="480" Y="0" Name="ShowOk"/>
+        <Node Id="set12" Type="Var.Set" X="720" Y="0" Name="ShowNo"/>
+        <Wire From="get1.value" To="not2.value"/>
+        <Wire From="get3.value" To="and5.a"/>
+        <Wire From="get4.value" To="and5.b"/>
+        <Wire From="get7.value" To="not8.value"/>
+        <Wire From="get6.value" To="and9.a"/>
+        <Wire From="not8.result" To="and9.b"/>
+        <Wire From="not2.result" To="set10.value"/>
+        <Wire From="construct.then" To="set10.exec"/>
+        <Wire From="and5.result" To="set11.value"/>
+        <Wire From="set10.then" To="set11.exec"/>
+        <Wire From="and9.result" To="set12.value"/>
+        <Wire From="set11.then" To="set12.exec"/>
+    </Component.Graph>
+    <!-- One payment method in the purchase window; the price is drawn by the cost components. -->
+    <HBox id="method">
+        <SdmShopButton id="selected" shown="{Param Selected}" minHeight="24" spacing="5"
+                       textPaddingX="7" textPaddingY="4" background="#1C2130FF" hoverBackground="#1C2130FF" pressedBackground="#7A6428FF" radius="5" focusRingVisible="false" borderVisible="true" borderColor="#E3B341FF" onClick="{Raise Pick}">
+            <Label text="●" color="#E3B341FF"/>
+            <SdmShopCosts offer="{Param Offer}" group="{Param Group}"/>
+            <SdmShopPanel shown="{Var ShowOk}" ><Label text="✓" color="#22C58BFF"/></SdmShopPanel>
+            <SdmShopPanel shown="{Var ShowNo}" ><Label text="✗" color="#EF5350FF"/></SdmShopPanel>
+        </SdmShopButton>
+        <SdmShopButton id="plain" shown="{Var Plain}" minHeight="24" spacing="5"
+                       textPaddingX="7" textPaddingY="4" background="#0A0C12FF" hoverBackground="#1C2130FF" pressedBackground="#7A6428FF" radius="5" focusRingVisible="false" borderVisible="true" borderColor="#283044FF" onClick="{Raise Pick}">
+            <Label text="○" color="#657189FF"/>
+            <SdmShopCosts offer="{Param Offer}" group="{Param Group}"/>
+            <SdmShopPanel shown="{Var ShowOk}" ><Label text="✓" color="#22C58BFF"/></SdmShopPanel>
+            <SdmShopPanel shown="{Var ShowNo}" ><Label text="✗" color="#EF5350FF"/></SdmShopPanel>
+        </SdmShopButton>
+    </HBox>
+</Component>

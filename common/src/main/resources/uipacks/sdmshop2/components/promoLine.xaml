@@ -1,13 +1,46 @@
 <Component xmlns:x="https://unigui.dev/xaml" x:Name="SdmShopPromoLine">
     <Component.Contract>
-        <Param Name="Text" Type="string" Default="-20%"/>
-        <Param Name="Time" Type="string" Default="2h"/>
+        <Param Name="Label" Type="string" Default="-20%"/>
         <Param Name="Active" Type="bool" Default="true"/>
+        <Param Name="Discount" Type="bool" Default="true"/>
+        <Var Name="Lowers" Type="bool" Default="false"/>
+        <Var Name="Raises" Type="bool" Default="false"/>
+        <Var Name="Inactive" Type="bool" Default="false"/>
     </Component.Contract>
-    <!-- A promotion or its effect. Active ones get a green dot; Time is how long it still lasts. -->
-    <HBox id="promo" spacing="4" alignItems="center">
-        <Label id="active" text="●" color="#FF6BD66B" visible="{Param Active}"/>
-        <Label id="text" flexGrow="1" text="{Param Text}"/>
-        <Label id="time" text="{Param Time}" color="#FF8A8F98"/>
+    <Component.Graph>
+        <Comment Id="state" Text="shop.ui.pack.comment.promo.state" X="-20" Y="-50" Width="1000" Height="840"/>
+        <Node Id="construct" Type="Event.Construct" X="0" Y="0"/>
+        <Node Id="get1" Type="Param.Get" X="240" Y="330" Name="Active"/>
+        <Node Id="get2" Type="Param.Get" X="240" Y="550" Name="Discount"/>
+        <Node Id="and3" Type="Logic.And" X="240" Y="220"/>
+        <Node Id="get4" Type="Param.Get" X="480" Y="330" Name="Active"/>
+        <Node Id="get5" Type="Param.Get" X="480" Y="660" Name="Discount"/>
+        <Node Id="not6" Type="Logic.Not" X="480" Y="550"/>
+        <Node Id="and7" Type="Logic.And" X="480" Y="220"/>
+        <Node Id="get8" Type="Param.Get" X="720" Y="330" Name="Active"/>
+        <Node Id="not9" Type="Logic.Not" X="720" Y="220"/>
+        <Node Id="set10" Type="Var.Set" X="240" Y="0" Name="Lowers"/>
+        <Node Id="set11" Type="Var.Set" X="480" Y="0" Name="Raises"/>
+        <Node Id="set12" Type="Var.Set" X="720" Y="0" Name="Inactive"/>
+        <Wire From="get1.value" To="and3.a"/>
+        <Wire From="get2.value" To="and3.b"/>
+        <Wire From="get5.value" To="not6.value"/>
+        <Wire From="get4.value" To="and7.a"/>
+        <Wire From="not6.result" To="and7.b"/>
+        <Wire From="get8.value" To="not9.value"/>
+        <Wire From="and3.result" To="set10.value"/>
+        <Wire From="construct.then" To="set10.exec"/>
+        <Wire From="and7.result" To="set11.value"/>
+        <Wire From="set10.then" To="set11.exec"/>
+        <Wire From="not9.result" To="set12.value"/>
+        <Wire From="set11.then" To="set12.exec"/>
+    </Component.Graph>
+    <!-- A promotion of the offer and whether it works right now. -->
+    <HBox id="promo" spacing="5" alignItems="center">
+        <SdmShopPanel shown="{Var Lowers}" ><Label text="●" color="#22C58BFF"/></SdmShopPanel>
+        <SdmShopPanel shown="{Var Raises}" ><Label text="●" color="#E08A1EFF"/></SdmShopPanel>
+        <SdmShopPanel shown="{Var Inactive}" ><Label text="○" color="#657189FF"/></SdmShopPanel>
+        <SdmShopPanel shown="{Param Active}" ><Label text="{Param Label}" color="#F1F4F9FF"/></SdmShopPanel>
+        <SdmShopPanel shown="{Var Inactive}" ><Label text="{Param Label}" color="#657189FF"/></SdmShopPanel>
     </HBox>
 </Component>

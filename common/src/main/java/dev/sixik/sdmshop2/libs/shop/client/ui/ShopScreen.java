@@ -107,7 +107,6 @@ public final class ShopScreen implements ShopUiContext, AutoCloseable {
         if (screen == null) {
             VBox backdrop = new VBox();
             backdrop.themeEnabled(false);
-            backdrop.boxVisualEnabled(true);
             backdrop.backgroundVisible(true);
             backdrop.background().setArgb(ShopTheme.BG_SCREEN);
             backdrop.borderVisible(false);
@@ -272,13 +271,11 @@ public final class ShopScreen implements ShopUiContext, AutoCloseable {
         }
 
         @Override
-        protected void renderSurface(dev.sixik.unigui.api.render.RenderContext context) {
+        protected void paintSurface(dev.sixik.unigui.api.render.DrawScope draw) {
             dev.sixik.unigui.api.math.RectView b = layoutBounds();
-            dev.sixik.unigui.api.render.DrawScope draw =
-                    new dev.sixik.unigui.api.render.DrawScope(context, transform(), b);
             dev.sixik.sdmshop2.libs.shop.client.ui.theme.ShopEffects.shadow(
                     draw, b.x(), b.y(), b.width(), b.height(), radius(), 0x99000000, 6.0f, 2.0f);
-            super.renderSurface(context);
+            super.paintSurface(draw);
             dev.sixik.sdmshop2.libs.shop.client.ui.theme.ShopEffects.topHighlight(
                     draw, b.x(), b.y(), b.width(), radius(), ShopTheme.HIGHLIGHT_TOP);
         }

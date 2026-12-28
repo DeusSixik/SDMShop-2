@@ -34,7 +34,6 @@ import dev.sixik.unigui.api.math.MutableColor;
 import dev.sixik.unigui.api.math.MutableRect;
 import dev.sixik.unigui.api.math.RectView;
 import dev.sixik.unigui.api.render.DrawScope;
-import dev.sixik.unigui.api.render.RenderContext;
 import dev.sixik.unigui.api.widget.Visibility;
 import dev.sixik.unigui.api.widget.Widget;
 import dev.sixik.unigui.impl.widget.WidgetBase;
@@ -126,7 +125,6 @@ public class ShopPurchaseModal extends Box implements OverlayHostAware {
                         Math.max(0, this.costGroups.size() - 1));
 
         themeEnabled(false);
-        boxVisualEnabled(true);
         backgroundVisible(true);
         background().setArgb(0xB805070B);
         borderVisible(false);
@@ -216,12 +214,11 @@ public class ShopPurchaseModal extends Box implements OverlayHostAware {
         dialogCard =
                 new LinearBox(Orientation.VERTICAL) {
                     @Override
-                    protected void renderSurface(RenderContext context) {
+                    protected void paintSurface(DrawScope draw) {
                         RectView b = layoutBounds();
-                        DrawScope draw = new DrawScope(context, transform(), b);
                         ShopEffects.shadow(
                                 draw, b.x(), b.y(), b.width(), b.height(), radius(), 0xB3000000, 8.0f, 3.0f);
-                        super.renderSurface(context);
+                        super.paintSurface(draw);
                         ShopEffects.topHighlight(
                                 draw, b.x(), b.y(), b.width(), radius(), ShopTheme.HIGHLIGHT_TOP);
                     }
@@ -246,7 +243,6 @@ public class ShopPurchaseModal extends Box implements OverlayHostAware {
         titleGroup.layout(style -> style.alignItems(Align.CENTER).gap(6.0f).flexNone());
         Box accent = new Box();
         accent.themeEnabled(false);
-        accent.boxVisualEnabled(true);
         accent.backgroundVisible(true);
         accent.background().setArgb(ShopTheme.GOLD_PRIMARY);
         accent.borderVisible(false);
@@ -260,7 +256,6 @@ public class ShopPurchaseModal extends Box implements OverlayHostAware {
 
         Button closeBtn = new Button("✕");
         closeBtn.themeEnabled(false);
-        closeBtn.boxVisualEnabled(true);
         closeBtn.backgroundVisible(true);
         closeBtn.background().setArgb(ShopTheme.BG_CARD);
         closeBtn.hoverBackground().setArgb(ShopTheme.DANGER_BG);
@@ -998,9 +993,7 @@ public class ShopPurchaseModal extends Box implements OverlayHostAware {
         }
 
         @Override
-        public void render(RenderContext context) {
-            if (visibility() != Visibility.VISIBLE || context == null) return;
-            DrawScope draw = new DrawScope(context, transform(), layoutBounds());
+        protected void paintContent(DrawScope draw) {
             RectView b = layoutBounds();
             float x = b.x();
             float y = b.y();

@@ -169,6 +169,43 @@ public final class ShopUiStructs {
     }
 
     /**
+     * Строка расчёта в окне покупки: одна цена выбранной группы при выбранном количестве.
+     *
+     * @param index      номер цены в группе (для {@code SdmShopCosts index})
+     * @param title      название цены
+     * @param multiplier «× 3 = 96»
+     * @param enough     хватает ли баланса
+     * @param status     «✓ Хватает» / «✗ Не хватает: 5» или «✓» / «✗» для нестандартных цен
+     * @param badge      показывать ли статус плашкой (предметы, теги, деньги)
+     * @param balance    «Баланс: 100 → 4»; пусто без игрока
+     */
+    public record CostLine(int index, String title, String multiplier, boolean enough, String status, boolean badge,
+                           String balance) {
+    }
+
+    /**
+     * Строка списка акций в окне покупки.
+     *
+     * @param label    описание
+     * @param active   действует ли сейчас
+     * @param discount снижает ли цену (иначе повышает)
+     */
+    public record PromoLine(String label, boolean active, boolean discount) {
+    }
+
+    /**
+     * Способ оплаты в окне покупки.
+     *
+     * @param id         группа оплаты
+     * @param index      номер группы
+     * @param selected   выбрана ли
+     * @param affordable хватает ли баланса при текущем количестве
+     * @param checked    известен ли баланс (есть игрок)
+     */
+    public record PaymentOption(String id, int index, boolean selected, boolean affordable, boolean checked) {
+    }
+
+    /**
      * Имена структур в графах.
      */
     public static final String CATEGORY = "SdmShopCategory";
@@ -182,6 +219,9 @@ public final class ShopUiStructs {
     public static final String LIMIT = "SdmShopLimit";
     public static final String CONDITION = "SdmShopCondition";
     public static final String CURRENCY = "SdmShopCurrency";
+    public static final String COST_LINE = "SdmShopCostLine";
+    public static final String PROMO_LINE = "SdmShopPromoLine";
+    public static final String PAYMENT_OPTION = "SdmShopPaymentOption";
 
     private static boolean registered;
 
@@ -212,7 +252,10 @@ public final class ShopUiStructs {
                 StructType.ofRecord(PROMO_EFFECT, PromoEffect.class),
                 StructType.ofRecord(LIMIT, Limit.class),
                 StructType.ofRecord(CONDITION, Condition.class),
-                StructType.ofRecord(CURRENCY, Currency.class));
+                StructType.ofRecord(CURRENCY, Currency.class),
+                StructType.ofRecord(COST_LINE, CostLine.class),
+                StructType.ofRecord(PROMO_LINE, PromoLine.class),
+                StructType.ofRecord(PAYMENT_OPTION, PaymentOption.class));
     }
 
     /**

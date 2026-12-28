@@ -60,7 +60,6 @@ public class ShopComponentPickerModal extends Box implements OverlayHostAware {
 
         // Полноэкранный фон-затемнение
         themeEnabled(false);
-        boxVisualEnabled(true);
         backgroundVisible(true);
         background(new MutableColor(0.0f, 0.0f, 0.0f, 0.70f));
 
@@ -164,7 +163,6 @@ public class ShopComponentPickerModal extends Box implements OverlayHostAware {
 
     private void buildModalWindow() {
         windowCard.themeEnabled(false);
-        windowCard.boxVisualEnabled(true);
         windowCard.backgroundVisible(true);
         windowCard.background().set(EditorStyles.BG_WINDOW);
         windowCard.borderVisible(true);
@@ -401,7 +399,6 @@ public class ShopComponentPickerModal extends Box implements OverlayHostAware {
                                 .flexNone());
 
         card.themeEnabled(false);
-        card.boxVisualEnabled(true);
         card.backgroundVisible(true);
         card.background().set(EditorStyles.BG_WORKSPACE);
         card.borderVisible(true);
@@ -444,7 +441,8 @@ public class ShopComponentPickerModal extends Box implements OverlayHostAware {
         // Векторная кнопка избранного (без использования отсутствующих юникод-символов)
         Button starBtn = new Button("");
         starBtn.themeEnabled(false);
-        starBtn.boxVisualEnabled(false);
+        starBtn.backgroundVisible(false);
+        starBtn.borderVisible(false);
         starBtn.focusRingVisible(false);
         starBtn.focusable(false);
         starBtn.layout(style -> style.fixed(20.0f, 20.0f).flexNone());

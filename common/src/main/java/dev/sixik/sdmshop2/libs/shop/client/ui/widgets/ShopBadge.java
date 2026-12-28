@@ -27,7 +27,6 @@ public final class ShopBadge extends LinearBox {
     public ShopBadge(int backgroundArgb, int borderArgb) {
         super(Orientation.HORIZONTAL);
         themeEnabled(false);
-        boxVisualEnabled(true);
         backgroundVisible(true);
         background().setArgb(backgroundArgb);
         if (borderArgb != 0) {

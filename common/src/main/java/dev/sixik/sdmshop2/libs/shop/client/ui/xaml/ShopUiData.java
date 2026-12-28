@@ -274,14 +274,14 @@ public final class ShopUiData {
         return groups.get(0).groupId();
     }
 
-    private static @Nullable CostGroup costGroup(ShopOffer offer, String group) {
+    static @Nullable CostGroup costGroup(ShopOffer offer, String group) {
         for (CostGroup candidate : ShopOfferPresentation.resolveCostGroups(offer)) {
             if (candidate.groupId().equals(group)) return candidate;
         }
         return null;
     }
 
-    private static Map<CostComponent, Double> unitPrices(ShopOffer offer, String group) {
+    static Map<CostComponent, Double> unitPrices(ShopOffer offer, String group) {
         return ShopOfferPresentation.resolveUnitPrices(offer, player(), group, ShopUiPrices.get(offer, group));
     }
 
@@ -610,7 +610,7 @@ public final class ShopUiData {
     // Общее
     // ---------------------------------------------------------------------------------------------
 
-    private static double balanceOf(ShopOffer offer, CostEntry entry, @Nullable Player player) {
+    static double balanceOf(ShopOffer offer, CostEntry entry, @Nullable Player player) {
         return ShopUiSamples.isSample(offer) ? ShopUiSamples.balance(entry.component())
                 : ShopPurchasePolicy.checkCostBalance(entry, player);
     }

@@ -101,7 +101,6 @@ public class ShopCategoryWorkspaceView extends LinearBox {
                                 .justifyContent(Justify.CENTER)
                                 .flexNone());
         addCard.themeEnabled(false);
-        addCard.boxVisualEnabled(true);
         addCard.backgroundVisible(true);
         addCard.background(EditorStyles.BG_PANEL);
         addCard.borderVisible(true);
@@ -175,7 +174,6 @@ public class ShopCategoryWorkspaceView extends LinearBox {
 
             boolean isSelected = cat == currentTarget;
             card.themeEnabled(false);
-            card.boxVisualEnabled(true);
             card.backgroundVisible(true);
             card.background(
                     isSelected ? EditorStyles.BG_HEADER_HOVER : EditorStyles.BG_PANEL);

@@ -7,7 +7,7 @@ import dev.sixik.unigui.xaml.logic.GraphComments;
 import net.minecraft.client.resources.language.I18n;
 
 /**
- * Перевод надписей в разметке паков: {@code text="{Lang shop.ui.pack.buy}"} берёт строку из языковых файлов
+ * Перевод надписей в разметке паков: {@code text="{Lang shop.ui.offer_element.button.buy}"} берёт строку из языковых файлов
  * Minecraft (assets/&lt;мод&gt;/lang), поэтому пак игрока может использовать и свои ключи из ресурс-пака.
  *
  * <p>Текст подставляется при загрузке экрана; смена языка видна при следующем открытии. Для текста из графа есть нода
@@ -23,7 +23,7 @@ public final class ShopUiLang {
     static final MarkupExtension EXTENSION = (context, use, target) -> {
         UiValue key = use.argument("Key", 0);
         if (!(key instanceof UiValue.Literal literal) || literal.text().isBlank()) {
-            throw new IllegalArgumentException("Lang requires a translation key, for example {Lang shop.ui.pack.buy}");
+            throw new IllegalArgumentException("Lang requires a translation key, for example {Lang shop.ui.offer_element.button.buy}");
         }
         target.setText(translate(literal.text().trim()));
     };

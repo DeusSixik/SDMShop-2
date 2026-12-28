@@ -24,7 +24,7 @@ public final class ShopComponentPanel extends LinearBox {
     /**
      * Content host (HBox for 1-3 elements, WrapPanel for 4+ bundle elements).
      */
-    private final PanelWidget content;
+    private final ChildContainer content;
     /**
      * Badges mounted below the products and above the separator.
      */
@@ -53,7 +53,7 @@ public final class ShopComponentPanel extends LinearBox {
      * @param elements  component factories; null widgets are skipped.
      * @param badgeHost separator area, or null to display badges above this panel's content.
      */
-    public ShopComponentPanel(List<ShopRenderElement> elements, @Nullable PanelWidget badgeHost) {
+    public ShopComponentPanel(List<ShopRenderElement> elements, @Nullable ChildContainer badgeHost) {
         this(elements, badgeHost, 0);
     }
 
@@ -66,11 +66,12 @@ public final class ShopComponentPanel extends LinearBox {
      */
     public ShopComponentPanel(
             List<ShopRenderElement> elements,
-            @Nullable PanelWidget badgeHost,
+            @Nullable ChildContainer badgeHost,
             float viewportHeight) {
         super(Orientation.VERTICAL);
         themeEnabled(false);
-        boxVisualEnabled(false);
+        backgroundVisible(false);
+        borderVisible(false);
         layout(style -> style.flexNone().minWidth(0).gap(4));
         badges.layout(
                 style -> style.widthPercent(100).minWidth(0).flexNone().alignItems(Align.CENTER));
@@ -201,7 +202,7 @@ public final class ShopComponentPanel extends LinearBox {
      * @param owner  tooltip overlay, or null to detach.
      */
     private static void visit(Widget widget, @Nullable OverlayLayer owner) {
-        if (widget instanceof PanelWidget panel) panel.applyQueuedMutations();
+        if (widget instanceof ChildContainer panel) panel.applyQueuedMutations();
         if (widget instanceof ShopItemWidget item) {
             if (owner == null) item.detachTooltip(null);
             else item.attachTooltip(owner);

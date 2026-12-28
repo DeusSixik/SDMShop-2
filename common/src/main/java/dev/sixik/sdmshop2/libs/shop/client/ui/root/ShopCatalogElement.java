@@ -26,7 +26,6 @@ import dev.sixik.unigui.api.layout.Justify;
 import dev.sixik.unigui.api.layout.Overflow;
 import dev.sixik.unigui.api.math.RectView;
 import dev.sixik.unigui.api.render.DrawScope;
-import dev.sixik.unigui.api.render.RenderContext;
 import dev.sixik.unigui.api.widget.Visibility;
 import dev.sixik.unigui.api.widget.Widget;
 import dev.sixik.unigui.widgets.containers.*;
@@ -409,19 +408,17 @@ public class ShopCatalogElement extends LinearBox implements ShopOfferView {
         }
 
         // Кнопка избранного
-        favoriteButton = new Button("");
+        favoriteIcon = new ImageView(favorite ? ShopIcons.STAR_FULL : ShopIcons.STAR_EMPTY);
+        favoriteIcon.layout(style -> style.fixed(12.0f, 12.0f));
+        favoriteIcon.enabled(false);
+        favoriteButton = new ShopContentButton(favoriteIcon);
         favoriteButton.themeEnabled(false);
         favoriteButton.mouseCursor(MouseCursor.POINTER);
-        favoriteButton.boxVisualEnabled(false);
         favoriteButton.backgroundVisible(false);
         favoriteButton.borderVisible(false);
         favoriteButton.focusRingVisible(false);
         favoriteButton.textPadding(0.0f, 0.0f);
         favoriteButton.layout(style -> style.fixed(12.0f, 12.0f).flexNone());
-        favoriteIcon = new ImageView(favorite ? ShopIcons.STAR_FULL : ShopIcons.STAR_EMPTY);
-        favoriteIcon.layout(style -> style.fixed(12.0f, 12.0f));
-        favoriteIcon.enabled(false);
-        favoriteButton.addChild(favoriteIcon);
         favoriteButton.onClick(
                 event -> {
                     UUID id = getOfferUuid();
@@ -569,9 +566,8 @@ public class ShopCatalogElement extends LinearBox implements ShopOfferView {
      * Draws the soft elevation shadow and hover glow beneath the card, then its top highlight.
      */
     @Override
-    protected void renderSurface(RenderContext context) {
+    protected void paintSurface(DrawScope draw) {
         RectView b = layoutBounds();
-        DrawScope draw = new DrawScope(context, transform(), b);
         float r = radius();
         float t = hoverAmount;
         ShopEffects.shadow(
@@ -588,7 +584,7 @@ public class ShopCatalogElement extends LinearBox implements ShopOfferView {
                     3.0f,
                     0.0f);
         }
-        super.renderSurface(context);
+        super.paintSurface(draw);
         ShopEffects.topHighlight(draw, b.x(), b.y(), b.width(), r, ShopTheme.HIGHLIGHT_TOP);
     }
 
@@ -1159,11 +1155,10 @@ public class ShopCatalogElement extends LinearBox implements ShopOfferView {
      */
     private static final class ShowcaseWell extends Box {
         @Override
-        protected void renderSurface(RenderContext context) {
-            super.renderSurface(context);
+        protected void paintSurface(DrawScope draw) {
+            super.paintSurface(draw);
             RectView b = layoutBounds();
             if (b.width() <= 4.0f || b.height() <= 4.0f) return;
-            DrawScope draw = new DrawScope(context, transform(), b);
             float radius = Math.min(b.width(), b.height()) * 0.5f;
             ShopEffects.radialGlow(
                     draw,

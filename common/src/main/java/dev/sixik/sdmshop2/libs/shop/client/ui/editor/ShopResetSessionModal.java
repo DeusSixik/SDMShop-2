@@ -30,7 +30,6 @@ public class ShopResetSessionModal extends Box implements OverlayHostAware {
 
     public ShopResetSessionModal() {
         themeEnabled(false);
-        boxVisualEnabled(true);
         backgroundVisible(true);
         background(new MutableColor(0.0f, 0.0f, 0.0f, 0.70f));
 
@@ -69,7 +68,6 @@ public class ShopResetSessionModal extends Box implements OverlayHostAware {
                                 .flexNone());
 
         window.themeEnabled(false);
-        window.boxVisualEnabled(true);
         window.backgroundVisible(true);
         window.background().set(EditorStyles.BG_WINDOW);
         window.borderVisible(true);

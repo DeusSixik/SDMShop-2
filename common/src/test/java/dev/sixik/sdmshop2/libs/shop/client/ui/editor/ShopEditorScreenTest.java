@@ -111,7 +111,7 @@ public class ShopEditorScreenTest {
     }
 
     private static void collectToolButtons(Widget widget, Map<String, ToolButton> out) {
-        if (widget instanceof dev.sixik.unigui.widgets.containers.PanelWidget panel) panel.applyQueuedMutations();
+        if (widget instanceof dev.sixik.unigui.widgets.containers.ChildContainer panel) panel.applyQueuedMutations();
         if (widget instanceof ToolButton button && button.id() != null) out.put(button.id(), button);
         for (Widget child : widget.children()) collectToolButtons(child, out);
     }

@@ -347,7 +347,8 @@ public class ShopInspectorView extends LinearBox {
         VBox props = new VBox();
         props.spacing(3.0f);
         props.themeEnabled(false);
-        props.boxVisualEnabled(false);
+        props.backgroundVisible(false);
+        props.borderVisible(false);
         props.layout(
                 style ->
                         style.widthPercent(100.0f)
@@ -493,7 +494,8 @@ public class ShopInspectorView extends LinearBox {
         VBox props = new VBox();
         props.spacing(3.0f);
         props.themeEnabled(false);
-        props.boxVisualEnabled(false);
+        props.backgroundVisible(false);
+        props.borderVisible(false);
         props.layout(
                 style ->
                         style.widthPercent(100.0f)

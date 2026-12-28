@@ -1,484 +1,893 @@
 <Component xmlns:x="https://unigui.dev/xaml" x:Name="SdmShop">
     <Component.Contract>
-        <Var Name="Message" Type="string" Default=""/>
         <Var Name="Category" Type="string" Default="ALL"/>
         <Var Name="Search" Type="string" Default=""/>
-        <Var Name="FavoritesFirst" Type="bool" Default="true"/>
+        <Var Name="FavoritesFirst" Type="bool" Default="false"/>
         <Var Name="DiscountsOnly" Type="bool" Default="false"/>
+        <Var Name="AffordableOnly" Type="bool" Default="false"/>
+        <Var Name="FavoritesFirstOff" Type="bool" Default="true"/>
+        <Var Name="DiscountsOnlyOff" Type="bool" Default="true"/>
+        <Var Name="AffordableOnlyOff" Type="bool" Default="true"/>
+        <Var Name="CountText" Type="string" Default=""/>
+        <Var Name="CountFiltered" Type="bool" Default="false"/>
+        <Var Name="CountPlain" Type="bool" Default="true"/>
+        <Var Name="Empty" Type="bool" Default="false"/>
+        <Var Name="FiltersActive" Type="bool" Default="false"/>
+        <Var Name="EmptyTitle" Type="string" Default=""/>
+        <Var Name="EmptyHint" Type="string" Default=""/>
+        <Var Name="EmptyIcon" Type="string" Default=""/>
         <Var Name="Buying" Type="bool" Default="false"/>
         <Var Name="Selected" Type="struct:SdmShopOffer"/>
+        <Var Name="SelectedId" Type="string" Default=""/>
         <Var Name="SelectedTitle" Type="string" Default=""/>
-        <Var Name="SelectedIcon" Type="string" Default=""/>
         <Var Name="Group" Type="string" Default=""/>
         <Var Name="Quantity" Type="int" Default="1"/>
-        <Var Name="TotalText" Type="string" Default=""/>
+        <Var Name="CanBuy" Type="bool" Default="false"/>
+        <Var Name="CannotBuy" Type="bool" Default="true"/>
+        <Var Name="ButtonText" Type="string" Default=""/>
         <Var Name="LimitText" Type="string" Default=""/>
-        <Var Name="CanConfirm" Type="bool" Default="false"/>
+        <Var Name="LimitReached" Type="bool" Default="false"/>
+        <Var Name="LimitOk" Type="bool" Default="true"/>
+        <Var Name="MaxQuantity" Type="int" Default="1"/>
+        <Var Name="MaxText" Type="string" Default=""/>
+        <Var Name="TotalText" Type="string" Default=""/>
+        <Var Name="SavingsText" Type="string" Default=""/>
+        <Var Name="HasSavings" Type="bool" Default="false"/>
+        <Var Name="ReceivingText" Type="string" Default=""/>
+        <Var Name="HasReceiving" Type="bool" Default="false"/>
+        <Var Name="BadgeText" Type="string" Default=""/>
+        <Var Name="BadgeDiscount" Type="bool" Default="false"/>
+        <Var Name="BadgeSurge" Type="bool" Default="false"/>
+        <Var Name="HasPromos" Type="bool" Default="false"/>
+        <Var Name="HasChoice" Type="bool" Default="false"/>
+        <Var Name="ScaleOpen" Type="bool" Default="false"/>
+        <Var Name="ScaleValue" Type="float" Default="1"/>
+        <Var Name="ScalePending" Type="float" Default="1"/>
+        <Var Name="ScalePercent" Type="string" Default="100%"/>
+        <Var Name="ScaleHint" Type="string" Default=""/>
+        <Var Name="ScaleButtonText" Type="string" Default="100%"/>
         <Event Name="SearchChanged" Direction="Out" Args="text:string"/>
-        <Event Name="FavoritesFirstChanged" Direction="Out" Args="checked:bool"/>
-        <Event Name="DiscountsOnlyChanged" Direction="Out" Args="checked:bool"/>
-        <Event Name="CloseClicked" Direction="Out"/>
+        <Event Name="FavoritesClicked" Direction="Out"/>
+        <Event Name="DiscountsClicked" Direction="Out"/>
+        <Event Name="AffordableClicked" Direction="Out"/>
         <Event Name="EditorClicked" Direction="Out"/>
+        <Event Name="ResetFilters" Direction="Out"/>
+        <Event Name="QuantityMin" Direction="Out"/>
         <Event Name="QuantityMinus" Direction="Out"/>
         <Event Name="QuantityPlus" Direction="Out"/>
         <Event Name="QuantityMax" Direction="Out"/>
-        <Event Name="ConfirmClicked" Direction="Out"/>
-        <Event Name="CancelClicked" Direction="Out"/>
+        <Event Name="QuantityChanged" Direction="Out" Args="quantity:int"/>
+        <Event Name="BuyClicked" Direction="Out"/>
+        <Event Name="PurchaseClose" Direction="Out"/>
+        <Event Name="ScaleClicked" Direction="Out"/>
+        <Event Name="ScaleChanged" Direction="Out" Args="value:float"/>
+        <Event Name="ScaleMinus" Direction="Out"/>
+        <Event Name="ScalePlus" Direction="Out"/>
+        <Event Name="ScaleReset" Direction="Out"/>
+        <Event Name="ScaleDone" Direction="Out"/>
     </Component.Contract>
     <Component.Graph>
         <Comment Id="readme" Text="shop.ui.pack.comment.shop.readme" X="-20" Y="-250" Width="1400" Height="150"/>
         <Comment Id="open" Text="shop.ui.pack.comment.shop.open" X="-20" Y="-50" Width="520" Height="400"/>
-        <Comment Id="refresh" Text="shop.ui.pack.comment.shop.refresh" X="-20" Y="450" Width="2200" Height="290"/>
-        <Comment Id="categories" Text="shop.ui.pack.comment.shop.categories" X="-20" Y="950" Width="1720" Height="730"/>
-        <Comment Id="offers" Text="shop.ui.pack.comment.shop.offers" X="-20" Y="1750" Width="1960" Height="840"/>
-        <Comment Id="filters" Text="shop.ui.pack.comment.shop.filters" X="-20" Y="2650" Width="1240" Height="400"/>
-        <Comment Id="open-purchase" Text="shop.ui.pack.comment.shop.open_purchase" X="-20" Y="3150" Width="1480" Height="180"/>
-        <Comment Id="purchase" Text="shop.ui.pack.comment.shop.purchase" X="-20" Y="3650" Width="7000" Height="730"/>
-        <Comment Id="purchase-input" Text="shop.ui.pack.comment.shop.purchase_input" X="-20" Y="4650" Width="2200" Height="1170"/>
-        <Comment Id="result" Text="shop.ui.pack.comment.shop.result" X="-20" Y="5750" Width="760" Height="180"/>
-        <Node Id="construct" Type="Event.Construct" X="0" Y="0"/>
-        <Node Id="refreshOnOpen" Type="Event.Call" X="240" Y="0" Name="Refresh"/>
-        <Node Id="offersChanged" Type="Event.OffersChanged" X="0" Y="110"/>
-        <Node Id="refreshOnOffers" Type="Event.Call" X="240" Y="110" Name="Refresh"/>
-        <Node Id="balanceChanged" Type="Event.BalanceChanged" X="0" Y="220"/>
-        <Node Id="refreshOnBalance" Type="Event.Call" X="240" Y="220" Name="Refresh"/>
+        <Comment Id="refresh" Text="shop.ui.pack.comment.shop.refresh" X="-20" Y="450" Width="1960" Height="290"/>
+        <Comment Id="wallet" Text="shop.ui.pack.comment.shop.wallet" X="-20" Y="950" Width="1240" Height="510"/>
+        <Comment Id="categories" Text="shop.ui.pack.comment.shop.categories" X="-20" Y="1450" Width="1480" Height="1060"/>
+        <Comment Id="offers" Text="shop.ui.pack.comment.shop.offers" X="-20" Y="2550" Width="3640" Height="1170"/>
+        <Comment Id="toolbar" Text="shop.ui.pack.comment.shop.toolbar" X="-20" Y="3750" Width="3160" Height="950"/>
+        <Comment Id="open-purchase" Text="shop.ui.pack.comment.shop.open_purchase" X="-20" Y="4850" Width="1960" Height="510"/>
+        <Comment Id="purchase" Text="shop.ui.pack.comment.shop.purchase" X="-20" Y="5450" Width="8200" Height="950"/>
+        <Comment Id="purchase-input" Text="shop.ui.pack.comment.shop.purchase_input" X="-20" Y="6550" Width="2200" Height="1390"/>
+        <Comment Id="result" Text="shop.ui.pack.comment.shop.result" X="-20" Y="8050" Width="760" Height="180"/>
+        <Comment Id="scale" Text="shop.ui.pack.comment.shop.scale" X="-20" Y="8550" Width="2200" Height="840"/>
+        <Node Id="construct1" Type="Event.Construct" X="0" Y="0"/>
+        <Node Id="call2" Type="Event.Call" X="240" Y="0" Name="Refresh"/>
+        <Node Id="offersChanged3" Type="Event.OffersChanged" X="0" Y="110"/>
+        <Node Id="call4" Type="Event.Call" X="240" Y="110" Name="Refresh"/>
+        <Node Id="balanceChanged5" Type="Event.BalanceChanged" X="0" Y="220"/>
+        <Node Id="call6" Type="Event.Call" X="240" Y="220" Name="Refresh"/>
         <Node Id="refresh" Type="Event.Custom" X="0" Y="500" Name="Refresh"/>
-        <Node Id="walletRef" Type="Widget.Reference" X="0" Y="610" Target="wallet"/>
-        <Node Id="clearWallet" Type="Widget.Clear" X="240" Y="500"/>
-        <Node Id="currencies" Type="Param.Get" X="240" Y="610" Name="Currencies"/>
-        <Node Id="eachCurrency" Type="Flow.ForEach" X="480" Y="500"/>
-        <Node Id="currency" Type="Struct.Break" X="720" Y="610" Struct="SdmShopCurrency"/>
-        <Node Id="createChip" Type="Component.Create" X="720" Y="500" Component="SdmShopCurrencyChip"/>
-        <Node Id="chipRef" Type="Widget.Reference" X="960" Y="610" Target="wallet"/>
-        <Node Id="chipAdd" Type="Widget.AddChild" X="960" Y="500"/>
-        <Node Id="callCategories" Type="Event.Call" X="1200" Y="500" Name="RefreshCategories"/>
-        <Node Id="callOffers" Type="Event.Call" X="1440" Y="500" Name="RefreshOffers"/>
-        <Node Id="buying" Type="Var.Get" X="1440" Y="610" Name="Buying"/>
-        <Node Id="ifBuying" Type="Flow.Branch" X="1680" Y="500"/>
-        <Node Id="callPurchase" Type="Event.Call" X="1920" Y="500" Name="RefreshPurchase"/>
-        <Node Id="refreshCategories" Type="Event.Custom" X="0" Y="1000" Name="RefreshCategories"/>
-        <Node Id="categoriesRef" Type="Widget.Reference" X="0" Y="1110" Target="categories"/>
-        <Node Id="clearCategories" Type="Widget.Clear" X="240" Y="1000"/>
-        <Node Id="categoryList" Type="Param.Get" X="240" Y="1110" Name="Categories"/>
-        <Node Id="eachCategory" Type="Flow.ForEach" X="480" Y="1000"/>
-        <Node Id="category" Type="Struct.Break" X="720" Y="1110" Struct="SdmShopCategory"/>
-        <Node Id="chosenCategory" Type="Var.Get" X="720" Y="1330" Name="Category"/>
-        <Node Id="isChosen" Type="Math.Compare" X="960" Y="1330" Op="=="/>
-        <Node Id="createCategory" Type="Component.Create" X="960" Y="1000" Component="SdmShopCategoryButton"/>
-        <Node Id="categoryRef" Type="Widget.Reference" X="1200" Y="1110" Target="categories"/>
-        <Node Id="categoryAdd" Type="Widget.AddChild" X="1200" Y="1000"/>
-        <Node Id="bindCategory" Type="Dispatcher.Bind" X="1440" Y="1000" Event="Pick" Handler="OnCategory"/>
-        <Node Id="onCategory" Type="Event.Custom" X="0" Y="1440" Name="OnCategory" Args="item:struct:SdmShopCategory"/>
-        <Node Id="picked" Type="Struct.Break" X="240" Y="1550" Struct="SdmShopCategory"/>
-        <Node Id="setCategory" Type="Var.Set" X="240" Y="1440" Name="Category"/>
-        <Node Id="redrawCategories" Type="Event.Call" X="480" Y="1440" Name="RefreshCategories"/>
-        <Node Id="redrawOffersForCategory" Type="Event.Call" X="720" Y="1440" Name="RefreshOffers"/>
-        <Node Id="refreshOffers" Type="Event.Custom" X="0" Y="1800" Name="RefreshOffers"/>
-        <Node Id="rowsRef" Type="Widget.Reference" X="0" Y="1910" Target="rows"/>
-        <Node Id="clearRows" Type="Widget.Clear" X="240" Y="1800"/>
-        <Node Id="allOffers" Type="Param.Get" X="240" Y="2020" Name="Offers"/>
-        <Node Id="filterCategory" Type="Var.Get" X="240" Y="2130" Name="Category"/>
-        <Node Id="filterSearch" Type="Var.Get" X="240" Y="2240" Name="Search"/>
-        <Node Id="filterFavorites" Type="Var.Get" X="240" Y="2350" Name="FavoritesFirst"/>
-        <Node Id="filterDiscounts" Type="Var.Get" X="240" Y="2460" Name="DiscountsOnly"/>
-        <Node Id="filter" Type="SdmShop.FilterOffers" X="480" Y="2020"/>
-        <Node Id="eachOffer" Type="Flow.ForEach" X="720" Y="1800"/>
-        <Node Id="createCard" Type="Component.Create" X="960" Y="1800" Component="SdmShopOfferCard"/>
-        <Node Id="cardRef" Type="Widget.Reference" X="1200" Y="1910" Target="rows"/>
-        <Node Id="cardAdd" Type="Widget.AddChild" X="1200" Y="1800"/>
-        <Node Id="bindOpen" Type="Dispatcher.Bind" X="1440" Y="1800" Event="Open" Handler="OnOpen"/>
-        <Node Id="bindFavorite" Type="Dispatcher.Bind" X="1680" Y="1800" Event="Favorite" Handler="OnFavorite"/>
-        <Node Id="onSearchChanged" Type="Event.SearchChanged" X="0" Y="2700"/>
-        <Node Id="setSearch" Type="Var.Set" X="240" Y="2700" Name="Search"/>
-        <Node Id="redrawForSearch" Type="Event.Call" X="480" Y="2700" Name="RefreshOffers"/>
-        <Node Id="onFavoritesFirstChanged" Type="Event.FavoritesFirstChanged" X="0" Y="2810"/>
-        <Node Id="setFavoritesFirst" Type="Var.Set" X="240" Y="2810" Name="FavoritesFirst"/>
-        <Node Id="redrawForFavoritesFirst" Type="Event.Call" X="480" Y="2810" Name="RefreshOffers"/>
-        <Node Id="onDiscountsOnlyChanged" Type="Event.DiscountsOnlyChanged" X="0" Y="2920"/>
-        <Node Id="setDiscountsOnly" Type="Var.Set" X="240" Y="2920" Name="DiscountsOnly"/>
-        <Node Id="redrawForDiscountsOnly" Type="Event.Call" X="480" Y="2920" Name="RefreshOffers"/>
-        <Node Id="onFavorite" Type="Event.Custom" X="720" Y="2700" Name="OnFavorite" Args="item:struct:SdmShopOffer"/>
-        <Node Id="toggleFavorite" Type="Native.Call" X="960" Y="2700" Name="ToggleFavorite"/>
-        <Node Id="onClose" Type="Event.CloseClicked" X="720" Y="2810"/>
-        <Node Id="close" Type="Native.Call" X="960" Y="2810" Name="Close"/>
-        <Node Id="onEditor" Type="Event.EditorClicked" X="720" Y="2920"/>
-        <Node Id="openEditor" Type="Native.Call" X="960" Y="2920" Name="OpenEditor"/>
-        <Node Id="onOpen" Type="Event.Custom" X="0" Y="3200" Name="OnOpen" Args="item:struct:SdmShopOffer"/>
-        <Node Id="setSelected" Type="Var.Set" X="240" Y="3200" Name="Selected"/>
-        <Node Id="resetGroup" Type="Var.Set" X="480" Y="3200" Name="Group" value=""/>
-        <Node Id="resetQuantity" Type="Var.Set" X="720" Y="3200" Name="Quantity" value="1"/>
-        <Node Id="showPurchase" Type="Var.Set" X="960" Y="3200" Name="Buying" value="true"/>
-        <Node Id="drawPurchase" Type="Event.Call" X="1200" Y="3200" Name="RefreshPurchase"/>
-        <Node Id="refreshPurchase" Type="Event.Custom" X="0" Y="3700" Name="RefreshPurchase"/>
-        <Node Id="selected" Type="Var.Get" X="0" Y="3920" Name="Selected"/>
-        <Node Id="group" Type="Var.Get" X="0" Y="4030" Name="Group"/>
-        <Node Id="quantity" Type="Var.Get" X="0" Y="4140" Name="Quantity"/>
-        <Node Id="selectedInfo" Type="Struct.Break" X="240" Y="3920" Struct="SdmShopOffer"/>
-        <Node Id="setSelectedTitle" Type="Var.Set" X="240" Y="3700" Name="SelectedTitle"/>
-        <Node Id="setSelectedIcon" Type="Var.Set" X="480" Y="3700" Name="SelectedIcon"/>
-        <Node Id="rewardsRef" Type="Widget.Reference" X="480" Y="3810" Target="rewards"/>
-        <Node Id="clearRewards" Type="Widget.Clear" X="720" Y="3700"/>
-        <Node Id="rewards" Type="SdmShop.Rewards" X="720" Y="3920"/>
-        <Node Id="eachReward" Type="Flow.ForEach" X="960" Y="3700"/>
-        <Node Id="reward" Type="Struct.Break" X="960" Y="3920" Struct="SdmShopReward"/>
-        <Node Id="rewardAmount" Type="SdmShop.FormatAmount" X="1200" Y="3920"/>
-        <Node Id="rewardTimes" Type="Text.Concat" X="1200" Y="4030" b=" × "/>
-        <Node Id="rewardText" Type="Text.Concat" X="1440" Y="4030"/>
-        <Node Id="createReward" Type="Component.Create" X="1200" Y="3700" Component="SdmShopRewardLine"/>
-        <Node Id="rewardRef" Type="Widget.Reference" X="1440" Y="3810" Target="rewards"/>
-        <Node Id="rewardAdd" Type="Widget.AddChild" X="1440" Y="3700"/>
-        <Node Id="groupsRef" Type="Widget.Reference" X="1680" Y="3810" Target="groups"/>
-        <Node Id="clearGroups" Type="Widget.Clear" X="1680" Y="3700"/>
-        <Node Id="groups" Type="SdmShop.PaymentGroups" X="1680" Y="3920"/>
-        <Node Id="eachGroup" Type="Flow.ForEach" X="1920" Y="3700"/>
-        <Node Id="payGroup" Type="Struct.Break" X="1920" Y="3920" Struct="SdmShopPaymentGroup"/>
-        <Node Id="total" Type="SdmShop.Price" X="1920" Y="4140"/>
-        <Node Id="totalInfo" Type="Struct.Break" X="2160" Y="4140" Struct="SdmShopPrice"/>
-        <Node Id="isGroup" Type="Math.Compare" X="2160" Y="3920" Op="=="/>
-        <Node Id="createGroup" Type="Component.Create" X="2160" Y="3700" Component="SdmShopGroupButton"/>
-        <Node Id="groupRef" Type="Widget.Reference" X="2400" Y="3810" Target="groups"/>
-        <Node Id="groupAdd" Type="Widget.AddChild" X="2400" Y="3700"/>
-        <Node Id="bindGroup" Type="Dispatcher.Bind" X="2640" Y="3700" Event="Pick" Handler="OnGroup"/>
-        <Node Id="costsRef" Type="Widget.Reference" X="2880" Y="3810" Target="costs"/>
-        <Node Id="clearCosts" Type="Widget.Clear" X="2880" Y="3700"/>
-        <Node Id="costs" Type="SdmShop.Costs" X="2880" Y="3920"/>
-        <Node Id="eachCost" Type="Flow.ForEach" X="3120" Y="3700"/>
-        <Node Id="cost" Type="Struct.Break" X="3120" Y="3920" Struct="SdmShopCost"/>
-        <Node Id="costAmount" Type="SdmShop.FormatAmount" X="3360" Y="3920"/>
-        <Node Id="costBase" Type="SdmShop.FormatAmount" X="3360" Y="4030"/>
-        <Node Id="costChanged" Type="Math.Compare" X="3360" Y="4140" Op="!="/>
-        <Node Id="costMissing" Type="Logic.Not" X="3360" Y="4250"/>
-        <Node Id="createCost" Type="Component.Create" X="3600" Y="3700" Component="SdmShopCostLine"/>
-        <Node Id="costRef" Type="Widget.Reference" X="3840" Y="3810" Target="costs"/>
-        <Node Id="costAdd" Type="Widget.AddChild" X="3840" Y="3700"/>
-        <Node Id="promosRef" Type="Widget.Reference" X="4080" Y="3810" Target="promos"/>
-        <Node Id="clearPromos" Type="Widget.Clear" X="4080" Y="3700"/>
-        <Node Id="promos" Type="SdmShop.Promos" X="4080" Y="3920"/>
-        <Node Id="eachPromo" Type="Flow.ForEach" X="4320" Y="3700"/>
-        <Node Id="promo" Type="Struct.Break" X="4320" Y="3920" Struct="SdmShopPromo"/>
-        <Node Id="promoTime" Type="SdmShop.FormatDuration" X="4560" Y="3920"/>
-        <Node Id="createPromo" Type="Component.Create" X="4560" Y="3700" Component="SdmShopPromoLine"/>
-        <Node Id="promoRef" Type="Widget.Reference" X="4800" Y="3810" Target="promos"/>
-        <Node Id="promoAdd" Type="Widget.AddChild" X="4800" Y="3700"/>
-        <Node Id="effects" Type="SdmShop.PromoEffects" X="5040" Y="3920"/>
-        <Node Id="eachEffect" Type="Flow.ForEach" X="5040" Y="3700"/>
-        <Node Id="effect" Type="Struct.Break" X="5280" Y="3920" Struct="SdmShopPromoEffect"/>
-        <Node Id="createEffect" Type="Component.Create" X="5280" Y="3700" Component="SdmShopPromoLine"/>
-        <Node Id="effectRef" Type="Widget.Reference" X="5520" Y="3810" Target="promos"/>
-        <Node Id="effectAdd" Type="Widget.AddChild" X="5520" Y="3700"/>
-        <Node Id="priceText" Type="SdmShop.PriceText" X="5760" Y="3920"/>
-        <Node Id="canBuy" Type="SdmShop.CanPurchase" X="6000" Y="3920"/>
-        <Node Id="limit" Type="SdmShop.Limit" X="6240" Y="3920"/>
-        <Node Id="limitInfo" Type="Struct.Break" X="6240" Y="4030" Struct="SdmShopLimit"/>
-        <Node Id="leftText" Type="SdmShop.Translate" X="6480" Y="4030" key="shop.ui.pack.limit"/>
-        <Node Id="noLimit" Type="SdmShop.Translate" X="6480" Y="4140" key="shop.ui.pack.no_limit"/>
-        <Node Id="limitText" Type="Logic.Select" X="6720" Y="4030"/>
-        <Node Id="setTotal" Type="Var.Set" X="5760" Y="3700" Name="TotalText"/>
-        <Node Id="setCanConfirm" Type="Var.Set" X="6000" Y="3700" Name="CanConfirm"/>
-        <Node Id="setLimitText" Type="Var.Set" X="6240" Y="3700" Name="LimitText"/>
-        <Node Id="onGroup" Type="Event.Custom" X="0" Y="4700" Name="OnGroup" Args="item:struct:SdmShopPaymentGroup"/>
-        <Node Id="pickedGroup" Type="Struct.Break" X="0" Y="4810" Struct="SdmShopPaymentGroup"/>
-        <Node Id="setGroup" Type="Var.Set" X="240" Y="4700" Name="Group"/>
-        <Node Id="drawForGroup" Type="Event.Call" X="480" Y="4700" Name="RefreshPurchase"/>
-        <Node Id="stepSelected" Type="Var.Get" X="240" Y="5250" Name="Selected"/>
-        <Node Id="stepGroup" Type="Var.Get" X="240" Y="5360" Name="Group"/>
-        <Node Id="stepQuantity" Type="Var.Get" X="240" Y="5470" Name="Quantity"/>
-        <Node Id="onQuantityMinus" Type="Event.QuantityMinus" X="0" Y="4920"/>
-        <Node Id="stepQuantityMinus" Type="SdmShop.StepQuantity" X="480" Y="5250" delta="-1"/>
-        <Node Id="setQuantityMinus" Type="Var.Set" X="240" Y="4920" Name="Quantity"/>
-        <Node Id="drawForQuantityMinus" Type="Event.Call" X="480" Y="4920" Name="RefreshPurchase"/>
-        <Node Id="onQuantityPlus" Type="Event.QuantityPlus" X="0" Y="5030"/>
-        <Node Id="stepQuantityPlus" Type="SdmShop.StepQuantity" X="480" Y="5470" delta="1"/>
-        <Node Id="setQuantityPlus" Type="Var.Set" X="240" Y="5030" Name="Quantity"/>
-        <Node Id="drawForQuantityPlus" Type="Event.Call" X="480" Y="5030" Name="RefreshPurchase"/>
-        <Node Id="onQuantityMax" Type="Event.QuantityMax" X="0" Y="5140"/>
-        <Node Id="stepQuantityMax" Type="SdmShop.StepQuantity" X="480" Y="5690" delta="9999"/>
-        <Node Id="setQuantityMax" Type="Var.Set" X="240" Y="5140" Name="Quantity"/>
-        <Node Id="drawForQuantityMax" Type="Event.Call" X="480" Y="5140" Name="RefreshPurchase"/>
-        <Node Id="onConfirm" Type="Event.ConfirmClicked" X="960" Y="4700"/>
-        <Node Id="buySelected" Type="Var.Get" X="960" Y="4810" Name="Selected"/>
-        <Node Id="buyGroup" Type="Var.Get" X="960" Y="4920" Name="Group"/>
-        <Node Id="buyQuantity" Type="Var.Get" X="960" Y="5030" Name="Quantity"/>
-        <Node Id="purchase" Type="Native.Call" X="1200" Y="4700" Name="Purchase"/>
-        <Node Id="hideAfterBuy" Type="Var.Set" X="1440" Y="4700" Name="Buying" value="false"/>
-        <Node Id="onCancel" Type="Event.CancelClicked" X="1680" Y="4700"/>
-        <Node Id="hide" Type="Var.Set" X="1920" Y="4700" Name="Buying" value="false"/>
-        <Node Id="purchaseResult" Type="Event.PurchaseResult" X="0" Y="5800"/>
-        <Node Id="message" Type="Var.Set" X="240" Y="5800" Name="Message"/>
-        <Node Id="refreshAfterBuy" Type="Event.Call" X="480" Y="5800" Name="Refresh"/>
-        <Wire From="construct.then" To="refreshOnOpen.exec"/>
-        <Wire From="offersChanged.then" To="refreshOnOffers.exec"/>
-        <Wire From="balanceChanged.then" To="refreshOnBalance.exec"/>
-        <Wire From="createChip.then" To="chipAdd.exec"/>
-        <Wire From="chipRef.value" To="chipAdd.target"/>
-        <Wire From="createChip.instance" To="chipAdd.child"/>
-        <Wire From="refresh.then" To="clearWallet.exec"/>
-        <Wire From="walletRef.value" To="clearWallet.target"/>
-        <Wire From="clearWallet.then" To="eachCurrency.exec"/>
-        <Wire From="currencies.value" To="eachCurrency.list"/>
-        <Wire From="eachCurrency.item" To="currency.value"/>
-        <Wire From="eachCurrency.body" To="createChip.exec"/>
-        <Wire From="currency.icon" To="createChip.Icon"/>
-        <Wire From="currency.formatted" To="createChip.Balance"/>
-        <Wire From="eachCurrency.completed" To="callCategories.exec"/>
-        <Wire From="callCategories.then" To="callOffers.exec"/>
-        <Wire From="callOffers.then" To="ifBuying.exec"/>
-        <Wire From="buying.value" To="ifBuying.condition"/>
-        <Wire From="ifBuying.true" To="callPurchase.exec"/>
-        <Wire From="createCategory.then" To="categoryAdd.exec"/>
-        <Wire From="categoryRef.value" To="categoryAdd.target"/>
-        <Wire From="createCategory.instance" To="categoryAdd.child"/>
-        <Wire From="refreshCategories.then" To="clearCategories.exec"/>
-        <Wire From="categoriesRef.value" To="clearCategories.target"/>
-        <Wire From="clearCategories.then" To="eachCategory.exec"/>
-        <Wire From="categoryList.value" To="eachCategory.list"/>
-        <Wire From="eachCategory.item" To="category.value"/>
-        <Wire From="eachCategory.body" To="createCategory.exec"/>
-        <Wire From="category.title" To="createCategory.Title"/>
-        <Wire From="category.count" To="createCategory.Count"/>
-        <Wire From="category.icon" To="createCategory.Icon"/>
-        <Wire From="category.id" To="isChosen.a"/>
-        <Wire From="chosenCategory.value" To="isChosen.b"/>
-        <Wire From="isChosen.result" To="createCategory.Selected"/>
-        <Wire From="categoryAdd.then" To="bindCategory.exec"/>
-        <Wire From="createCategory.instance" To="bindCategory.target"/>
-        <Wire From="eachCategory.item" To="bindCategory.item"/>
+        <Node Id="call7" Type="Event.Call" X="240" Y="500" Name="RefreshWallet"/>
+        <Node Id="call8" Type="Event.Call" X="480" Y="500" Name="RefreshCategories"/>
+        <Node Id="call9" Type="Event.Call" X="720" Y="500" Name="RefreshOffers"/>
+        <Node Id="call10" Type="Event.Call" X="960" Y="500" Name="RefreshScale"/>
+        <Node Id="call11" Type="Event.Call" X="1200" Y="500" Name="SyncToggles"/>
+        <Node Id="branch12" Type="Flow.Branch" X="1440" Y="500"/>
+        <Node Id="get13" Type="Var.Get" X="1440" Y="610" Name="Buying"/>
+        <Node Id="call14" Type="Event.Call" X="1680" Y="500" Name="RefreshPurchase"/>
+        <Node Id="refreshWallet" Type="Event.Custom" X="0" Y="1000" Name="RefreshWallet"/>
+        <Node Id="currency" Type="Struct.Break" X="480" Y="1330" Struct="SdmShopCurrency"/>
+        <Node Id="compact" Type="SdmShop.CompactAmount" X="720" Y="1330"/>
+        <Node Id="get15" Type="Param.Get" X="0" Y="1220" Name="Currencies"/>
+        <Node Id="reference16" Type="Widget.Reference" X="240" Y="1110" Target="wallet"/>
+        <Node Id="clear17" Type="Widget.Clear" X="240" Y="1000"/>
+        <Node Id="forEach18" Type="Flow.ForEach" X="480" Y="1000"/>
+        <Node Id="create19" Type="Component.Create" X="720" Y="1000" Component="SdmShopCurrencyRow"/>
+        <Node Id="addChild20" Type="Widget.AddChild" X="960" Y="1000"/>
+        <Node Id="refreshCategories" Type="Event.Custom" X="0" Y="1500" Name="RefreshCategories"/>
+        <Node Id="category" Type="Struct.Break" X="480" Y="1830" Struct="SdmShopCategory"/>
+        <Node Id="get21" Type="Var.Get" X="480" Y="2050" Name="Category"/>
+        <Node Id="compare22" Type="Math.Compare" X="720" Y="1940" Op="=="/>
+        <Node Id="literal23" Type="Value.Literal" X="480" Y="2160" ValueType="string" Value=""/>
+        <Node Id="compare24" Type="Math.Compare" X="720" Y="2050" Op="!="/>
+        <Node Id="get25" Type="Param.Get" X="0" Y="1720" Name="Categories"/>
+        <Node Id="reference26" Type="Widget.Reference" X="240" Y="1610" Target="categories"/>
+        <Node Id="clear27" Type="Widget.Clear" X="240" Y="1500"/>
+        <Node Id="forEach28" Type="Flow.ForEach" X="480" Y="1500"/>
+        <Node Id="create29" Type="Component.Create" X="720" Y="1500" Component="SdmShopCategoryRow"/>
+        <Node Id="addChild30" Type="Widget.AddChild" X="960" Y="1500"/>
+        <Node Id="bind31" Type="Dispatcher.Bind" X="1200" Y="1500" Event="Pick" Handler="OnCategory"/>
+        <Node Id="onCategory" Type="Event.Custom" X="0" Y="2270" Name="OnCategory" Args="item:struct:SdmShopCategory"/>
+        <Node Id="picked" Type="Struct.Break" X="240" Y="2380" Struct="SdmShopCategory"/>
+        <Node Id="set32" Type="Var.Set" X="240" Y="2270" Name="Category"/>
+        <Node Id="call33" Type="Event.Call" X="480" Y="2270" Name="RefreshCategories"/>
+        <Node Id="call34" Type="Event.Call" X="720" Y="2270" Name="RefreshOffers"/>
+        <Node Id="refreshOffers" Type="Event.Custom" X="0" Y="2600" Name="RefreshOffers"/>
+        <Node Id="filter" Type="SdmShop.FilterOffers" X="0" Y="2930"/>
+        <Node Id="get35" Type="Param.Get" X="0" Y="3040" Name="Offers"/>
+        <Node Id="get36" Type="Var.Get" X="0" Y="3150" Name="Category"/>
+        <Node Id="get37" Type="Var.Get" X="0" Y="3260" Name="Search"/>
+        <Node Id="get38" Type="Var.Get" X="0" Y="3370" Name="FavoritesFirst"/>
+        <Node Id="get39" Type="Var.Get" X="0" Y="3480" Name="DiscountsOnly"/>
+        <Node Id="get40" Type="Var.Get" X="0" Y="3590" Name="AffordableOnly"/>
+        <Node Id="shown" Type="List.Length" X="240" Y="2930"/>
+        <Node Id="total" Type="List.Length" X="240" Y="3040"/>
+        <Node Id="get41" Type="Param.Get" X="240" Y="3150" Name="Offers"/>
+        <Node Id="count" Type="SdmShop.OfferCount" X="480" Y="2930"/>
+        <Node Id="get42" Type="Var.Get" X="480" Y="3370" Name="Search"/>
+        <Node Id="literal43" Type="Value.Literal" X="480" Y="3480" ValueType="string" Value=""/>
+        <Node Id="compare44" Type="Math.Compare" X="720" Y="3370" Op="!="/>
+        <Node Id="get45" Type="Var.Get" X="720" Y="3480" Name="DiscountsOnly"/>
+        <Node Id="or46" Type="Logic.Or" X="960" Y="3370"/>
+        <Node Id="get47" Type="Var.Get" X="960" Y="3480" Name="AffordableOnly"/>
+        <Node Id="or48" Type="Logic.Or" X="1200" Y="3370"/>
+        <Node Id="literal49" Type="Value.Literal" X="480" Y="3260" ValueType="int" Value="0"/>
+        <Node Id="compare50" Type="Math.Compare" X="720" Y="3040" Op="=="/>
+        <Node Id="not51" Type="Logic.Not" X="720" Y="2930"/>
+        <Node Id="translate52" Type="SdmShop.Translate" X="1440" Y="3040" key="shop.ui.root.empty"/>
+        <Node Id="translate53" Type="SdmShop.Translate" X="1440" Y="3150" key="shop.ui.root.empty.category_title"/>
+        <Node Id="select54" Type="Logic.Select" X="1680" Y="3040"/>
+        <Node Id="translate55" Type="SdmShop.Translate" X="1680" Y="3150" key="shop.ui.root.empty.hint_filters"/>
+        <Node Id="translate56" Type="SdmShop.Translate" X="1680" Y="3260" key="shop.ui.root.empty.hint_category"/>
+        <Node Id="select57" Type="Logic.Select" X="1920" Y="3150"/>
+        <Node Id="literal58" Type="Value.Literal" X="1920" Y="3260" ValueType="string" Value="item:minecraft:spyglass"/>
+        <Node Id="literal59" Type="Value.Literal" X="1920" Y="3370" ValueType="string" Value="item:minecraft:chest"/>
+        <Node Id="select60" Type="Logic.Select" X="2160" Y="3260"/>
+        <Node Id="set61" Type="Var.Set" X="240" Y="2600" Name="CountText"/>
+        <Node Id="set62" Type="Var.Set" X="480" Y="2600" Name="CountFiltered"/>
+        <Node Id="set63" Type="Var.Set" X="720" Y="2600" Name="CountPlain"/>
+        <Node Id="set64" Type="Var.Set" X="960" Y="2600" Name="Empty"/>
+        <Node Id="set65" Type="Var.Set" X="1200" Y="2600" Name="FiltersActive"/>
+        <Node Id="set66" Type="Var.Set" X="1440" Y="2600" Name="EmptyTitle"/>
+        <Node Id="set67" Type="Var.Set" X="1680" Y="2600" Name="EmptyHint"/>
+        <Node Id="set68" Type="Var.Set" X="1920" Y="2600" Name="EmptyIcon"/>
+        <Node Id="reference69" Type="Widget.Reference" X="2160" Y="2710" Target="grid"/>
+        <Node Id="clear70" Type="Widget.Clear" X="2160" Y="2600"/>
+        <Node Id="forEach71" Type="Flow.ForEach" X="2400" Y="2600"/>
+        <Node Id="create72" Type="Component.Create" X="2640" Y="2600" Component="SdmShopOfferCard"/>
+        <Node Id="addChild73" Type="Widget.AddChild" X="2880" Y="2600"/>
+        <Node Id="bind74" Type="Dispatcher.Bind" X="3120" Y="2600" Event="Open" Handler="OnOpen"/>
+        <Node Id="bind75" Type="Dispatcher.Bind" X="3360" Y="2600" Event="Favorite" Handler="OnFavorite"/>
+        <Node Id="onSearch" Type="Event.SearchChanged" X="0" Y="3800"/>
+        <Node Id="set76" Type="Var.Set" X="240" Y="3800" Name="Search"/>
+        <Node Id="call77" Type="Event.Call" X="480" Y="3800" Name="RefreshOffers"/>
+        <Node Id="favoritesClicked78" Type="Event.FavoritesClicked" X="0" Y="4020"/>
+        <Node Id="get79" Type="Var.Get" X="240" Y="4130" Name="FavoritesFirst"/>
+        <Node Id="not80" Type="Logic.Not" X="480" Y="4130"/>
+        <Node Id="set81" Type="Var.Set" X="240" Y="4020" Name="FavoritesFirst"/>
+        <Node Id="call82" Type="Event.Call" X="720" Y="4020" Name="SyncToggles"/>
+        <Node Id="call83" Type="Event.Call" X="960" Y="4020" Name="RefreshOffers"/>
+        <Node Id="discountsClicked84" Type="Event.DiscountsClicked" X="0" Y="4240"/>
+        <Node Id="get85" Type="Var.Get" X="240" Y="4350" Name="DiscountsOnly"/>
+        <Node Id="not86" Type="Logic.Not" X="480" Y="4350"/>
+        <Node Id="set87" Type="Var.Set" X="240" Y="4240" Name="DiscountsOnly"/>
+        <Node Id="call88" Type="Event.Call" X="720" Y="4240" Name="SyncToggles"/>
+        <Node Id="call89" Type="Event.Call" X="960" Y="4240" Name="RefreshOffers"/>
+        <Node Id="affordableClicked90" Type="Event.AffordableClicked" X="0" Y="4460"/>
+        <Node Id="get91" Type="Var.Get" X="240" Y="4570" Name="AffordableOnly"/>
+        <Node Id="not92" Type="Logic.Not" X="480" Y="4570"/>
+        <Node Id="set93" Type="Var.Set" X="240" Y="4460" Name="AffordableOnly"/>
+        <Node Id="call94" Type="Event.Call" X="720" Y="4460" Name="SyncToggles"/>
+        <Node Id="call95" Type="Event.Call" X="960" Y="4460" Name="RefreshOffers"/>
+        <Node Id="syncToggles" Type="Event.Custom" X="1440" Y="3800" Name="SyncToggles"/>
+        <Node Id="get96" Type="Var.Get" X="1680" Y="4020" Name="FavoritesFirst"/>
+        <Node Id="not97" Type="Logic.Not" X="1680" Y="3910"/>
+        <Node Id="get98" Type="Var.Get" X="1920" Y="4020" Name="DiscountsOnly"/>
+        <Node Id="not99" Type="Logic.Not" X="1920" Y="3910"/>
+        <Node Id="get100" Type="Var.Get" X="2160" Y="4020" Name="AffordableOnly"/>
+        <Node Id="not101" Type="Logic.Not" X="2160" Y="3910"/>
+        <Node Id="set102" Type="Var.Set" X="1680" Y="3800" Name="FavoritesFirstOff"/>
+        <Node Id="set103" Type="Var.Set" X="1920" Y="3800" Name="DiscountsOnlyOff"/>
+        <Node Id="set104" Type="Var.Set" X="2160" Y="3800" Name="AffordableOnlyOff"/>
+        <Node Id="onEditor" Type="Event.EditorClicked" X="1440" Y="4240"/>
+        <Node Id="openEditor" Type="Native.Call" X="1680" Y="4240" Name="OpenEditor"/>
+        <Node Id="onReset" Type="Event.ResetFilters" X="1440" Y="4350"/>
+        <Node Id="set105" Type="Var.Set" X="1680" Y="4350" Name="Search" value=""/>
+        <Node Id="set106" Type="Var.Set" X="1920" Y="4350" Name="DiscountsOnly" value="false"/>
+        <Node Id="set107" Type="Var.Set" X="2160" Y="4350" Name="AffordableOnly" value="false"/>
+        <Node Id="clearSearch" Type="Widget.Set" X="2400" Y="4350" Target="search" Property="text" value=""/>
+        <Node Id="call108" Type="Event.Call" X="2640" Y="4350" Name="SyncToggles"/>
+        <Node Id="call109" Type="Event.Call" X="2880" Y="4350" Name="RefreshOffers"/>
+        <Node Id="onOpen" Type="Event.Custom" X="0" Y="4900" Name="OnOpen" Args="item:struct:SdmShopOffer"/>
+        <Node Id="selectedInfo" Type="Struct.Break" X="240" Y="5120" Struct="SdmShopOffer"/>
+        <Node Id="set110" Type="Var.Set" X="240" Y="4900" Name="Selected"/>
+        <Node Id="set111" Type="Var.Set" X="480" Y="4900" Name="SelectedId"/>
+        <Node Id="set112" Type="Var.Set" X="720" Y="4900" Name="SelectedTitle"/>
+        <Node Id="set113" Type="Var.Set" X="960" Y="4900" Name="Group" value=""/>
+        <Node Id="set114" Type="Var.Set" X="1200" Y="4900" Name="Quantity" value="1"/>
+        <Node Id="set115" Type="Var.Set" X="1440" Y="4900" Name="Buying" value="true"/>
+        <Node Id="call116" Type="Event.Call" X="1680" Y="4900" Name="RefreshPurchase"/>
+        <Node Id="onFavorite" Type="Event.Custom" X="0" Y="5230" Name="OnFavorite" Args="item:struct:SdmShopOffer"/>
+        <Node Id="toggleFavorite" Type="Native.Call" X="240" Y="5230" Name="ToggleFavorite"/>
+        <Node Id="refreshPurchase" Type="Event.Custom" X="0" Y="5500" Name="RefreshPurchase"/>
+        <Node Id="purchaseStatus" Type="SdmShop.PurchaseStatus" X="0" Y="5830"/>
+        <Node Id="get117" Type="Var.Get" X="0" Y="5940" Name="Selected"/>
+        <Node Id="get118" Type="Var.Get" X="0" Y="6050" Name="Group"/>
+        <Node Id="get119" Type="Var.Get" X="0" Y="6160" Name="Quantity"/>
+        <Node Id="not120" Type="Logic.Not" X="240" Y="5830"/>
+        <Node Id="not121" Type="Logic.Not" X="1200" Y="5830"/>
+        <Node Id="and122" Type="Logic.And" X="3360" Y="5830"/>
+        <Node Id="not123" Type="Logic.Not" X="3600" Y="5940"/>
+        <Node Id="and124" Type="Logic.And" X="3600" Y="5830"/>
+        <Node Id="set125" Type="Var.Set" X="240" Y="5500" Name="CanBuy"/>
+        <Node Id="set126" Type="Var.Set" X="480" Y="5500" Name="CannotBuy"/>
+        <Node Id="set127" Type="Var.Set" X="720" Y="5500" Name="ButtonText"/>
+        <Node Id="set128" Type="Var.Set" X="960" Y="5500" Name="LimitText"/>
+        <Node Id="set129" Type="Var.Set" X="1200" Y="5500" Name="LimitReached"/>
+        <Node Id="set130" Type="Var.Set" X="1440" Y="5500" Name="LimitOk"/>
+        <Node Id="set131" Type="Var.Set" X="1680" Y="5500" Name="MaxQuantity"/>
+        <Node Id="set132" Type="Var.Set" X="1920" Y="5500" Name="MaxText"/>
+        <Node Id="set133" Type="Var.Set" X="2160" Y="5500" Name="TotalText"/>
+        <Node Id="set134" Type="Var.Set" X="2400" Y="5500" Name="SavingsText"/>
+        <Node Id="set135" Type="Var.Set" X="2640" Y="5500" Name="HasSavings"/>
+        <Node Id="set136" Type="Var.Set" X="2880" Y="5500" Name="ReceivingText"/>
+        <Node Id="set137" Type="Var.Set" X="3120" Y="5500" Name="HasReceiving"/>
+        <Node Id="set138" Type="Var.Set" X="3360" Y="5500" Name="BadgeText"/>
+        <Node Id="set139" Type="Var.Set" X="3600" Y="5500" Name="BadgeDiscount"/>
+        <Node Id="set140" Type="Var.Set" X="3840" Y="5500" Name="BadgeSurge"/>
+        <Node Id="promoLines" Type="SdmShop.PromoLines" X="4080" Y="5830"/>
+        <Node Id="get141" Type="Var.Get" X="4080" Y="5940" Name="Selected"/>
+        <Node Id="get142" Type="Var.Get" X="4080" Y="6050" Name="Group"/>
+        <Node Id="set143" Type="Var.Set" X="4080" Y="5500" Name="HasPromos"/>
+        <Node Id="promo" Type="Struct.Break" X="4800" Y="5830" Struct="SdmShopPromoLine"/>
+        <Node Id="reference144" Type="Widget.Reference" X="4320" Y="5610" Target="promoList"/>
+        <Node Id="clear145" Type="Widget.Clear" X="4320" Y="5500"/>
+        <Node Id="forEach146" Type="Flow.ForEach" X="4560" Y="5500"/>
+        <Node Id="create147" Type="Component.Create" X="4800" Y="5500" Component="SdmShopPromoLine"/>
+        <Node Id="addChild148" Type="Widget.AddChild" X="5040" Y="5500"/>
+        <Node Id="paymentOptions" Type="SdmShop.PaymentOptions" X="5280" Y="5830"/>
+        <Node Id="get149" Type="Var.Get" X="5280" Y="5940" Name="Selected"/>
+        <Node Id="get150" Type="Var.Get" X="5280" Y="6050" Name="Group"/>
+        <Node Id="get151" Type="Var.Get" X="5280" Y="6160" Name="Quantity"/>
+        <Node Id="set152" Type="Var.Set" X="5280" Y="5500" Name="HasChoice"/>
+        <Node Id="option" Type="Struct.Break" X="6000" Y="5830" Struct="SdmShopPaymentOption"/>
+        <Node Id="get153" Type="Var.Get" X="6000" Y="6050" Name="SelectedId"/>
+        <Node Id="reference154" Type="Widget.Reference" X="5520" Y="5610" Target="methodList"/>
+        <Node Id="clear155" Type="Widget.Clear" X="5520" Y="5500"/>
+        <Node Id="forEach156" Type="Flow.ForEach" X="5760" Y="5500"/>
+        <Node Id="create157" Type="Component.Create" X="6000" Y="5500" Component="SdmShopPaymentOption"/>
+        <Node Id="addChild158" Type="Widget.AddChild" X="6240" Y="5500"/>
+        <Node Id="bind159" Type="Dispatcher.Bind" X="6480" Y="5500" Event="Pick" Handler="OnGroup"/>
+        <Node Id="costLines" Type="SdmShop.CostLines" X="6960" Y="5830"/>
+        <Node Id="get160" Type="Var.Get" X="6960" Y="5940" Name="Selected"/>
+        <Node Id="get161" Type="Var.Get" X="6960" Y="6050" Name="Group"/>
+        <Node Id="get162" Type="Var.Get" X="6960" Y="6160" Name="Quantity"/>
+        <Node Id="line" Type="Struct.Break" X="7680" Y="5830" Struct="SdmShopCostLine"/>
+        <Node Id="get163" Type="Var.Get" X="7680" Y="6160" Name="SelectedId"/>
+        <Node Id="get164" Type="Var.Get" X="7680" Y="6270" Name="Group"/>
+        <Node Id="reference165" Type="Widget.Reference" X="7200" Y="5610" Target="costList"/>
+        <Node Id="clear166" Type="Widget.Clear" X="7200" Y="5500"/>
+        <Node Id="forEach167" Type="Flow.ForEach" X="7440" Y="5500"/>
+        <Node Id="create168" Type="Component.Create" X="7680" Y="5500" Component="SdmShopCostLine"/>
+        <Node Id="addChild169" Type="Widget.AddChild" X="7920" Y="5500"/>
+        <Node Id="onGroup" Type="Event.Custom" X="0" Y="6600" Name="OnGroup" Args="item:struct:SdmShopPaymentOption"/>
+        <Node Id="pickedGroup" Type="Struct.Break" X="0" Y="6710" Struct="SdmShopPaymentOption"/>
+        <Node Id="set170" Type="Var.Set" X="240" Y="6600" Name="Group"/>
+        <Node Id="set171" Type="Var.Set" X="480" Y="6600" Name="Quantity" value="1"/>
+        <Node Id="call172" Type="Event.Call" X="720" Y="6600" Name="RefreshPurchase"/>
+        <Node Id="onMin" Type="Event.QuantityMin" X="0" Y="6820"/>
+        <Node Id="set173" Type="Var.Set" X="240" Y="6820" Name="Quantity" value="1"/>
+        <Node Id="call174" Type="Event.Call" X="480" Y="6820" Name="RefreshPurchase"/>
+        <Node Id="quantityMinus175" Type="Event.QuantityMinus" X="0" Y="7040"/>
+        <Node Id="stepQuantity176" Type="SdmShop.StepQuantity" X="240" Y="7150" delta="-1"/>
+        <Node Id="get177" Type="Var.Get" X="480" Y="7150" Name="Selected"/>
+        <Node Id="get178" Type="Var.Get" X="480" Y="7260" Name="Group"/>
+        <Node Id="get179" Type="Var.Get" X="480" Y="7370" Name="Quantity"/>
+        <Node Id="set180" Type="Var.Set" X="240" Y="7040" Name="Quantity"/>
+        <Node Id="call181" Type="Event.Call" X="480" Y="7040" Name="RefreshPurchase"/>
+        <Node Id="quantityPlus182" Type="Event.QuantityPlus" X="0" Y="7260"/>
+        <Node Id="stepQuantity183" Type="SdmShop.StepQuantity" X="240" Y="7370" delta="1"/>
+        <Node Id="get184" Type="Var.Get" X="480" Y="7370" Name="Selected"/>
+        <Node Id="get185" Type="Var.Get" X="480" Y="7480" Name="Group"/>
+        <Node Id="get186" Type="Var.Get" X="480" Y="7590" Name="Quantity"/>
+        <Node Id="set187" Type="Var.Set" X="240" Y="7260" Name="Quantity"/>
+        <Node Id="call188" Type="Event.Call" X="480" Y="7260" Name="RefreshPurchase"/>
+        <Node Id="onMax" Type="Event.QuantityMax" X="0" Y="7590"/>
+        <Node Id="get189" Type="Var.Get" X="240" Y="7700" Name="MaxQuantity"/>
+        <Node Id="set190" Type="Var.Set" X="240" Y="7590" Name="Quantity"/>
+        <Node Id="call191" Type="Event.Call" X="480" Y="7590" Name="RefreshPurchase"/>
+        <Node Id="onTyped" Type="Event.QuantityChanged" X="0" Y="7810"/>
+        <Node Id="set192" Type="Var.Set" X="240" Y="7810" Name="Quantity"/>
+        <Node Id="call193" Type="Event.Call" X="480" Y="7810" Name="RefreshPurchase"/>
+        <Node Id="onBuy" Type="Event.BuyClicked" X="1440" Y="6600"/>
+        <Node Id="purchase" Type="Native.Call" X="1680" Y="6600" Name="Purchase"/>
+        <Node Id="get194" Type="Var.Get" X="1680" Y="6710" Name="Selected"/>
+        <Node Id="get195" Type="Var.Get" X="1680" Y="6820" Name="Group"/>
+        <Node Id="get196" Type="Var.Get" X="1680" Y="6930" Name="Quantity"/>
+        <Node Id="set197" Type="Var.Set" X="1920" Y="6600" Name="Buying" value="false"/>
+        <Node Id="onClosePurchase" Type="Event.PurchaseClose" X="1440" Y="7150"/>
+        <Node Id="set198" Type="Var.Set" X="1680" Y="7150" Name="Buying" value="false"/>
+        <Node Id="purchaseResult" Type="Event.PurchaseResult" X="0" Y="8100"/>
+        <Node Id="toast" Type="Native.Call" X="240" Y="8100" Name="ShowToast"/>
+        <Node Id="call199" Type="Event.Call" X="480" Y="8100" Name="Refresh"/>
+        <Node Id="refreshScale" Type="Event.Custom" X="0" Y="8600" Name="RefreshScale"/>
+        <Node Id="uiScale" Type="SdmShop.UiScale" X="0" Y="8820"/>
+        <Node Id="set200" Type="Var.Set" X="240" Y="8600" Name="ScaleValue"/>
+        <Node Id="set201" Type="Var.Set" X="480" Y="8600" Name="ScalePending"/>
+        <Node Id="set202" Type="Var.Set" X="720" Y="8600" Name="ScalePercent"/>
+        <Node Id="set203" Type="Var.Set" X="960" Y="8600" Name="ScaleHint"/>
+        <Node Id="set204" Type="Var.Set" X="1200" Y="8600" Name="ScaleButtonText"/>
+        <Node Id="onScaleOpen" Type="Event.ScaleClicked" X="0" Y="8930"/>
+        <Node Id="set205" Type="Var.Set" X="240" Y="8930" Name="ScaleOpen" value="true"/>
+        <Node Id="call206" Type="Event.Call" X="480" Y="8930" Name="RefreshScale"/>
+        <Node Id="onSlider" Type="Event.ScaleChanged" X="0" Y="9040"/>
+        <Node Id="scalePreview" Type="SdmShop.UiScale" X="240" Y="9150"/>
+        <Node Id="set207" Type="Var.Set" X="240" Y="9040" Name="ScalePending"/>
+        <Node Id="set208" Type="Var.Set" X="480" Y="9040" Name="ScalePercent"/>
+        <Node Id="set209" Type="Var.Set" X="720" Y="9040" Name="ScaleHint"/>
+        <Node Id="scaleMinus210" Type="Event.ScaleMinus" X="1200" Y="8600"/>
+        <Node Id="uiScale211" Type="SdmShop.UiScale" X="1200" Y="8710"/>
+        <Node Id="subtract212" Type="Math.Subtract" X="1440" Y="8710"/>
+        <Node Id="call213" Type="Native.Call" X="1440" Y="8600" Name="SetUiScale"/>
+        <Node Id="call214" Type="Event.Call" X="1680" Y="8600" Name="RefreshScale"/>
+        <Node Id="scalePlus215" Type="Event.ScalePlus" X="1200" Y="8820"/>
+        <Node Id="uiScale216" Type="SdmShop.UiScale" X="1200" Y="8930"/>
+        <Node Id="add217" Type="Math.Add" X="1440" Y="8930"/>
+        <Node Id="call218" Type="Native.Call" X="1440" Y="8820" Name="SetUiScale"/>
+        <Node Id="call219" Type="Event.Call" X="1680" Y="8820" Name="RefreshScale"/>
+        <Node Id="onScaleReset" Type="Event.ScaleReset" X="1200" Y="9040"/>
+        <Node Id="resetScale" Type="Native.Call" X="1440" Y="9040" Name="SetUiScale" scale="1"/>
+        <Node Id="call220" Type="Event.Call" X="1680" Y="9040" Name="RefreshScale"/>
+        <Node Id="onScaleDone" Type="Event.ScaleDone" X="1200" Y="9150"/>
+        <Node Id="applyScale" Type="Native.Call" X="1440" Y="9150" Name="SetUiScale"/>
+        <Node Id="get221" Type="Var.Get" X="1440" Y="9260" Name="ScalePending"/>
+        <Node Id="set222" Type="Var.Set" X="1680" Y="9150" Name="ScaleOpen" value="false"/>
+        <Node Id="call223" Type="Event.Call" X="1920" Y="9150" Name="RefreshScale"/>
+        <Wire From="construct1.then" To="call2.exec"/>
+        <Wire From="offersChanged3.then" To="call4.exec"/>
+        <Wire From="balanceChanged5.then" To="call6.exec"/>
+        <Wire From="refresh.then" To="call7.exec"/>
+        <Wire From="call7.then" To="call8.exec"/>
+        <Wire From="call8.then" To="call9.exec"/>
+        <Wire From="call9.then" To="call10.exec"/>
+        <Wire From="call10.then" To="call11.exec"/>
+        <Wire From="call11.then" To="branch12.exec"/>
+        <Wire From="get13.value" To="branch12.condition"/>
+        <Wire From="branch12.true" To="call14.exec"/>
+        <Wire From="refreshWallet.then" To="clear17.exec"/>
+        <Wire From="reference16.value" To="clear17.target"/>
+        <Wire From="clear17.then" To="forEach18.exec"/>
+        <Wire From="get15.value" To="forEach18.list"/>
+        <Wire From="forEach18.body" To="create19.exec"/>
+        <Wire From="currency.icon" To="create19.Icon"/>
+        <Wire From="currency.title" To="create19.Title"/>
+        <Wire From="compact.text" To="create19.Balance"/>
+        <Wire From="compact.zero" To="create19.Empty"/>
+        <Wire From="create19.then" To="addChild20.exec"/>
+        <Wire From="reference16.value" To="addChild20.target"/>
+        <Wire From="create19.instance" To="addChild20.child"/>
+        <Wire From="forEach18.item" To="currency.value"/>
+        <Wire From="currency.balance" To="compact.amount"/>
+        <Wire From="category.id" To="compare22.a"/>
+        <Wire From="get21.value" To="compare22.b"/>
+        <Wire From="category.icon" To="compare24.a"/>
+        <Wire From="literal23.value" To="compare24.b"/>
+        <Wire From="refreshCategories.then" To="clear27.exec"/>
+        <Wire From="reference26.value" To="clear27.target"/>
+        <Wire From="clear27.then" To="forEach28.exec"/>
+        <Wire From="get25.value" To="forEach28.list"/>
+        <Wire From="forEach28.body" To="create29.exec"/>
+        <Wire From="category.title" To="create29.Title"/>
+        <Wire From="category.count" To="create29.Count"/>
+        <Wire From="category.icon" To="create29.Icon"/>
+        <Wire From="compare22.result" To="create29.Selected"/>
+        <Wire From="compare24.result" To="create29.ShowIcon"/>
+        <Wire From="create29.then" To="addChild30.exec"/>
+        <Wire From="reference26.value" To="addChild30.target"/>
+        <Wire From="create29.instance" To="addChild30.child"/>
+        <Wire From="addChild30.then" To="bind31.exec"/>
+        <Wire From="create29.instance" To="bind31.target"/>
+        <Wire From="forEach28.item" To="bind31.item"/>
+        <Wire From="forEach28.item" To="category.value"/>
         <Wire From="onCategory.item" To="picked.value"/>
-        <Wire From="picked.id" To="setCategory.value"/>
-        <Wire From="onCategory.then" To="setCategory.exec"/>
-        <Wire From="setCategory.then" To="redrawCategories.exec"/>
-        <Wire From="redrawCategories.then" To="redrawOffersForCategory.exec"/>
-        <Wire From="createCard.then" To="cardAdd.exec"/>
-        <Wire From="cardRef.value" To="cardAdd.target"/>
-        <Wire From="createCard.instance" To="cardAdd.child"/>
-        <Wire From="refreshOffers.then" To="clearRows.exec"/>
-        <Wire From="rowsRef.value" To="clearRows.target"/>
-        <Wire From="clearRows.then" To="eachOffer.exec"/>
-        <Wire From="allOffers.value" To="filter.offers"/>
-        <Wire From="filterCategory.value" To="filter.category"/>
-        <Wire From="filterSearch.value" To="filter.search"/>
-        <Wire From="filterFavorites.value" To="filter.favoritesFirst"/>
-        <Wire From="filterDiscounts.value" To="filter.onlyDiscounted"/>
-        <Wire From="filter.result" To="eachOffer.list"/>
-        <Wire From="eachOffer.body" To="createCard.exec"/>
-        <Wire From="eachOffer.item" To="createCard.Offer"/>
-        <Wire From="cardAdd.then" To="bindOpen.exec"/>
-        <Wire From="createCard.instance" To="bindOpen.target"/>
-        <Wire From="eachOffer.item" To="bindOpen.item"/>
-        <Wire From="bindOpen.then" To="bindFavorite.exec"/>
-        <Wire From="createCard.instance" To="bindFavorite.target"/>
-        <Wire From="eachOffer.item" To="bindFavorite.item"/>
-        <Wire From="onSearchChanged.text" To="setSearch.value"/>
-        <Wire From="onSearchChanged.then" To="setSearch.exec"/>
-        <Wire From="setSearch.then" To="redrawForSearch.exec"/>
-        <Wire From="onFavoritesFirstChanged.checked" To="setFavoritesFirst.value"/>
-        <Wire From="onFavoritesFirstChanged.then" To="setFavoritesFirst.exec"/>
-        <Wire From="setFavoritesFirst.then" To="redrawForFavoritesFirst.exec"/>
-        <Wire From="onDiscountsOnlyChanged.checked" To="setDiscountsOnly.value"/>
-        <Wire From="onDiscountsOnlyChanged.then" To="setDiscountsOnly.exec"/>
-        <Wire From="setDiscountsOnly.then" To="redrawForDiscountsOnly.exec"/>
+        <Wire From="picked.id" To="set32.value"/>
+        <Wire From="onCategory.then" To="set32.exec"/>
+        <Wire From="set32.then" To="call33.exec"/>
+        <Wire From="call33.then" To="call34.exec"/>
+        <Wire From="get35.value" To="filter.offers"/>
+        <Wire From="get36.value" To="filter.category"/>
+        <Wire From="get37.value" To="filter.search"/>
+        <Wire From="get38.value" To="filter.favoritesFirst"/>
+        <Wire From="get39.value" To="filter.onlyDiscounted"/>
+        <Wire From="get40.value" To="filter.onlyAffordable"/>
+        <Wire From="filter.result" To="shown.list"/>
+        <Wire From="get41.value" To="total.list"/>
+        <Wire From="shown.result" To="count.shown"/>
+        <Wire From="total.result" To="count.total"/>
+        <Wire From="get42.value" To="compare44.a"/>
+        <Wire From="literal43.value" To="compare44.b"/>
+        <Wire From="compare44.result" To="or46.a"/>
+        <Wire From="get45.value" To="or46.b"/>
+        <Wire From="or46.result" To="or48.a"/>
+        <Wire From="get47.value" To="or48.b"/>
+        <Wire From="shown.result" To="compare50.a"/>
+        <Wire From="literal49.value" To="compare50.b"/>
+        <Wire From="count.filtered" To="not51.value"/>
+        <Wire From="or48.result" To="select54.condition"/>
+        <Wire From="translate52.text" To="select54.a"/>
+        <Wire From="translate53.text" To="select54.b"/>
+        <Wire From="or48.result" To="select57.condition"/>
+        <Wire From="translate55.text" To="select57.a"/>
+        <Wire From="translate56.text" To="select57.b"/>
+        <Wire From="or48.result" To="select60.condition"/>
+        <Wire From="literal58.value" To="select60.a"/>
+        <Wire From="literal59.value" To="select60.b"/>
+        <Wire From="count.text" To="set61.value"/>
+        <Wire From="refreshOffers.then" To="set61.exec"/>
+        <Wire From="count.filtered" To="set62.value"/>
+        <Wire From="set61.then" To="set62.exec"/>
+        <Wire From="not51.result" To="set63.value"/>
+        <Wire From="set62.then" To="set63.exec"/>
+        <Wire From="compare50.result" To="set64.value"/>
+        <Wire From="set63.then" To="set64.exec"/>
+        <Wire From="or48.result" To="set65.value"/>
+        <Wire From="set64.then" To="set65.exec"/>
+        <Wire From="select54.result" To="set66.value"/>
+        <Wire From="set65.then" To="set66.exec"/>
+        <Wire From="select57.result" To="set67.value"/>
+        <Wire From="set66.then" To="set67.exec"/>
+        <Wire From="select60.result" To="set68.value"/>
+        <Wire From="set67.then" To="set68.exec"/>
+        <Wire From="set68.then" To="clear70.exec"/>
+        <Wire From="reference69.value" To="clear70.target"/>
+        <Wire From="clear70.then" To="forEach71.exec"/>
+        <Wire From="filter.result" To="forEach71.list"/>
+        <Wire From="forEach71.body" To="create72.exec"/>
+        <Wire From="forEach71.item" To="create72.Offer"/>
+        <Wire From="forEach71.index" To="create72.Index"/>
+        <Wire From="create72.then" To="addChild73.exec"/>
+        <Wire From="reference69.value" To="addChild73.target"/>
+        <Wire From="create72.instance" To="addChild73.child"/>
+        <Wire From="addChild73.then" To="bind74.exec"/>
+        <Wire From="create72.instance" To="bind74.target"/>
+        <Wire From="forEach71.item" To="bind74.item"/>
+        <Wire From="bind74.then" To="bind75.exec"/>
+        <Wire From="create72.instance" To="bind75.target"/>
+        <Wire From="forEach71.item" To="bind75.item"/>
+        <Wire From="onSearch.text" To="set76.value"/>
+        <Wire From="onSearch.then" To="set76.exec"/>
+        <Wire From="set76.then" To="call77.exec"/>
+        <Wire From="get79.value" To="not80.value"/>
+        <Wire From="not80.result" To="set81.value"/>
+        <Wire From="favoritesClicked78.then" To="set81.exec"/>
+        <Wire From="set81.then" To="call82.exec"/>
+        <Wire From="call82.then" To="call83.exec"/>
+        <Wire From="get85.value" To="not86.value"/>
+        <Wire From="not86.result" To="set87.value"/>
+        <Wire From="discountsClicked84.then" To="set87.exec"/>
+        <Wire From="set87.then" To="call88.exec"/>
+        <Wire From="call88.then" To="call89.exec"/>
+        <Wire From="get91.value" To="not92.value"/>
+        <Wire From="not92.result" To="set93.value"/>
+        <Wire From="affordableClicked90.then" To="set93.exec"/>
+        <Wire From="set93.then" To="call94.exec"/>
+        <Wire From="call94.then" To="call95.exec"/>
+        <Wire From="get96.value" To="not97.value"/>
+        <Wire From="get98.value" To="not99.value"/>
+        <Wire From="get100.value" To="not101.value"/>
+        <Wire From="not97.result" To="set102.value"/>
+        <Wire From="syncToggles.then" To="set102.exec"/>
+        <Wire From="not99.result" To="set103.value"/>
+        <Wire From="set102.then" To="set103.exec"/>
+        <Wire From="not101.result" To="set104.value"/>
+        <Wire From="set103.then" To="set104.exec"/>
+        <Wire From="onEditor.then" To="openEditor.exec"/>
+        <Wire From="onReset.then" To="set105.exec"/>
+        <Wire From="set105.then" To="set106.exec"/>
+        <Wire From="set106.then" To="set107.exec"/>
+        <Wire From="set107.then" To="clearSearch.exec"/>
+        <Wire From="clearSearch.then" To="call108.exec"/>
+        <Wire From="call108.then" To="call109.exec"/>
+        <Wire From="onOpen.item" To="selectedInfo.value"/>
+        <Wire From="onOpen.item" To="set110.value"/>
+        <Wire From="onOpen.then" To="set110.exec"/>
+        <Wire From="selectedInfo.id" To="set111.value"/>
+        <Wire From="set110.then" To="set111.exec"/>
+        <Wire From="selectedInfo.title" To="set112.value"/>
+        <Wire From="set111.then" To="set112.exec"/>
+        <Wire From="set112.then" To="set113.exec"/>
+        <Wire From="set113.then" To="set114.exec"/>
+        <Wire From="set114.then" To="set115.exec"/>
+        <Wire From="set115.then" To="call116.exec"/>
         <Wire From="onFavorite.then" To="toggleFavorite.exec"/>
         <Wire From="onFavorite.item" To="toggleFavorite.offer"/>
-        <Wire From="onClose.then" To="close.exec"/>
-        <Wire From="onEditor.then" To="openEditor.exec"/>
-        <Wire From="onOpen.item" To="setSelected.value"/>
-        <Wire From="onOpen.then" To="setSelected.exec"/>
-        <Wire From="setSelected.then" To="resetGroup.exec"/>
-        <Wire From="resetGroup.then" To="resetQuantity.exec"/>
-        <Wire From="resetQuantity.then" To="showPurchase.exec"/>
-        <Wire From="showPurchase.then" To="drawPurchase.exec"/>
-        <Wire From="selected.value" To="selectedInfo.value"/>
-        <Wire From="selectedInfo.title" To="setSelectedTitle.value"/>
-        <Wire From="selectedInfo.icon" To="setSelectedIcon.value"/>
-        <Wire From="createReward.then" To="rewardAdd.exec"/>
-        <Wire From="rewardRef.value" To="rewardAdd.target"/>
-        <Wire From="createReward.instance" To="rewardAdd.child"/>
-        <Wire From="selected.value" To="rewards.offer"/>
-        <Wire From="rewardsRef.value" To="clearRewards.target"/>
-        <Wire From="rewards.rewards" To="eachReward.list"/>
-        <Wire From="eachReward.item" To="reward.value"/>
-        <Wire From="eachReward.body" To="createReward.exec"/>
-        <Wire From="reward.amount" To="rewardAmount.amount"/>
-        <Wire From="rewardAmount.text" To="rewardTimes.a"/>
-        <Wire From="rewardTimes.result" To="rewardText.a"/>
-        <Wire From="reward.title" To="rewardText.b"/>
-        <Wire From="reward.icon" To="createReward.Icon"/>
-        <Wire From="rewardText.result" To="createReward.Text"/>
-        <Wire From="refreshPurchase.then" To="setSelectedTitle.exec"/>
-        <Wire From="setSelectedTitle.then" To="setSelectedIcon.exec"/>
-        <Wire From="setSelectedIcon.then" To="clearRewards.exec"/>
-        <Wire From="clearRewards.then" To="eachReward.exec"/>
-        <Wire From="createGroup.then" To="groupAdd.exec"/>
-        <Wire From="groupRef.value" To="groupAdd.target"/>
-        <Wire From="createGroup.instance" To="groupAdd.child"/>
-        <Wire From="eachReward.completed" To="clearGroups.exec"/>
-        <Wire From="groupsRef.value" To="clearGroups.target"/>
-        <Wire From="clearGroups.then" To="eachGroup.exec"/>
-        <Wire From="selected.value" To="groups.offer"/>
-        <Wire From="groups.groups" To="eachGroup.list"/>
-        <Wire From="eachGroup.item" To="payGroup.value"/>
-        <Wire From="selected.value" To="total.offer"/>
-        <Wire From="group.value" To="total.group"/>
-        <Wire From="quantity.value" To="total.quantity"/>
-        <Wire From="total.price" To="totalInfo.value"/>
-        <Wire From="payGroup.id" To="isGroup.a"/>
-        <Wire From="totalInfo.groupId" To="isGroup.b"/>
-        <Wire From="eachGroup.body" To="createGroup.exec"/>
-        <Wire From="payGroup.title" To="createGroup.Title"/>
-        <Wire From="isGroup.result" To="createGroup.Selected"/>
-        <Wire From="groupAdd.then" To="bindGroup.exec"/>
-        <Wire From="createGroup.instance" To="bindGroup.target"/>
-        <Wire From="eachGroup.item" To="bindGroup.item"/>
-        <Wire From="createCost.then" To="costAdd.exec"/>
-        <Wire From="costRef.value" To="costAdd.target"/>
-        <Wire From="createCost.instance" To="costAdd.child"/>
-        <Wire From="eachGroup.completed" To="clearCosts.exec"/>
-        <Wire From="costsRef.value" To="clearCosts.target"/>
-        <Wire From="clearCosts.then" To="eachCost.exec"/>
-        <Wire From="selected.value" To="costs.offer"/>
-        <Wire From="group.value" To="costs.group"/>
-        <Wire From="quantity.value" To="costs.quantity"/>
-        <Wire From="costs.costs" To="eachCost.list"/>
-        <Wire From="eachCost.item" To="cost.value"/>
-        <Wire From="eachCost.body" To="createCost.exec"/>
-        <Wire From="cost.amount" To="costAmount.amount"/>
-        <Wire From="cost.baseAmount" To="costBase.amount"/>
-        <Wire From="cost.amount" To="costChanged.a"/>
-        <Wire From="cost.baseAmount" To="costChanged.b"/>
-        <Wire From="cost.enough" To="costMissing.value"/>
-        <Wire From="cost.icon" To="createCost.Icon"/>
-        <Wire From="cost.title" To="createCost.Title"/>
-        <Wire From="costAmount.text" To="createCost.Amount"/>
-        <Wire From="costBase.text" To="createCost.BaseAmount"/>
-        <Wire From="costChanged.result" To="createCost.Changed"/>
-        <Wire From="costMissing.result" To="createCost.Missing"/>
-        <Wire From="createPromo.then" To="promoAdd.exec"/>
-        <Wire From="promoRef.value" To="promoAdd.target"/>
-        <Wire From="createPromo.instance" To="promoAdd.child"/>
-        <Wire From="createEffect.then" To="effectAdd.exec"/>
-        <Wire From="effectRef.value" To="effectAdd.target"/>
-        <Wire From="createEffect.instance" To="effectAdd.child"/>
-        <Wire From="eachCost.completed" To="clearPromos.exec"/>
-        <Wire From="promosRef.value" To="clearPromos.target"/>
-        <Wire From="clearPromos.then" To="eachPromo.exec"/>
-        <Wire From="selected.value" To="promos.offer"/>
-        <Wire From="promos.promos" To="eachPromo.list"/>
-        <Wire From="eachPromo.item" To="promo.value"/>
-        <Wire From="eachPromo.body" To="createPromo.exec"/>
-        <Wire From="promo.description" To="createPromo.Text"/>
-        <Wire From="promo.remainingMs" To="promoTime.milliseconds"/>
-        <Wire From="promoTime.text" To="createPromo.Time"/>
-        <Wire From="promo.active" To="createPromo.Active"/>
-        <Wire From="eachPromo.completed" To="eachEffect.exec"/>
-        <Wire From="selected.value" To="effects.offer"/>
-        <Wire From="group.value" To="effects.group"/>
-        <Wire From="effects.effects" To="eachEffect.list"/>
-        <Wire From="eachEffect.item" To="effect.value"/>
-        <Wire From="eachEffect.body" To="createEffect.exec"/>
-        <Wire From="effect.description" To="createEffect.Text"/>
-        <Wire From="effect.active" To="createEffect.Active"/>
-        <Wire From="eachEffect.completed" To="setTotal.exec"/>
-        <Wire From="setTotal.then" To="setCanConfirm.exec"/>
-        <Wire From="setCanConfirm.then" To="setLimitText.exec"/>
-        <Wire From="selected.value" To="priceText.offer"/>
-        <Wire From="group.value" To="priceText.group"/>
-        <Wire From="quantity.value" To="priceText.quantity"/>
-        <Wire From="selected.value" To="canBuy.offer"/>
-        <Wire From="group.value" To="canBuy.group"/>
-        <Wire From="quantity.value" To="canBuy.quantity"/>
-        <Wire From="selected.value" To="limit.offer"/>
-        <Wire From="priceText.text" To="setTotal.value"/>
-        <Wire From="canBuy.result" To="setCanConfirm.value"/>
-        <Wire From="limit.limit" To="limitInfo.value"/>
-        <Wire From="limitInfo.available" To="leftText.arg1"/>
-        <Wire From="limitInfo.capacity" To="leftText.arg2"/>
-        <Wire From="limitInfo.limited" To="limitText.condition"/>
-        <Wire From="leftText.text" To="limitText.a"/>
-        <Wire From="noLimit.text" To="limitText.b"/>
-        <Wire From="limitText.result" To="setLimitText.value"/>
+        <Wire From="get117.value" To="purchaseStatus.offer"/>
+        <Wire From="get118.value" To="purchaseStatus.group"/>
+        <Wire From="get119.value" To="purchaseStatus.quantity"/>
+        <Wire From="purchaseStatus.canBuy" To="not120.value"/>
+        <Wire From="purchaseStatus.limitReached" To="not121.value"/>
+        <Wire From="purchaseStatus.hasBadge" To="and122.a"/>
+        <Wire From="purchaseStatus.discount" To="and122.b"/>
+        <Wire From="purchaseStatus.discount" To="not123.value"/>
+        <Wire From="purchaseStatus.hasBadge" To="and124.a"/>
+        <Wire From="not123.result" To="and124.b"/>
+        <Wire From="purchaseStatus.canBuy" To="set125.value"/>
+        <Wire From="refreshPurchase.then" To="set125.exec"/>
+        <Wire From="not120.result" To="set126.value"/>
+        <Wire From="set125.then" To="set126.exec"/>
+        <Wire From="purchaseStatus.buttonText" To="set127.value"/>
+        <Wire From="set126.then" To="set127.exec"/>
+        <Wire From="purchaseStatus.limitText" To="set128.value"/>
+        <Wire From="set127.then" To="set128.exec"/>
+        <Wire From="purchaseStatus.limitReached" To="set129.value"/>
+        <Wire From="set128.then" To="set129.exec"/>
+        <Wire From="not121.result" To="set130.value"/>
+        <Wire From="set129.then" To="set130.exec"/>
+        <Wire From="purchaseStatus.maxQuantity" To="set131.value"/>
+        <Wire From="set130.then" To="set131.exec"/>
+        <Wire From="purchaseStatus.maxText" To="set132.value"/>
+        <Wire From="set131.then" To="set132.exec"/>
+        <Wire From="purchaseStatus.totalText" To="set133.value"/>
+        <Wire From="set132.then" To="set133.exec"/>
+        <Wire From="purchaseStatus.savingsText" To="set134.value"/>
+        <Wire From="set133.then" To="set134.exec"/>
+        <Wire From="purchaseStatus.hasSavings" To="set135.value"/>
+        <Wire From="set134.then" To="set135.exec"/>
+        <Wire From="purchaseStatus.receivingText" To="set136.value"/>
+        <Wire From="set135.then" To="set136.exec"/>
+        <Wire From="purchaseStatus.hasReceiving" To="set137.value"/>
+        <Wire From="set136.then" To="set137.exec"/>
+        <Wire From="purchaseStatus.badgeText" To="set138.value"/>
+        <Wire From="set137.then" To="set138.exec"/>
+        <Wire From="and122.result" To="set139.value"/>
+        <Wire From="set138.then" To="set139.exec"/>
+        <Wire From="and124.result" To="set140.value"/>
+        <Wire From="set139.then" To="set140.exec"/>
+        <Wire From="get141.value" To="promoLines.offer"/>
+        <Wire From="get142.value" To="promoLines.group"/>
+        <Wire From="promoLines.any" To="set143.value"/>
+        <Wire From="set140.then" To="set143.exec"/>
+        <Wire From="set143.then" To="clear145.exec"/>
+        <Wire From="reference144.value" To="clear145.target"/>
+        <Wire From="clear145.then" To="forEach146.exec"/>
+        <Wire From="promoLines.lines" To="forEach146.list"/>
+        <Wire From="forEach146.body" To="create147.exec"/>
+        <Wire From="promo.label" To="create147.Label"/>
+        <Wire From="promo.active" To="create147.Active"/>
+        <Wire From="promo.discount" To="create147.Discount"/>
+        <Wire From="create147.then" To="addChild148.exec"/>
+        <Wire From="reference144.value" To="addChild148.target"/>
+        <Wire From="create147.instance" To="addChild148.child"/>
+        <Wire From="forEach146.item" To="promo.value"/>
+        <Wire From="get149.value" To="paymentOptions.offer"/>
+        <Wire From="get150.value" To="paymentOptions.group"/>
+        <Wire From="get151.value" To="paymentOptions.quantity"/>
+        <Wire From="paymentOptions.choice" To="set152.value"/>
+        <Wire From="forEach146.completed" To="set152.exec"/>
+        <Wire From="set152.then" To="clear155.exec"/>
+        <Wire From="reference154.value" To="clear155.target"/>
+        <Wire From="clear155.then" To="forEach156.exec"/>
+        <Wire From="paymentOptions.options" To="forEach156.list"/>
+        <Wire From="forEach156.body" To="create157.exec"/>
+        <Wire From="get153.value" To="create157.Offer"/>
+        <Wire From="option.id" To="create157.Group"/>
+        <Wire From="option.selected" To="create157.Selected"/>
+        <Wire From="option.affordable" To="create157.Affordable"/>
+        <Wire From="option.checked" To="create157.Checked"/>
+        <Wire From="create157.then" To="addChild158.exec"/>
+        <Wire From="reference154.value" To="addChild158.target"/>
+        <Wire From="create157.instance" To="addChild158.child"/>
+        <Wire From="addChild158.then" To="bind159.exec"/>
+        <Wire From="create157.instance" To="bind159.target"/>
+        <Wire From="forEach156.item" To="bind159.item"/>
+        <Wire From="forEach156.item" To="option.value"/>
+        <Wire From="get160.value" To="costLines.offer"/>
+        <Wire From="get161.value" To="costLines.group"/>
+        <Wire From="get162.value" To="costLines.quantity"/>
+        <Wire From="forEach156.completed" To="clear166.exec"/>
+        <Wire From="reference165.value" To="clear166.target"/>
+        <Wire From="clear166.then" To="forEach167.exec"/>
+        <Wire From="costLines.lines" To="forEach167.list"/>
+        <Wire From="forEach167.body" To="create168.exec"/>
+        <Wire From="get163.value" To="create168.Offer"/>
+        <Wire From="get164.value" To="create168.Group"/>
+        <Wire From="line.index" To="create168.Index"/>
+        <Wire From="line.title" To="create168.Title"/>
+        <Wire From="line.multiplier" To="create168.Multiplier"/>
+        <Wire From="line.status" To="create168.Status"/>
+        <Wire From="line.enough" To="create168.Enough"/>
+        <Wire From="line.badge" To="create168.Badge"/>
+        <Wire From="line.balance" To="create168.Balance"/>
+        <Wire From="create168.then" To="addChild169.exec"/>
+        <Wire From="reference165.value" To="addChild169.target"/>
+        <Wire From="create168.instance" To="addChild169.child"/>
+        <Wire From="forEach167.item" To="line.value"/>
         <Wire From="onGroup.item" To="pickedGroup.value"/>
-        <Wire From="pickedGroup.id" To="setGroup.value"/>
-        <Wire From="onGroup.then" To="setGroup.exec"/>
-        <Wire From="setGroup.then" To="drawForGroup.exec"/>
-        <Wire From="stepSelected.value" To="stepQuantityMinus.offer"/>
-        <Wire From="stepGroup.value" To="stepQuantityMinus.group"/>
-        <Wire From="stepQuantity.value" To="stepQuantityMinus.quantity"/>
-        <Wire From="stepQuantityMinus.result" To="setQuantityMinus.value"/>
-        <Wire From="onQuantityMinus.then" To="setQuantityMinus.exec"/>
-        <Wire From="setQuantityMinus.then" To="drawForQuantityMinus.exec"/>
-        <Wire From="stepSelected.value" To="stepQuantityPlus.offer"/>
-        <Wire From="stepGroup.value" To="stepQuantityPlus.group"/>
-        <Wire From="stepQuantity.value" To="stepQuantityPlus.quantity"/>
-        <Wire From="stepQuantityPlus.result" To="setQuantityPlus.value"/>
-        <Wire From="onQuantityPlus.then" To="setQuantityPlus.exec"/>
-        <Wire From="setQuantityPlus.then" To="drawForQuantityPlus.exec"/>
-        <Wire From="stepSelected.value" To="stepQuantityMax.offer"/>
-        <Wire From="stepGroup.value" To="stepQuantityMax.group"/>
-        <Wire From="stepQuantity.value" To="stepQuantityMax.quantity"/>
-        <Wire From="stepQuantityMax.result" To="setQuantityMax.value"/>
-        <Wire From="onQuantityMax.then" To="setQuantityMax.exec"/>
-        <Wire From="setQuantityMax.then" To="drawForQuantityMax.exec"/>
-        <Wire From="buySelected.value" To="purchase.offer"/>
-        <Wire From="buyGroup.value" To="purchase.group"/>
-        <Wire From="buyQuantity.value" To="purchase.quantity"/>
-        <Wire From="onConfirm.then" To="purchase.exec"/>
-        <Wire From="purchase.then" To="hideAfterBuy.exec"/>
-        <Wire From="onCancel.then" To="hide.exec"/>
-        <Wire From="purchaseResult.message" To="message.value"/>
-        <Wire From="purchaseResult.then" To="message.exec"/>
-        <Wire From="message.then" To="refreshAfterBuy.exec"/>
+        <Wire From="pickedGroup.id" To="set170.value"/>
+        <Wire From="onGroup.then" To="set170.exec"/>
+        <Wire From="set170.then" To="set171.exec"/>
+        <Wire From="set171.then" To="call172.exec"/>
+        <Wire From="onMin.then" To="set173.exec"/>
+        <Wire From="set173.then" To="call174.exec"/>
+        <Wire From="get177.value" To="stepQuantity176.offer"/>
+        <Wire From="get178.value" To="stepQuantity176.group"/>
+        <Wire From="get179.value" To="stepQuantity176.quantity"/>
+        <Wire From="stepQuantity176.result" To="set180.value"/>
+        <Wire From="quantityMinus175.then" To="set180.exec"/>
+        <Wire From="set180.then" To="call181.exec"/>
+        <Wire From="get184.value" To="stepQuantity183.offer"/>
+        <Wire From="get185.value" To="stepQuantity183.group"/>
+        <Wire From="get186.value" To="stepQuantity183.quantity"/>
+        <Wire From="stepQuantity183.result" To="set187.value"/>
+        <Wire From="quantityPlus182.then" To="set187.exec"/>
+        <Wire From="set187.then" To="call188.exec"/>
+        <Wire From="get189.value" To="set190.value"/>
+        <Wire From="onMax.then" To="set190.exec"/>
+        <Wire From="set190.then" To="call191.exec"/>
+        <Wire From="onTyped.quantity" To="set192.value"/>
+        <Wire From="onTyped.then" To="set192.exec"/>
+        <Wire From="set192.then" To="call193.exec"/>
+        <Wire From="onBuy.then" To="purchase.exec"/>
+        <Wire From="get194.value" To="purchase.offer"/>
+        <Wire From="get195.value" To="purchase.group"/>
+        <Wire From="get196.value" To="purchase.quantity"/>
+        <Wire From="purchase.then" To="set197.exec"/>
+        <Wire From="onClosePurchase.then" To="set198.exec"/>
+        <Wire From="purchaseResult.then" To="toast.exec"/>
+        <Wire From="purchaseResult.message" To="toast.text"/>
+        <Wire From="purchaseResult.ok" To="toast.ok"/>
+        <Wire From="toast.then" To="call199.exec"/>
+        <Wire From="uiScale.scale" To="set200.value"/>
+        <Wire From="refreshScale.then" To="set200.exec"/>
+        <Wire From="uiScale.scale" To="set201.value"/>
+        <Wire From="set200.then" To="set201.exec"/>
+        <Wire From="uiScale.percent" To="set202.value"/>
+        <Wire From="set201.then" To="set202.exec"/>
+        <Wire From="uiScale.hint" To="set203.value"/>
+        <Wire From="set202.then" To="set203.exec"/>
+        <Wire From="uiScale.percent" To="set204.value"/>
+        <Wire From="set203.then" To="set204.exec"/>
+        <Wire From="onScaleOpen.then" To="set205.exec"/>
+        <Wire From="set205.then" To="call206.exec"/>
+        <Wire From="onSlider.value" To="scalePreview.preview"/>
+        <Wire From="scalePreview.scale" To="set207.value"/>
+        <Wire From="onSlider.then" To="set207.exec"/>
+        <Wire From="scalePreview.percent" To="set208.value"/>
+        <Wire From="set207.then" To="set208.exec"/>
+        <Wire From="scalePreview.hint" To="set209.value"/>
+        <Wire From="set208.then" To="set209.exec"/>
+        <Wire From="uiScale211.scale" To="subtract212.a"/>
+        <Wire From="uiScale211.step" To="subtract212.b"/>
+        <Wire From="scaleMinus210.then" To="call213.exec"/>
+        <Wire From="subtract212.result" To="call213.scale"/>
+        <Wire From="call213.then" To="call214.exec"/>
+        <Wire From="uiScale216.scale" To="add217.a"/>
+        <Wire From="uiScale216.step" To="add217.b"/>
+        <Wire From="scalePlus215.then" To="call218.exec"/>
+        <Wire From="add217.result" To="call218.scale"/>
+        <Wire From="call218.then" To="call219.exec"/>
+        <Wire From="onScaleReset.then" To="resetScale.exec"/>
+        <Wire From="resetScale.then" To="call220.exec"/>
+        <Wire From="onScaleDone.then" To="applyScale.exec"/>
+        <Wire From="get221.value" To="applyScale.scale"/>
+        <Wire From="applyScale.then" To="set222.exec"/>
+        <Wire From="set222.then" To="call223.exec"/>
     </Component.Graph>
-    <VBox id="root" width="100%" height="100%" alignItems="center" justifyContent="center">
-        <Box id="window" width="480" height="290" padding="10" background="#2B2D33F0">
-            <VBox spacing="6" width="100%" height="100%">
-                <HBox spacing="6" alignItems="center">
-                    <Label id="title" flexGrow="1" text="{Param Title}" color="#FFE8C468"/>
-                    <HBox id="wallet" spacing="8" alignItems="center"/>
-                    <Button id="editor" text="{Lang shop.ui.pack.edit}" visible="{Param IsAdmin}" onClick="{Raise EditorClicked}"/>
-                    <Button id="close" text="✕" onClick="{Raise CloseClicked}"/>
-                </HBox>
-                <HBox spacing="6" alignItems="center">
-                    <TextInput id="search" flexGrow="1" placeholder="{Lang shop.ui.pack.search}" onTextChanged="{Raise SearchChanged}"/>
-                    <Checkbox id="favoritesFirst" text="{Lang shop.ui.pack.favorites_first}" checked="true" onCheckedChanged="{Raise FavoritesFirstChanged}"/>
-                    <Checkbox id="discountsOnly" text="{Lang shop.ui.pack.on_sale}" onCheckedChanged="{Raise DiscountsOnlyChanged}"/>
-                </HBox>
-                <HBox spacing="6" flexGrow="1" minHeight="0">
-                    <ScrollView id="categoryScroll" width="120">
-                        <VBox id="categories" spacing="2"/>
-                    </ScrollView>
-                    <ScrollView id="scroll" flexGrow="1">
-                        <VBox id="rows" spacing="3"/>
-                    </ScrollView>
-                </HBox>
-                <Label id="message" text="{Var Message}"/>
+    <!-- The window: toolbar on top, categories and wallet on the left, the catalog on the right. The purchase and
+         scale windows lie above it and are shown by Var Buying / Var ScaleOpen. -->
+    <OverlayLayer id="layer" modalScrimColor="#05070BB8">
+        <Box id="screen" width="100%" height="100%">
+            <VBox id="backdrop" width="100%" height="100%" padding="8" themeEnabled="false" background="#050609C4" radius="0" borderVisible="false">
+                <SdmShopPanel id="shell" width="100%" flexGrow="1" minHeight="0" padding="7" spacing="7"
+                              background="#0B0D13F5" radius="9" borderVisible="true" borderColor="#222939FF" borderWidth="1" shadowColor="#00000099" shadowSize="6"
+                              shadowOffset="2" highlightColor="#FFFFFF14">
+                    <HBox id="toolbar" width="100%" height="36" padding="4 8" spacing="10" alignItems="center"
+                          justifyContent="space-between" themeEnabled="false" background="#11141CFF" radius="8" borderVisible="true" borderColor="#222939FF" borderWidth="1">
+                        <HBox spacing="8" alignItems="center">
+                            <HBox spacing="7" alignItems="center">
+                                <HBox width="24" height="24" alignItems="center" justifyContent="center"
+                                      themeEnabled="false" background="#E3B34126" radius="5" borderVisible="true" borderColor="#E3B34166" borderWidth="1">
+                                    <SdmShopIcon icon="item:minecraft:emerald" size="16"/>
+                                </HBox>
+                                <VBox spacing="1" minWidth="92">
+                                    <Label id="title" text="{Param Title}" color="#F8D373FF"/>
+                                    <SdmShopPanel shown="{Var CountPlain}" ><Label text="{Var CountText}" color="#657189FF"/></SdmShopPanel>
+                                    <SdmShopPanel shown="{Var CountFiltered}" ><Label text="{Var CountText}" color="#F8D373FF"/></SdmShopPanel>
+                                </VBox>
+                            </HBox>
+                            <SdmShopButton id="edit" shown="{Param IsAdmin}" height="22" textPaddingX="8" textPaddingY="1"
+                                           background="#161A24FF" hoverBackground="#1C2130FF" pressedBackground="#7A6428FF" radius="5" focusRingVisible="false" borderVisible="true" borderColor="#222939FF" onClick="{Raise EditorClicked}">
+                                <Label text="{Lang shop.ui.tool_panel.button.edit}" color="#9AA6BAFF"/>
+                            </SdmShopButton>
+                        </HBox>
+                        <SdmShopSearch id="search" height="22" minWidth="120" maxWidth="320" flexGrow="1"
+                                       placeholder="{Lang shop.ui.tool_panel.search.placeholder}"
+                                       onTextChanged="{Raise SearchChanged}"/>
+                        <HBox spacing="4" alignItems="center">
+                            <SdmShopButton id="favoritesOn" shown="{Var FavoritesFirst}" width="24" height="22" textPaddingX="0"
+                                           textPaddingY="0" centered="true" tooltip="{Lang shop.ui.tool_panel.filter.favorites}" background="#E3B3412E" hoverBackground="#E3B34147" pressedBackground="#0A0C12FF" radius="5" focusRingVisible="false" borderVisible="true" borderColor="#E3B341BF"
+                                           onClick="{Raise FavoritesClicked}">
+                                <Label text="★" color="#E3B341FF"/>
+                            </SdmShopButton>
+                            <SdmShopButton id="favoritesOff" shown="{Var FavoritesFirstOff}" width="24" height="22" textPaddingX="0"
+                                           textPaddingY="0" centered="true" tooltip="{Lang shop.ui.tool_panel.filter.favorites}" background="#1A1F2CFF" hoverBackground="#1C2130FF" pressedBackground="#0A0C12FF" radius="5" focusRingVisible="false" borderVisible="true" borderColor="#222939FF"
+                                           onClick="{Raise FavoritesClicked}">
+                                <Label text="★" color="#9AA6BAFF"/>
+                            </SdmShopButton>
+                            <SdmShopButton id="discountsOn" shown="{Var DiscountsOnly}" width="24" height="22" textPaddingX="0"
+                                           textPaddingY="0" centered="true" tooltip="{Lang shop.ui.tool_panel.filter.discounts}" background="#E5484D2E" hoverBackground="#E5484D47" pressedBackground="#0A0C12FF" radius="5" focusRingVisible="false" borderVisible="true" borderColor="#E5484DBF"
+                                           onClick="{Raise DiscountsClicked}">
+                                <Label text="%" color="#E5484DFF"/>
+                            </SdmShopButton>
+                            <SdmShopButton id="discountsOff" shown="{Var DiscountsOnlyOff}" width="24" height="22" textPaddingX="0"
+                                           textPaddingY="0" centered="true" tooltip="{Lang shop.ui.tool_panel.filter.discounts}" background="#1A1F2CFF" hoverBackground="#1C2130FF" pressedBackground="#0A0C12FF" radius="5" focusRingVisible="false" borderVisible="true" borderColor="#222939FF"
+                                           onClick="{Raise DiscountsClicked}">
+                                <Label text="%" color="#9AA6BAFF"/>
+                            </SdmShopButton>
+                            <SdmShopButton id="affordableOn" shown="{Var AffordableOnly}" width="24" height="22" textPaddingX="0"
+                                           textPaddingY="0" centered="true" tooltip="{Lang shop.ui.tool_panel.filter.affordable}" background="#22C58B2E" hoverBackground="#22C58B47" pressedBackground="#0A0C12FF" radius="5" focusRingVisible="false" borderVisible="true" borderColor="#22C58BBF"
+                                           onClick="{Raise AffordableClicked}">
+                                <Label text="✓" color="#22C58BFF"/>
+                            </SdmShopButton>
+                            <SdmShopButton id="affordableOff" shown="{Var AffordableOnlyOff}" width="24" height="22" textPaddingX="0"
+                                           textPaddingY="0" centered="true" tooltip="{Lang shop.ui.tool_panel.filter.affordable}" background="#1A1F2CFF" hoverBackground="#1C2130FF" pressedBackground="#0A0C12FF" radius="5" focusRingVisible="false" borderVisible="true" borderColor="#222939FF"
+                                           onClick="{Raise AffordableClicked}">
+                                <Label text="✓" color="#9AA6BAFF"/>
+                            </SdmShopButton>
+                            <SdmShopButton id="scale" height="22" minWidth="36" textPaddingX="4" textPaddingY="1" centered="true"
+                                           tooltip="{Lang shop.ui.tool_panel.scale}" background="#161A24FF" hoverBackground="#1C2130FF" pressedBackground="#7A6428FF" radius="5" focusRingVisible="false" borderVisible="true" borderColor="#222939FF" onClick="{Raise ScaleClicked}">
+                                <Label text="{Var ScaleButtonText}" color="#9AA6BAFF"/>
+                            </SdmShopButton>
+                        </HBox>
+                    </HBox>
+                    <HBox id="main" width="100%" flexGrow="1" minHeight="0" spacing="6">
+                        <VBox id="sidebar" width="170" spacing="6" overflow="hidden">
+                            <VBox id="categoriesCard" width="100%" flexGrow="1" minHeight="0" overflow="hidden"
+                                  themeEnabled="false" background="#11141CFF" radius="8" borderVisible="true" borderColor="#222939FF" borderWidth="1">
+                                <HBox height="22" width="100%" padding="0 10" spacing="6" alignItems="center">
+                                    <Box width="5" height="5" themeEnabled="false" background="#E3B341FF" radius="2.5" borderVisible="true" borderColor="#E3B34159" borderWidth="1"/>
+                                    <Label text="{Lang shop.ui.tabs.categories_title}" color="#9AA6BAFF"/>
+                                </HBox>
+                                <ScrollView width="100%" flexGrow="1" minHeight="0" scrollStep="18" scrollbarSize="4" scrollbarGap="2" overlayScrollBars="false" scrollbarTrackColor="#00000000" scrollbarThumbColor="#2C3447FF">
+                                    <VBox id="categories" width="100%" minWidth="0" padding="2 4 4 4" spacing="2"/>
+                                </ScrollView>
+                            </VBox>
+                            <VBox id="walletCard" width="100%" height="38%" minHeight="0" overflow="hidden"
+                                  themeEnabled="false" background="#11141CFF" radius="8" borderVisible="true" borderColor="#222939FF" borderWidth="1">
+                                <HBox height="22" width="100%" padding="0 10" spacing="6" alignItems="center">
+                                    <Box width="5" height="5" themeEnabled="false" background="#22C58BFF" radius="2.5" borderVisible="true" borderColor="#22C58B59" borderWidth="1"/>
+                                    <Label text="{Lang shop.ui.tabs.money_title}" color="#9AA6BAFF"/>
+                                </HBox>
+                                <ScrollView width="100%" flexGrow="1" minHeight="0" scrollStep="18" scrollbarSize="4" scrollbarGap="2" overlayScrollBars="false" scrollbarTrackColor="#00000000" scrollbarThumbColor="#2C3447FF">
+                                    <VBox id="wallet" width="100%" minWidth="0" padding="2 4 6 4" spacing="3"/>
+                                </ScrollView>
+                            </VBox>
+                        </VBox>
+                        <VBox id="catalog" flexGrow="1" minWidth="0" padding="4" spacing="6" themeEnabled="false" background="#0D1016FF" radius="8" borderVisible="true" borderColor="#222939FF" borderWidth="1">
+                            <ScrollView id="catalogScroll" width="100%" flexGrow="1" minHeight="0" scrollStep="24" scrollbarSize="4" scrollbarGap="2" overlayScrollBars="false" scrollbarTrackColor="#00000000" scrollbarThumbColor="#2C3447FF">
+                                <VBox width="100%">
+                                    <SdmShopPanel id="empty" shown="{Var Empty}"  width="100%" padding="28 32" spacing="6"
+                                                  alignItems="center" justifyContent="center">
+                                        <HBox width="44" height="44" alignItems="center" justifyContent="center" margin="0 0 4 0"
+                                              themeEnabled="false" background="#11141CFF" radius="22" borderVisible="true" borderColor="#222939FF" borderWidth="1">
+                                            <SdmShopIcon icon="{Var EmptyIcon}" size="24"/>
+                                        </HBox>
+                                        <Label text="{Var EmptyTitle}" color="#F1F4F9FF"/>
+                                        <Label text="{Var EmptyHint}" color="#657189FF"/>
+                                        <SdmShopButton shown="{Var FiltersActive}" height="20" margin="4 0 0 0" textPaddingX="10"
+                                                       textPaddingY="2" centered="true" background="#E3B3412E" hoverBackground="#E3B34147" pressedBackground="#0A0C12FF" radius="5" focusRingVisible="false" borderVisible="true" borderColor="#E3B341BF" onClick="{Raise ResetFilters}">
+                                            <Label text="{Lang shop.ui.root.empty.reset}" color="#E3B341FF"/>
+                                        </SdmShopButton>
+                                    </SdmShopPanel>
+                                    <GridBox id="grid" width="100%" columns="3" minColumnWidth="140" maxColumns="12"
+                                             horizontalSpacing="10" verticalSpacing="10" padding="6" alignContent="start"/>
+                                </VBox>
+                            </ScrollView>
+                        </VBox>
+                    </HBox>
+                </SdmShopPanel>
             </VBox>
-            <Box id="purchase" position="absolute" left="0" top="0" width="100%" height="100%" zIndex="10"
-                 background="#CC000000" alignItems="center" justifyContent="center" visible="{Var Buying}">
-                <VBox id="purchaseWindow" width="300" padding="10" spacing="5" background="#FF23252B">
-                    <HBox spacing="6" alignItems="center">
-                        <SdmShopIcon id="purchaseIcon" icon="{Var SelectedIcon}" size="20"/>
-                        <Label id="purchaseTitle" flexGrow="1" text="{Var SelectedTitle}" color="#FFE8C468"/>
+
+            <!-- Purchase window. A click on the dark backdrop closes it. -->
+            <SdmShopPanel id="purchase" shown="{Var Buying}" position="absolute" left="0" top="0" width="100%" height="100%"
+                          zIndex="10" background="#05070BB8" radius="0" borderVisible="false" alignItems="center" justifyContent="center"
+                          ownClicksOnly="true" onClick="{Raise PurchaseClose}">
+                <SdmShopPanel id="purchaseCard" width="396" minWidth="260" maxWidth="92%" height="84%" padding="10 12"
+                              spacing="7" background="#131722FF" radius="9" borderVisible="true" borderColor="#222939FF" borderWidth="1" shadowColor="#000000B3" shadowSize="8"
+                              shadowOffset="3" highlightColor="#FFFFFF14">
+                    <HBox width="100%" height="20" alignItems="center" justifyContent="space-between">
+                        <HBox spacing="6" alignItems="center">
+                            <Box width="3" height="12" themeEnabled="false" background="#E3B341FF" radius="1.5" borderVisible="false"/>
+                            <Label text="{Lang shop.ui.purchase.title}" color="#F8D373FF"/>
+                        </HBox>
+                        <Button id="closePurchase" text="✕" width="18" height="18" themeEnabled="false"
+                                background="#161A24FF" hoverBackground="#EF535026" pressedBackground="#EF5350FF" radius="5" focusRingVisible="false" borderVisible="true" borderColor="#222939FF" textPaddingX="0"
+                                textPaddingY="0" textColor="#9AA6BAFF" onClick="{Raise PurchaseClose}"/>
                     </HBox>
-                    <Label text="{Lang shop.ui.pack.you_get}" color="#FF8A8F98"/>
-                    <VBox id="rewards" spacing="2"/>
-                    <Label text="{Lang shop.ui.pack.you_pay}" color="#FF8A8F98"/>
-                    <HBox id="groups" spacing="4"/>
-                    <VBox id="costs" spacing="2"/>
-                    <VBox id="promos" spacing="2"/>
-                    <Label id="limitText" text="{Var LimitText}" color="#FF8A8F98"/>
-                    <HBox spacing="4" alignItems="center">
-                        <Button id="minus" text="-" onClick="{Raise QuantityMinus}"/>
-                        <Label id="quantity" minWidth="24" text="{Var Quantity}"/>
-                        <Button id="plus" text="+" onClick="{Raise QuantityPlus}"/>
-                        <Button id="max" text="{Lang shop.ui.pack.max}" onClick="{Raise QuantityMax}"/>
-                        <Label id="total" flexGrow="1" text="{Var TotalText}" color="#FFE8C468"/>
+                    <Separator orientation="horizontal" thickness="1" color="#1D2331FF" width="100%" height="1"/>
+                    <HBox width="100%" spacing="8" alignItems="center" justifyContent="space-between">
+                        <VBox spacing="2" flexGrow="1" minWidth="0">
+                            <Label id="purchaseTitle" text="{Var SelectedTitle}" color="#F1F4F9FF" overflowMode="ellipsis"/>
+                            <SdmShopPanel shown="{Var LimitOk}" ><Label id="limitText" text="{Var LimitText}" color="#657189FF"/></SdmShopPanel>
+                            <SdmShopPanel shown="{Var LimitReached}" ><Label id="limitReachedText" text="{Var LimitText}" color="#EF5350FF"/></SdmShopPanel>
+                        </VBox>
+                        <SdmShopPanel shown="{Var BadgeDiscount}" ><Label text="{Var BadgeText}" color="#E5484DFF"/></SdmShopPanel>
+                        <SdmShopPanel shown="{Var BadgeSurge}" ><Label text="{Var BadgeText}" color="#E08A1EFF"/></SdmShopPanel>
                     </HBox>
-                    <HBox spacing="6" justifyContent="end">
-                        <Button id="cancel" text="{Lang shop.ui.pack.cancel}" onClick="{Raise CancelClicked}"/>
-                        <Button id="confirm" text="{Lang shop.ui.pack.buy}" enabled="{Var CanConfirm}" onClick="{Raise ConfirmClicked}"/>
+                    <ScrollView width="100%" flexGrow="1" minHeight="0" scrollStep="18" scrollbarSize="4" scrollbarGap="2" overlayScrollBars="false" scrollbarTrackColor="#00000000" scrollbarThumbColor="#2C3447FF">
+                        <VBox width="100%" spacing="8">
+                            <VBox width="100%" padding="7 8" spacing="6" themeEnabled="false" background="#0D1017FF" radius="8" borderVisible="true" borderColor="#283044FF" borderWidth="1">
+                                <Label text="{Lang shop.ui.purchase.rewards_title}" color="#9AA6BAFF"/>
+                                <SdmShopOfferRewards offer="{Var SelectedId}"/>
+                            </VBox>
+                            <SdmShopPanel shown="{Var HasReceiving}" width="100%" padding="5 8" background="#0A0C12FF" radius="5" borderVisible="true" borderColor="#1D2331FF" borderWidth="1">
+                                <Label text="{Var ReceivingText}" color="#F8D373FF" wrap="true"/>
+                            </SdmShopPanel>
+                            <SdmShopPanel shown="{Var HasPromos}" width="100%" padding="6 8" spacing="4" background="#0A0C12FF" radius="8" borderVisible="true" borderColor="#7A6428FF" borderWidth="1">
+                                <Label text="{Lang shop.ui.purchase.promotions_title}" color="#F1F4F9FF"/>
+                                <SdmShopOfferBadges offer="{Var SelectedId}" group="{Var Group}"/>
+                                <VBox id="promoList" width="100%" spacing="2"/>
+                            </SdmShopPanel>
+                            <SdmShopPanel shown="{Var HasChoice}"  width="100%" spacing="5">
+                                <Label text="{Lang shop.ui.purchase.payment_method}" color="#9AA6BAFF"/>
+                                <WrapPanel id="methodList" width="100%" spacing="5" lineSpacing="5"/>
+                            </SdmShopPanel>
+                            <Label text="{Lang shop.ui.purchase.cost_and_balance}" color="#9AA6BAFF"/>
+                            <VBox id="costList" width="100%" spacing="5"/>
+                        </VBox>
+                    </ScrollView>
+                    <HBox width="100%" padding="5 8" alignItems="center" justifyContent="space-between"
+                          themeEnabled="false" background="#11141CFF" radius="5" borderVisible="true" borderColor="#1D2331FF" borderWidth="1">
+                        <Label id="total" text="{Var TotalText}" color="#F1F4F9FF"/>
+                        <SdmShopPanel shown="{Var HasSavings}" ><Label text="{Var SavingsText}" color="#22C58BFF"/></SdmShopPanel>
                     </HBox>
-                </VBox>
-            </Box>
+                    <HBox width="100%" spacing="4" alignItems="center" justifyContent="center">
+                        <SdmShopButton id="min" height="20" textPaddingX="6" textPaddingY="0" centered="true" background="#161A24FF" hoverBackground="#1C2130FF" pressedBackground="#7A6428FF" radius="5" focusRingVisible="false" borderVisible="true" borderColor="#222939FF" onClick="{Raise QuantityMin}"><Label text="{Lang shop.ui.purchase.button.min}" color="#9AA6BAFF"/></SdmShopButton>
+                        <SdmShopButton id="minus" height="20" width="20" textPaddingX="6" textPaddingY="0" centered="true" background="#161A24FF" hoverBackground="#1C2130FF" pressedBackground="#7A6428FF" radius="5" focusRingVisible="false" borderVisible="true" borderColor="#222939FF" onClick="{Raise QuantityMinus}"><Label text="-" color="#9AA6BAFF"/></SdmShopButton>
+                        <SdmShopQuantity id="quantity" width="56" height="20" quantity="{Var Quantity}"
+                                         onQuantityChanged="{Raise QuantityChanged}"/>
+                        <SdmShopButton id="plus" height="20" width="20" textPaddingX="6" textPaddingY="0" centered="true" background="#161A24FF" hoverBackground="#1C2130FF" pressedBackground="#7A6428FF" radius="5" focusRingVisible="false" borderVisible="true" borderColor="#222939FF" onClick="{Raise QuantityPlus}"><Label text="+" color="#9AA6BAFF"/></SdmShopButton>
+                        <SdmShopButton id="max" height="20" textPaddingX="6" textPaddingY="0" centered="true" background="#161A24FF" hoverBackground="#1C2130FF" pressedBackground="#7A6428FF" radius="5" focusRingVisible="false" borderVisible="true" borderColor="#222939FF" onClick="{Raise QuantityMax}"><Label text="{Var MaxText}" color="#9AA6BAFF"/></SdmShopButton>
+                    </HBox>
+                    <SdmShopPrimaryButton id="confirm" width="100%" height="26" text="{Var ButtonText}" primary="{Var CanBuy}"
+                                          danger="{Var CannotBuy}" enabled="{Var CanBuy}" onClick="{Raise BuyClicked}"/>
+                </SdmShopPanel>
+            </SdmShopPanel>
+
+            <!-- Scale window: a multiplier over Minecraft GUI Scale for this window only. -->
+            <SdmShopPanel id="scaleWindow" shown="{Var ScaleOpen}" position="absolute" left="0" top="0" width="100%"
+                          height="100%" zIndex="11" background="#05070BB8" radius="0" borderVisible="false" alignItems="center" justifyContent="center"
+                          ownClicksOnly="true" onClick="{Raise ScaleDone}">
+                <SdmShopPanel width="300" height="136" padding="12" spacing="8" justifyContent="space-between"
+                              background="#131722FF" radius="9" borderVisible="true" borderColor="#222939FF" borderWidth="1" shadowColor="#000000B3" shadowSize="8" shadowOffset="3">
+                    <Label text="{Lang shop.ui.scale.title}" color="#F8D373FF"/>
+                    <Label text="{Var ScaleHint}" color="#657189FF"/>
+                    <HBox width="100%" spacing="6" alignItems="center">
+                        <SdmShopButton id="scaleMinus" height="20" width="20" textPaddingX="6" textPaddingY="0" centered="true" background="#161A24FF" hoverBackground="#1C2130FF" pressedBackground="#7A6428FF" radius="5" focusRingVisible="false" borderVisible="true" borderColor="#222939FF" onClick="{Raise ScaleMinus}"><Label text="-" color="#9AA6BAFF"/></SdmShopButton>
+                        <Slider id="scaleSlider" height="14" flexGrow="1" min="0.5" max="1.5" step="0.05"
+                                value="{Var ScaleValue}" trackColor="#0A0C12FF" fillColor="#7A6428FF"
+                                knobColor="#E3B341FF" onValueChanged="{Raise ScaleChanged}"/>
+                        <SdmShopButton id="scalePlus" height="20" width="20" textPaddingX="6" textPaddingY="0" centered="true" background="#161A24FF" hoverBackground="#1C2130FF" pressedBackground="#7A6428FF" radius="5" focusRingVisible="false" borderVisible="true" borderColor="#222939FF" onClick="{Raise ScalePlus}"><Label text="+" color="#9AA6BAFF"/></SdmShopButton>
+                        <Label id="scalePercent" text="{Var ScalePercent}" minWidth="34" color="#F1F4F9FF"/>
+                    </HBox>
+                    <HBox width="100%" spacing="6" justifyContent="end">
+                        <SdmShopButton height="22" textPaddingX="8" textPaddingY="1" background="#161A24FF" hoverBackground="#1C2130FF" pressedBackground="#7A6428FF" radius="5" focusRingVisible="false" borderVisible="true" borderColor="#222939FF" onClick="{Raise ScaleReset}">
+                            <Label text="{Lang shop.ui.scale.reset}" color="#9AA6BAFF"/>
+                        </SdmShopButton>
+                        <SdmShopPrimaryButton id="scaleDone" height="22" text="{Lang shop.ui.scale.done}" primary="true"
+                                              onClick="{Raise ScaleDone}"/>
+                    </HBox>
+                </SdmShopPanel>
+            </SdmShopPanel>
         </Box>
-    </VBox>
+    </OverlayLayer>
 </Component>

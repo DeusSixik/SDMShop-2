@@ -30,7 +30,6 @@ public final class ShopStyles {
     public static <T extends SurfaceWidget<?>> T surface(
             T widget, int background, int border, float radius) {
         widget.themeEnabled(false);
-        widget.boxVisualEnabled(true);
         widget.backgroundVisible(true);
         widget.background().setArgb(background);
         widget.borderVisible(true);
@@ -101,7 +100,6 @@ public final class ShopStyles {
      */
     public static <T extends TextInput> T textInput(T input) {
         input.themeEnabled(false);
-        input.boxVisualEnabled(true);
         input.backgroundVisible(true);
         input.background().setArgb(ShopTheme.BG_INPUT);
         input.borderVisible(true);

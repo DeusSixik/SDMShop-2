@@ -2,8 +2,6 @@ package dev.sixik.sdmshop2.libs.shop.client.ui.modal;
 
 import dev.sixik.sdmshop2.libs.shop.client.ui.ShopScreenController;
 import dev.sixik.sdmshop2.libs.shop.client.ui.ShopUiScale;
-import dev.sixik.sdmshop2.libs.shop.client.ui.editor.ShopPropertyRows;
-import dev.sixik.sdmshop2.libs.shop.client.ui.xaml.ShopUiScreen;
 import dev.sixik.sdmshop2.libs.shop.client.ui.theme.ShopStyles;
 import dev.sixik.sdmshop2.libs.shop.client.ui.theme.ShopTheme;
 import dev.sixik.unigui.api.event.Event;
@@ -20,7 +18,6 @@ import dev.sixik.unigui.widgets.display.Label;
 import dev.sixik.unigui.widgets.feedback.OverlayHostAware;
 import dev.sixik.unigui.widgets.feedback.OverlayLayer;
 import dev.sixik.unigui.widgets.interaction.Button;
-import dev.sixik.unigui.widgets.interaction.Checkbox;
 import dev.sixik.unigui.widgets.interaction.Slider;
 import net.minecraft.client.resources.language.I18n;
 
@@ -35,7 +32,7 @@ import java.util.Locale;
 public class ShopUiScaleModal extends Box implements OverlayHostAware {
 
     private static final float MODAL_WIDTH = 300.0f;
-    private static final float MODAL_HEIGHT = 186.0f;
+    private static final float MODAL_HEIGHT = 136.0f;
 
     private final VBox window = new VBox();
     private final Label valueLabel = new Label("");
@@ -44,7 +41,6 @@ public class ShopUiScaleModal extends Box implements OverlayHostAware {
 
     public ShopUiScaleModal() {
         themeEnabled(false);
-        boxVisualEnabled(true);
         backgroundVisible(true);
         background().setArgb(0x99000000);
         layout(style -> style.position(PositionType.ABSOLUTE).inset(0.0f).fill());
@@ -111,19 +107,6 @@ public class ShopUiScaleModal extends Box implements OverlayHostAware {
         sliderRow.addChild(plus);
         sliderRow.addChild(valueLabel);
         window.addChild(sliderRow);
-
-        // Экран из UI-пака вместо встроенного
-        Checkbox customUi = new Checkbox(I18n.get("shop.ui.custom_ui.toggle"));
-        ShopPropertyRows.styleCheckbox(customUi);
-        customUi.checked(ShopUiScreen.enabled());
-        customUi.layout(style -> style.height(14.0f).flexNone());
-        customUi.onStateChanged(event -> ShopUiScreen.setEnabled(customUi.checked()));
-        window.addChild(customUi);
-
-        Label customUiHint = new Label(I18n.get(ShopUiScreen.available()
-                ? "shop.ui.custom_ui.hint" : "shop.ui.custom_ui.missing"));
-        customUiHint.color().setArgb(ShopTheme.TEXT_MUTED);
-        window.addChild(customUiHint);
 
         // Кнопки
         HBox buttons = new HBox();
