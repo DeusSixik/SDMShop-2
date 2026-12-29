@@ -68,7 +68,6 @@ dependencies {
     }
 
     ["com.github.ben-manes.caffeine:caffeine:${caffeine_version}",
-     "org.mongodb:mongodb-driver-sync:${mongodb_version}",
      "org.yaml:snakeyaml:${snakeyaml_version}",
      "com.github.DeusSixik:YamlConfig:${yamlconfig_version}"].each { String dep ->
         implementation dep

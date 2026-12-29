@@ -42,7 +42,7 @@ configurations {
 configurations.matching { it.name.endsWith('untimeClasspath') }.configureEach {
     exclude group: 'org.jetbrains', module: 'annotations'
 }
-// Библиотеки (caffeine, mongo, yaml) вкладываются в JAR через Forge JarJar.
+// Библиотеки (caffeine, yaml) вкладываются в JAR через Forge JarJar.
 jarJar.register()
 repositories {
     minecraft.mavenizer(it)
@@ -60,7 +60,6 @@ dependencies {
     jarJar "com.github.DeusSixik.SDM-Advanced-Library:sdmal-forge-${mc}:${sdmal_version}"
     implementation "com.github.DeusSixik.UniGui:unigui-forge-${mc}:v${unigui_version}"
     ["com.github.ben-manes.caffeine:caffeine:${caffeine_version}",
-     "org.mongodb:mongodb-driver-sync:${mongodb_version}",
      "org.yaml:snakeyaml:${snakeyaml_version}",
      "com.github.DeusSixik:YamlConfig:${yamlconfig_version}"].each { String dep ->
         implementation dep

@@ -70,6 +70,7 @@ dependencies {
 
     compileOnly "org.yaml:snakeyaml:${snakeyaml_version}"
     compileOnly "com.github.DeusSixik:YamlConfig:${yamlconfig_version}"
+    // В рантайме драйвер загружает SDMAL через Jar-in-Jar.
     compileOnly "org.mongodb:mongodb-driver-sync:${mongodb_version}"
     compileOnly "com.github.ben-manes.caffeine:caffeine:${caffeine_version}"
     compileOnly "com.github.DeusSixik.UniGui:unigui-core:v${unigui_version}"
