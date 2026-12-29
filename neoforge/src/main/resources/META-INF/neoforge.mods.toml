@@ -27,7 +27,7 @@ side = "BOTH"
 [[dependencies.${mod_id}]]
 modId = "sdmal"
 type = "required"
-versionRange = "[1.0.0,)"
+versionRange = "[${sdmal_mod_version},)"
 ordering = "AFTER"
 side = "BOTH"
 

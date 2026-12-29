@@ -17,7 +17,7 @@ plugins {
 rootProject.name = 'sdmshop2'
 
 /*
- * Матрица версий: пересечение поддержки SDM-Advanced-Library (1.0.1) и UniGui (1.9.0).
+ * Матрица версий: пересечение поддержки SDM-Advanced-Library и UniGui.
  * common — общий код (компилируется против ванильного Minecraft), остальные ветки — лоадеры.
  * Forge 1.20.1 собирается ModDevGradle legacyforge (ремап SRG-зависимостей и refmap миксинов),
  * Forge 1.21.1+ — ForgeGradle 7, NeoForge — ModDevGradle, Fabric — Fabric Loom (loom-back-compat).
