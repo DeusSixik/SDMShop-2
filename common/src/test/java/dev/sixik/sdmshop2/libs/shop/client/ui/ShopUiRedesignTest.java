@@ -38,7 +38,7 @@ import dev.sixik.unigui.api.widget.Visibility;
 import dev.sixik.unigui.api.widget.Widget;
 import dev.sixik.unigui.impl.render.DefaultRenderContext;
 import dev.sixik.unigui.widgets.containers.Box;
-import dev.sixik.unigui.widgets.containers.PanelWidget;
+import dev.sixik.unigui.widgets.containers.ChildContainer;
 import dev.sixik.unigui.widgets.containers.ScrollView;
 import dev.sixik.unigui.widgets.containers.VBox;
 import dev.sixik.unigui.widgets.display.Label;
@@ -416,7 +416,7 @@ class ShopUiRedesignTest {
     }
 
     private static <T extends Widget> List<T> find(Widget root, Class<T> type) {
-        if (root instanceof PanelWidget panel) panel.applyQueuedMutations();
+        if (root instanceof ChildContainer panel) panel.applyQueuedMutations();
         List<T> found = new ArrayList<>();
         if (type.isInstance(root)) found.add(type.cast(root));
         for (Widget child : root.children()) found.addAll(find(child, type));

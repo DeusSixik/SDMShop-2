@@ -5,7 +5,6 @@ import dev.sixik.sdmshop2.libs.shop.client.ui.theme.ShopTheme;
 import dev.sixik.unigui.api.input.MouseCursor;
 import dev.sixik.unigui.api.math.RectView;
 import dev.sixik.unigui.api.render.DrawScope;
-import dev.sixik.unigui.api.render.RenderContext;
 import dev.sixik.unigui.widgets.interaction.Button;
 
 /**
@@ -26,7 +25,6 @@ public class ShopPrimaryButton extends Button {
     public ShopPrimaryButton(String text) {
         super(text);
         themeEnabled(false);
-        boxVisualEnabled(true);
         backgroundVisible(true);
         borderVisible(true);
         borderWidth(ShopTheme.BORDER_WIDTH_THIN);
@@ -80,9 +78,8 @@ public class ShopPrimaryButton extends Button {
      * Draws the glow below and the highlight above the regular button chrome.
      */
     @Override
-    protected void renderSurface(RenderContext context) {
+    protected void paintSurface(DrawScope draw) {
         RectView b = layoutBounds();
-        DrawScope draw = new DrawScope(context, transform(), b);
         if (primary && enabled()) {
             ShopEffects.shadow(
                     draw,
@@ -95,7 +92,7 @@ public class ShopPrimaryButton extends Button {
                     hovered() ? 4.0f : 3.0f,
                     1.0f);
         }
-        super.renderSurface(context);
+        super.paintSurface(draw);
         if (primary) {
             ShopEffects.topHighlight(
                     draw, b.x(), b.y(), b.width(), radius(), ShopTheme.HIGHLIGHT_GOLD);

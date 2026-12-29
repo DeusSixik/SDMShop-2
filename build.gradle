@@ -32,8 +32,7 @@ sourceSets {
 }
 
 repositories {
-    // SDMAL 1.0.1 на JitPack без Forge-артефактов (сборка Forge там падает в Mavenizer):
-    // для Forge их нужно опубликовать локально (publishToMavenLocal в SDM-Advanced-Library).
+    // Forge-артефакты SDMAL, которых нет на JitPack, публикуются через publishToMavenLocal.
     mavenLocal { content { includeGroup 'com.github.DeusSixik.SDM-Advanced-Library' } }
     mavenCentral()
     maven { url = 'https://repo.spongepowered.org/repository/maven-public/' }
@@ -71,6 +70,7 @@ dependencies {
 
     compileOnly "org.yaml:snakeyaml:${snakeyaml_version}"
     compileOnly "com.github.DeusSixik:YamlConfig:${yamlconfig_version}"
+    // В рантайме драйвер загружает SDMAL через Jar-in-Jar.
     compileOnly "org.mongodb:mongodb-driver-sync:${mongodb_version}"
     compileOnly "com.github.ben-manes.caffeine:caffeine:${caffeine_version}"
     compileOnly "com.github.DeusSixik.UniGui:unigui-core:v${unigui_version}"

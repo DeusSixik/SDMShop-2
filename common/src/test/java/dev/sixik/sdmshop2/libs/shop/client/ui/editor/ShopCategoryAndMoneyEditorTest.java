@@ -327,9 +327,9 @@ public class ShopCategoryAndMoneyEditorTest {
         var rendered =
                 new dev.sixik.sdmshop2.libs.shop.client.ui.widgets.ShopComponentPanel(
                         List.of(costEntry::createRender));
-        var row = (dev.sixik.unigui.widgets.containers.PanelWidget) rendered.children().get(0);
+        var row = (dev.sixik.unigui.widgets.containers.ChildContainer) rendered.children().get(0);
         row.applyQueuedMutations();
-        row = (dev.sixik.unigui.widgets.containers.PanelWidget) row.children().get(0);
+        row = (dev.sixik.unigui.widgets.containers.ChildContainer) row.children().get(0);
         row.applyQueuedMutations();
         var icon = (ShopItemWidget) row.children().get(0);
         assertEquals(emerald.getItem(), icon.item().getItem());

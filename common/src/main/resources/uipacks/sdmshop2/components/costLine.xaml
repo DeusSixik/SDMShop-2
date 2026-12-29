@@ -1,0 +1,87 @@
+<Component xmlns:x="https://unigui.dev/xaml" x:Name="SdmShopCostLine">
+    <Component.Contract>
+        <Param Name="Offer" Type="string" Default=""/>
+        <Param Name="Group" Type="string" Default=""/>
+        <Param Name="Index" Type="int" Default="0"/>
+        <Param Name="Title" Type="string" Default="Emerald"/>
+        <Param Name="Multiplier" Type="string" Default="× 1 = 32"/>
+        <Param Name="Status" Type="string" Default="✓"/>
+        <Param Name="Enough" Type="bool" Default="true"/>
+        <Param Name="Badge" Type="bool" Default="true"/>
+        <Param Name="Balance" Type="string" Default=""/>
+        <Var Name="BadgeOk" Type="bool" Default="false"/>
+        <Var Name="BadgeNo" Type="bool" Default="false"/>
+        <Var Name="MarkOk" Type="bool" Default="false"/>
+        <Var Name="MarkNo" Type="bool" Default="false"/>
+        <Var Name="HasBalance" Type="bool" Default="false"/>
+    </Component.Contract>
+    <Component.Graph>
+        <Comment Id="state" Text="shop.ui.pack.comment.cost.state" X="-20" Y="-50" Width="1480" Height="840"/>
+        <Node Id="construct" Type="Event.Construct" X="0" Y="0"/>
+        <Node Id="get1" Type="Param.Get" X="240" Y="330" Name="Badge"/>
+        <Node Id="get2" Type="Param.Get" X="240" Y="550" Name="Enough"/>
+        <Node Id="and3" Type="Logic.And" X="240" Y="220"/>
+        <Node Id="get4" Type="Param.Get" X="480" Y="330" Name="Badge"/>
+        <Node Id="get5" Type="Param.Get" X="480" Y="660" Name="Enough"/>
+        <Node Id="not6" Type="Logic.Not" X="480" Y="550"/>
+        <Node Id="and7" Type="Logic.And" X="480" Y="220"/>
+        <Node Id="get8" Type="Param.Get" X="720" Y="440" Name="Badge"/>
+        <Node Id="not9" Type="Logic.Not" X="720" Y="330"/>
+        <Node Id="get10" Type="Param.Get" X="720" Y="550" Name="Enough"/>
+        <Node Id="and11" Type="Logic.And" X="720" Y="220"/>
+        <Node Id="get12" Type="Param.Get" X="960" Y="440" Name="Badge"/>
+        <Node Id="not13" Type="Logic.Not" X="960" Y="330"/>
+        <Node Id="get14" Type="Param.Get" X="960" Y="660" Name="Enough"/>
+        <Node Id="not15" Type="Logic.Not" X="960" Y="550"/>
+        <Node Id="and16" Type="Logic.And" X="960" Y="220"/>
+        <Node Id="get17" Type="Param.Get" X="1200" Y="330" Name="Balance"/>
+        <Node Id="literal18" Type="Value.Literal" X="1200" Y="440" ValueType="string" Value=""/>
+        <Node Id="compare19" Type="Math.Compare" X="1200" Y="220" Op="!="/>
+        <Node Id="set20" Type="Var.Set" X="240" Y="0" Name="BadgeOk"/>
+        <Node Id="set21" Type="Var.Set" X="480" Y="0" Name="BadgeNo"/>
+        <Node Id="set22" Type="Var.Set" X="720" Y="0" Name="MarkOk"/>
+        <Node Id="set23" Type="Var.Set" X="960" Y="0" Name="MarkNo"/>
+        <Node Id="set24" Type="Var.Set" X="1200" Y="0" Name="HasBalance"/>
+        <Wire From="get1.value" To="and3.a"/>
+        <Wire From="get2.value" To="and3.b"/>
+        <Wire From="get5.value" To="not6.value"/>
+        <Wire From="get4.value" To="and7.a"/>
+        <Wire From="not6.result" To="and7.b"/>
+        <Wire From="get8.value" To="not9.value"/>
+        <Wire From="not9.result" To="and11.a"/>
+        <Wire From="get10.value" To="and11.b"/>
+        <Wire From="get12.value" To="not13.value"/>
+        <Wire From="get14.value" To="not15.value"/>
+        <Wire From="not13.result" To="and16.a"/>
+        <Wire From="not15.result" To="and16.b"/>
+        <Wire From="get17.value" To="compare19.a"/>
+        <Wire From="literal18.value" To="compare19.b"/>
+        <Wire From="and3.result" To="set20.value"/>
+        <Wire From="construct.then" To="set20.exec"/>
+        <Wire From="and7.result" To="set21.value"/>
+        <Wire From="set20.then" To="set21.exec"/>
+        <Wire From="and11.result" To="set22.value"/>
+        <Wire From="set21.then" To="set22.exec"/>
+        <Wire From="and16.result" To="set23.value"/>
+        <Wire From="set22.then" To="set23.exec"/>
+        <Wire From="compare19.result" To="set24.value"/>
+        <Wire From="set23.then" To="set24.exec"/>
+    </Component.Graph>
+    <!-- One cost of the chosen payment method: amount × quantity, enough or missing, balance after paying. -->
+    <VBox id="cost" width="100%" spacing="3" padding="6 8" themeEnabled="false" background="#0A0C12FF" radius="5" borderVisible="true" borderColor="#283044FF" borderWidth="1">
+        <HBox width="100%" alignItems="center" justifyContent="space-between">
+            <HBox spacing="5" alignItems="center">
+                <SdmShopCosts offer="{Param Offer}" group="{Param Group}" index="{Param Index}"/>
+                <Label text="{Param Title}" color="#9AA6BAFF"/>
+                <Label text="{Param Multiplier}" color="#F1F4F9FF"/>
+            </HBox>
+            <SdmShopPanel shown="{Var BadgeOk}" orientation="horizontal" height="16" padding="0 6" alignItems="center" background="#2ECC7126" radius="3" borderVisible="true" borderColor="#2ECC7178" borderWidth="1"><Label text="{Param Status}" color="#22C58BFF"/></SdmShopPanel>
+            <SdmShopPanel shown="{Var BadgeNo}" orientation="horizontal" height="16" padding="0 6" alignItems="center" background="#E74C3C26" radius="3" borderVisible="true" borderColor="#E74C3C78" borderWidth="1"><Label text="{Param Status}" color="#EF5350FF"/></SdmShopPanel>
+            <SdmShopPanel shown="{Var MarkOk}" ><Label text="{Param Status}" color="#22C58BFF"/></SdmShopPanel>
+            <SdmShopPanel shown="{Var MarkNo}" ><Label text="{Param Status}" color="#EF5350FF"/></SdmShopPanel>
+        </HBox>
+        <SdmShopPanel shown="{Var HasBalance}" >
+            <Label text="{Param Balance}" color="#657189FF"/>
+        </SdmShopPanel>
+    </VBox>
+</Component>

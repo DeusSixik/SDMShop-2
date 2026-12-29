@@ -20,7 +20,7 @@ import dev.sixik.unigui.api.layout.FlexDirection;
 import dev.sixik.unigui.api.layout.Justify;
 import dev.sixik.unigui.api.widget.Widget;
 import dev.sixik.unigui.widgets.containers.HBox;
-import dev.sixik.unigui.widgets.containers.PanelWidget;
+import dev.sixik.unigui.widgets.containers.ChildContainer;
 import dev.sixik.unigui.widgets.containers.VBox;
 import dev.sixik.unigui.widgets.display.Label;
 import dev.sixik.unigui.widgets.feedback.OverlayLayer;
@@ -77,12 +77,12 @@ public class ShopToolPanel implements ShopScreenElement {
     }
 
     @Override
-    public Widget initWidget(PanelWidget root) {
+    public Widget initWidget(ChildContainer root) {
         return initWidget(root, context());
     }
 
     @Override
-    public Widget initWidget(PanelWidget root, ShopUiContext uiContext) {
+    public Widget initWidget(ChildContainer root, ShopUiContext uiContext) {
         detachTooltips();
         this.favoritesActive = false;
         this.discountsActive = false;

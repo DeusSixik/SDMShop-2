@@ -445,7 +445,14 @@ public final class ShopOfferPresentation {
         return String.format(Locale.ROOT, "%.2f", amount).replaceAll("\\.00$", "");
     }
 
-    private static Set<String> collectClientActivePromos(ShopOffer offer, @Nullable Player player) {
+    /**
+     * Collects ids of the offer's promotions that are active on this client.
+     *
+     * @param offer  offer to inspect.
+     * @param player local player.
+     * @return active promo ids; the empty id stands for promotions without an id.
+     */
+    public static Set<String> collectClientActivePromos(ShopOffer offer, @Nullable Player player) {
         Set<String> activePromos = new HashSet<>();
         for (PromoComponent promo : offer.getComponents(PromoComponent.class)) {
             if (isPromoActiveClientSafe(promo, player)) {
@@ -456,7 +463,14 @@ public final class ShopOfferPresentation {
         return activePromos;
     }
 
-    private static boolean isPromoActiveClientSafe(PromoComponent promo, @Nullable Player player) {
+    /**
+     * Checks a promotion without server-only state: tick and day-time windows count as inactive.
+     *
+     * @param promo  promotion condition.
+     * @param player local player.
+     * @return whether the promotion is active on this client.
+     */
+    public static boolean isPromoActiveClientSafe(PromoComponent promo, @Nullable Player player) {
         try {
             if (promo instanceof PromoTimeComponent time
                     && time.getMode() != PromoTimeComponent.TimeMode.REAL_TIME_EPOCH) {
@@ -468,7 +482,11 @@ public final class ShopOfferPresentation {
         }
     }
 
-    private static String formatModifierLabel(PriceModifierPromoEffectComponent mod) {
+    /**
+     * @param mod price modifier.
+     * @return short label such as "+10%" or "×0.5".
+     */
+    public static String formatModifierLabel(PriceModifierPromoEffectComponent mod) {
         String val = formatAmount(mod.getValue());
         return switch (mod.getOperation()) {
             case ADD_PERCENT -> (mod.getValue() < 0
@@ -482,7 +500,11 @@ public final class ShopOfferPresentation {
         };
     }
 
-    private static String describePromoCondition(PromoComponent promo) {
+    /**
+     * @param promo promotion condition.
+     * @return human-readable window or trigger description; may be blank.
+     */
+    public static String describePromoCondition(PromoComponent promo) {
         if (promo instanceof PromoWeeklyTimeComponent weekly && !weekly.getDays().isEmpty()) {
             List<String> dayNames = new ArrayList<>();
             for (DayOfWeek day : weekly.getDays()) {

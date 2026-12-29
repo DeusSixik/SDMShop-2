@@ -41,7 +41,6 @@ public class ShopUiScaleModal extends Box implements OverlayHostAware {
 
     public ShopUiScaleModal() {
         themeEnabled(false);
-        boxVisualEnabled(true);
         backgroundVisible(true);
         background().setArgb(0x99000000);
         layout(style -> style.position(PositionType.ABSOLUTE).inset(0.0f).fill());

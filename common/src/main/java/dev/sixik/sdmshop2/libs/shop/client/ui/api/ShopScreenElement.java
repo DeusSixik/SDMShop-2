@@ -1,7 +1,7 @@
 package dev.sixik.sdmshop2.libs.shop.client.ui.api;
 
 import dev.sixik.unigui.api.widget.Widget;
-import dev.sixik.unigui.widgets.containers.PanelWidget;
+import dev.sixik.unigui.widgets.containers.ChildContainer;
 
 /**
  * Screen contribution created once per window and ordered by ascending priority.
@@ -13,7 +13,7 @@ public interface ShopScreenElement {
      * @param root parent owned by the window.
      * @return created widget.
      */
-    Widget initWidget(PanelWidget root);
+    Widget initWidget(ChildContainer root);
 
     /**
      * Mounts a contribution with screen-local actions.
@@ -22,7 +22,7 @@ public interface ShopScreenElement {
      * @param context actions and modal host belonging to this window.
      * @return created widget.
      */
-    default Widget initWidget(PanelWidget root, ShopUiContext context) {
+    default Widget initWidget(ChildContainer root, ShopUiContext context) {
         return initWidget(root);
     }
 

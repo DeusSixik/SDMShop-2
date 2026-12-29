@@ -3,6 +3,7 @@ package dev.sixik.sdmshop2.gametest;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
+import com.mongodb.MongoClientSettings;
 import dev.sixik.sdmshop2.SDMShop2;
 import dev.sixik.sdmshop2.libs.platform.SDMPlatform;
 import dev.sixik.sdmshop2.libs.platform.ServerOperation;
@@ -26,6 +27,7 @@ import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
+import org.bson.Document;
 
 import java.io.IOException;
 import java.math.BigDecimal;
@@ -164,6 +166,8 @@ public final class SDMShopGameTests {
         check(helper, SDMEconomyService.getInstance() != null, "SDMEconomyService was not started");
         check(helper, ShopTable.Instance != null, "ShopTable was not loaded");
         check(helper, SDMShop2.getConfig() != null, "Shop config was not loaded");
+        check(helper, MongoClientSettings.getDefaultCodecRegistry().get(Document.class).getEncoderClass() == Document.class,
+                "The MongoDB driver bundled by SDMAL cannot load its BSON codec");
         helper.succeed();
     }
 

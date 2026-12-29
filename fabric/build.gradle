@@ -32,7 +32,6 @@ dependencies {
     }
 
     ["com.github.ben-manes.caffeine:caffeine:${caffeine_version}",
-     "org.mongodb:mongodb-driver-sync:${mongodb_version}",
      "org.yaml:snakeyaml:${snakeyaml_version}",
      "com.github.DeusSixik:YamlConfig:${yamlconfig_version}"].each {
         implementation it
@@ -40,7 +39,11 @@ dependencies {
     }
 }
 if (stonecutter.eval(mc, '<26.1')) {
-    dependencies { mappings loom.officialMojangMappings() }
+    dependencies {
+        mappings loom.officialMojangMappings()
+        // При ремаппинге dev-зависимостей Loom не загружает вложенные библиотеки SDMAL.
+        runtimeOnly "org.mongodb:mongodb-driver-sync:${mongodb_version}"
+    }
 }
 loom {
     mods {

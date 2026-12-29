@@ -1,0 +1,48 @@
+<Component xmlns:x="https://unigui.dev/xaml" x:Name="SdmShopCategoryRow">
+    <Component.Contract>
+        <Param Name="Title" Type="string" Default="All"/>
+        <Param Name="Count" Type="int" Default="0"/>
+        <Param Name="Icon" Type="string" Default=""/>
+        <Param Name="ShowIcon" Type="bool" Default="false"/>
+        <Param Name="Selected" Type="bool" Default="false"/>
+        <Var Name="Plain" Type="bool" Default="true"/>
+        <Event Name="Pick" Direction="Out"/>
+    </Component.Contract>
+    <Component.Graph>
+        <Comment Id="state" Text="shop.ui.pack.comment.category.state" X="-20" Y="-50" Width="520" Height="510"/>
+        <Node Id="construct" Type="Event.Construct" X="0" Y="0"/>
+        <Node Id="get1" Type="Param.Get" X="240" Y="330" Name="Selected"/>
+        <Node Id="not2" Type="Logic.Not" X="240" Y="220"/>
+        <Node Id="set3" Type="Var.Set" X="240" Y="0" Name="Plain"/>
+        <Wire From="get1.value" To="not2.value"/>
+        <Wire From="not2.result" To="set3.value"/>
+        <Wire From="construct.then" To="set3.exec"/>
+    </Component.Graph>
+    <!-- A category in the side panel. The screen marks the chosen one with Selected and listens to Pick. -->
+    <VBox id="category" width="100%">
+        <SdmShopButton id="selected" shown="{Param Selected}" width="100%" height="24" spacing="5"
+                       textPaddingX="6" textPaddingY="0" background="#E3B34126" hoverBackground="#E3B34138" pressedBackground="#0A0C12FF" radius="5" focusRingVisible="false" borderVisible="true" borderColor="#E3B34166" onClick="{Raise Pick}">
+            <Box width="2" height="14" themeEnabled="false" background="#E3B341FF" radius="1" borderVisible="false"/>
+            <SdmShopPanel shown="{Param ShowIcon}"  width="14" height="14">
+                <SdmShopIcon icon="{Param Icon}" size="14"/>
+            </SdmShopPanel>
+            <Label text="{Param Title}" color="#F8D373FF" flexGrow="1" minWidth="0" overflowMode="ellipsis"/>
+            <SdmShopPanel orientation="horizontal" minWidth="18" height="13" padding="0 4" alignItems="center"
+                          justifyContent="center" background="#E3B34133" radius="7" borderVisible="false">
+                <Label text="{Param Count}" color="#F8D373FF"/>
+            </SdmShopPanel>
+        </SdmShopButton>
+        <SdmShopButton id="plain" shown="{Var Plain}" width="100%" height="24" spacing="5"
+                       textPaddingX="6" textPaddingY="0" background="#00000000" hoverBackground="#1C2130FF" pressedBackground="#0A0C12FF" radius="5" focusRingVisible="false" borderVisible="false" onClick="{Raise Pick}">
+            <Box width="2" height="14" themeEnabled="false" background="#00000000" radius="1" borderVisible="false"/>
+            <SdmShopPanel shown="{Param ShowIcon}"  width="14" height="14">
+                <SdmShopIcon icon="{Param Icon}" size="14"/>
+            </SdmShopPanel>
+            <Label text="{Param Title}" color="#9AA6BAFF" flexGrow="1" minWidth="0" overflowMode="ellipsis"/>
+            <SdmShopPanel orientation="horizontal" minWidth="18" height="13" padding="0 4" alignItems="center"
+                          justifyContent="center" background="#1A1F2CFF" radius="7" borderVisible="false">
+                <Label text="{Param Count}" color="#657189FF"/>
+            </SdmShopPanel>
+        </SdmShopButton>
+    </VBox>
+</Component>

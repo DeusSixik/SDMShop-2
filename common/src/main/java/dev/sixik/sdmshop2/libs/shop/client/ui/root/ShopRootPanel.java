@@ -120,7 +120,7 @@ public class ShopRootPanel implements ShopScreenElement {
     }
 
     @Override
-    public Widget initWidget(PanelWidget root) {
+    public Widget initWidget(ChildContainer root) {
         currentCards.clear();
         categoryButtons.clear();
 
@@ -336,7 +336,6 @@ public class ShopRootPanel implements ShopScreenElement {
 
         Box accentBar = new Box();
         accentBar.themeEnabled(false);
-        accentBar.boxVisualEnabled(true);
         accentBar.backgroundVisible(true);
         accentBar.borderVisible(false);
         accentBar.radius(1.0f);
@@ -395,7 +394,6 @@ public class ShopRootPanel implements ShopScreenElement {
 
         CategoryButton btn = new CategoryButton(row, label, accentBar, countLbl);
         btn.themeEnabled(false);
-        btn.boxVisualEnabled(true);
         btn.backgroundVisible(true);
         btn.borderVisible(true);
         btn.borderWidth(ShopTheme.BORDER_WIDTH_THIN);

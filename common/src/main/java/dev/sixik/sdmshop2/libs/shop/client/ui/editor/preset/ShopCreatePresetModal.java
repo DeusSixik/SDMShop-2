@@ -48,7 +48,6 @@ public class ShopCreatePresetModal extends Box implements OverlayHostAware {
         this.sourceOffer = sourceOffer;
 
         themeEnabled(false);
-        boxVisualEnabled(true);
         backgroundVisible(true);
         background(new MutableColor(0.0f, 0.0f, 0.0f, 0.70f));
 
@@ -87,7 +86,6 @@ public class ShopCreatePresetModal extends Box implements OverlayHostAware {
                                 .flexNone());
 
         window.themeEnabled(false);
-        window.boxVisualEnabled(true);
         window.backgroundVisible(true);
         window.background().set(EditorStyles.BG_WINDOW);
         window.borderVisible(true);
@@ -299,7 +297,6 @@ public class ShopCreatePresetModal extends Box implements OverlayHostAware {
                                     .justifyContent(Justify.SPACE_BETWEEN)
                                     .flexNone());
             card.themeEnabled(false);
-            card.boxVisualEnabled(true);
             card.backgroundVisible(true);
             card.background().set(EditorStyles.BG_INPUT);
             card.borderVisible(true);

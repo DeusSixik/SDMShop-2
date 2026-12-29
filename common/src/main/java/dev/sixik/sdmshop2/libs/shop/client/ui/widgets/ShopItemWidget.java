@@ -5,6 +5,7 @@ import dev.sixik.unigui.api.layout.Align;
 import dev.sixik.unigui.api.layout.LayoutContext;
 import dev.sixik.unigui.api.layout.LayoutSize;
 import dev.sixik.unigui.api.math.RectView;
+import dev.sixik.unigui.api.render.DrawScope;
 import dev.sixik.unigui.api.render.RenderContext;
 import dev.sixik.unigui.backend.minecraft_impl.MinecraftGuiRenderBackend;
 import dev.sixik.unigui.widgets.containers.Box;
@@ -32,7 +33,6 @@ public class ShopItemWidget extends Box {
 
     public ShopItemWidget() {
         themeEnabled(false);
-        boxVisualEnabled(false);
         backgroundVisible(false);
         borderVisible(false);
     }
@@ -47,7 +47,6 @@ public class ShopItemWidget extends Box {
      * Конфигурирует виджет как полноценный слот инвентаря с фоном, рамкой и центрированием.
      */
     public ShopItemWidget asSlot(float slotWidth, float slotHeight) {
-        boxVisualEnabled(true);
         backgroundVisible(true);
         background(ShopTheme.color(ShopTheme.BG_SLOT));
         borderVisible(true);
@@ -132,8 +131,8 @@ public class ShopItemWidget extends Box {
     }
 
     @Override
-    protected void renderContent(RenderContext context) {
-        super.renderContent(context);
+    protected void paintContent(DrawScope draw) {
+        RenderContext context = draw.context();
         if (stack == null || stack.isEmpty()) {
             return;
         }

@@ -3,17 +3,21 @@ package dev.sixik.sdmshop2.libs.shop.client.ui.widgets;
 import dev.sixik.sdmshop2.libs.shop.client.ui.theme.ShopStyles;
 import dev.sixik.sdmshop2.libs.shop.client.ui.theme.ShopTheme;
 import dev.sixik.unigui.api.core.FrameContext;
+import dev.sixik.unigui.api.core.UIContext;
 import dev.sixik.unigui.api.layout.LayoutContext;
 import dev.sixik.unigui.api.layout.LayoutSize;
 import dev.sixik.unigui.api.math.MutableRect;
 import dev.sixik.unigui.api.math.RectView;
+import dev.sixik.unigui.api.render.DrawScope;
 import dev.sixik.unigui.api.render.RenderContext;
 import dev.sixik.unigui.api.widget.Visibility;
 import dev.sixik.unigui.api.widget.Widget;
+import dev.sixik.unigui.impl.widget.PanelChildren;
 import dev.sixik.unigui.widgets.containers.ScrollView;
 import dev.sixik.unigui.widgets.feedback.Tooltip;
 import org.jetbrains.annotations.Nullable;
 
+import java.util.List;
 import java.util.Objects;
 
 /**
@@ -24,6 +28,10 @@ public final class ShopWidgetTooltip extends Tooltip {
     private static final float PAD_X = 6.0f;
     private static final float PAD_Y = 6.0f;
 
+    /**
+     * Owns the content: {@link Tooltip} itself has no child list.
+     */
+    private final PanelChildren parts = new PanelChildren(this);
     private final Widget content;
     private final @Nullable Runnable onDispose;
     private float lastContentBoundsX = Float.NaN;
@@ -49,8 +57,7 @@ public final class ShopWidgetTooltip extends Tooltip {
 
         enabled(false);
         ShopStyles.surface(this, ShopTheme.BG_MODAL, ShopTheme.BORDER_SUBTLE, ShopTheme.RADIUS_MODAL);
-        addChild(content);
-        applyQueuedMutations();
+        parts.replacePart(null, content);
     }
 
     private static boolean isAnchorVisibleInScrollViewports(@Nullable Widget anchorWidget) {
@@ -117,30 +124,46 @@ public final class ShopWidgetTooltip extends Tooltip {
     @Override
     public void tick(FrameContext frame) {
         super.tick(frame);
-        // Tooltip.tick updates mutableLayoutBounds() directly on scroll/pointer moves without
-        // invoking arrangeInHost; keep the child tree locked to the new tooltip surface bounds.
+        // Tooltip.tick moves the tooltip on scroll/pointer moves without invoking arrangeInHost;
+        // keep the child tree locked to the new tooltip surface bounds.
         syncContentBounds(false);
+        parts.tick(frame);
     }
 
     @Override
-    public void render(RenderContext context) {
+    public List<Widget> children() {
+        return parts.children();
+    }
+
+    @Override
+    public void setUiContextInternal(UIContext context) {
+        super.setUiContextInternal(context);
+        parts.updateContext(context);
+    }
+
+    @Override
+    protected boolean preparePaint(RenderContext context) {
         if (!showing()) {
-            return;
+            return false;
         }
         Widget anchorWidget = anchor();
         if (anchorWidget != null && parent() != null && hasAnchorMoved(anchorWidget.layoutBounds())) {
             arrangeInHost(parent().layoutBounds());
-        } else {
-            syncContentBounds(false);
         }
-        super.render(context);
+        // The base pass may re-place the tooltip once the backend font is known.
+        boolean paint = super.preparePaint(context);
+        syncContentBounds(false);
+        return paint;
     }
 
     @Override
-    protected void renderContent(RenderContext context) {
-        // Render only child widgets (skipping Tooltip's plain-text rendering).
-        syncContentBounds(false);
-        renderChildren(context);
+    protected void paintContent(DrawScope draw) {
+        // The widget tree replaces Tooltip's plain text.
+    }
+
+    @Override
+    protected void paintChildren(DrawScope draw, boolean custom) {
+        parts.renderChildren(draw.context());
     }
 
     private void syncContentBounds(boolean force) {
@@ -195,6 +218,7 @@ public final class ShopWidgetTooltip extends Tooltip {
         if (onDispose != null) {
             onDispose.run();
         }
+        parts.dispose();
         super.dispose();
     }
 }

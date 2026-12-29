@@ -3,6 +3,7 @@ package dev.sixik.sdmshop2.libs.shop.client.ui;
 import dev.sixik.sdmshop2.libs.shop.client.ui.api.ShopUiContext;
 import dev.sixik.sdmshop2.libs.shop.client.ui.root.ShopRootPanel;
 import dev.sixik.sdmshop2.libs.shop.client.ui.root.ShopToolPanel;
+import dev.sixik.sdmshop2.libs.shop.client.ui.xaml.ShopUiScreen;
 import dev.sixik.unigui.api.widget.Widget;
 import dev.sixik.unigui.widgets.feedback.OverlayLayer;
 
@@ -46,10 +47,12 @@ public final class ShopScreenController {
     }
 
     /**
-     * Opens a fresh default window.
+     * Opens the shop: the UI pack screen when the player enabled it and a pack provides it, otherwise a fresh
+     * default window.
      */
     public static void openShop() {
         current.close();
+        if (ShopUiScreen.tryOpen()) return;
         current = new ShopScreen();
         current.open();
     }
@@ -93,6 +96,7 @@ public final class ShopScreenController {
      * Refreshes visible currency balances.
      */
     public static void invokeRefreshCurrencies() {
+        ShopUiScreen.refreshBalance();
         getRootPanel().refreshCurrencies();
     }
 
@@ -112,6 +116,7 @@ public final class ShopScreenController {
      * Refreshes the visible catalog.
      */
     public static void invokeRefreshOffers() {
+        ShopUiScreen.refreshOffers();
         getRootPanel().refreshOffers();
     }
 
@@ -119,6 +124,7 @@ public final class ShopScreenController {
      * Refreshes categories, catalog and balances.
      */
     public static void invokeRefreshAll() {
+        ShopUiScreen.refreshAll();
         getRootPanel().buildCategoriesList();
         getRootPanel().refreshOffers();
         getRootPanel().refreshCurrencies();
@@ -128,6 +134,7 @@ public final class ShopScreenController {
      * @param entityId changed offer identifier.
      */
     public static void invokeRefreshOffer(UUID entityId) {
+        ShopUiScreen.refreshOffers();
         getRootPanel().refreshOffer(entityId);
     }
 }

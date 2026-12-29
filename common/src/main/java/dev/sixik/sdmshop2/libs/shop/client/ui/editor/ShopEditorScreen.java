@@ -13,14 +13,25 @@ import dev.sixik.unigui.api.render.UiRenderPolicy;
 import dev.sixik.unigui.api.screen.UniScreen;
 import dev.sixik.unigui.api.text.Fonts;
 import dev.sixik.unigui.api.widget.Widget;
-import dev.sixik.unigui.editor.*;
+import dev.sixik.unigui.editor.DocumentEditor;
+import dev.sixik.unigui.editor.EditorCommand;
+import dev.sixik.unigui.editor.EditorContext;
+import dev.sixik.unigui.editor.EditorPanel;
+import dev.sixik.unigui.editor.UiEditorTheme;
 import dev.sixik.unigui.editor.style.EditorIcons;
 import dev.sixik.unigui.editor.style.EditorStyles;
 import dev.sixik.unigui.editor.style.ToolButton;
+import dev.sixik.unigui.editorkit.EditorLayout;
+import dev.sixik.unigui.editorkit.EditorShell;
+import dev.sixik.unigui.editorkit.EditorTheme;
+import dev.sixik.unigui.editorkit.EditorWorkspace;
 import dev.sixik.unigui.impl.core.DefaultUIContext;
 import dev.sixik.unigui.widgets.display.Label;
 import dev.sixik.unigui.widgets.docking.DockingRoot;
 import dev.sixik.unigui.widgets.feedback.ContextMenu;
+import dev.sixik.unigui.widgets.interaction.Checkbox;
+import dev.sixik.unigui.widgets.interaction.NumberField;
+import dev.sixik.unigui.widgets.containers.Box;
 import dev.sixik.unigui.widgets.feedback.OverlayLayer;
 import dev.sixik.unigui.widgets.interaction.Button;
 import net.minecraft.client.Minecraft;
@@ -30,8 +41,8 @@ import net.minecraft.world.entity.player.Player;
 import java.util.List;
 
 /**
- * Полноэкранный редактор магазина SDMShop-2 на каркасе {@link EditorShell} из UniGUI Editor
- * Toolkit.
+ * Полноэкранный редактор магазина SDMShop-2 на каркасе {@link DocumentEditor} из UniGUI Editor
+ * (поверх {@link EditorShell} из Editor Kit).
  *
  * <p>Каркас строит строку меню (File, Window), панель инструментов и область докинга; редактор
  * только регистрирует панели, раскладку и команды: слева Hierarchy, по центру вкладки Catalog,
@@ -66,7 +77,7 @@ public final class ShopEditorScreen {
     private static boolean guiOpened;
 
     private static UniScreen currentScreen;
-    private static EditorShell shell;
+    private static DocumentEditor editor;
     private static ShopHierarchyView hierarchyView;
     private static ShopCatalogPreviewView catalogView;
     private static ShopCategoryWorkspaceView categoryView;
@@ -131,7 +142,7 @@ public final class ShopEditorScreen {
             closing.onClose(null);
             closing.root().dispose();
         }
-        shell = null;
+        editor = null;
         hierarchyView = null;
         catalogView = null;
         categoryView = null;
@@ -143,21 +154,21 @@ public final class ShopEditorScreen {
      * @return слой оверлея редактора для модальных окон и меню или {@code null}, если редактор закрыт
      */
     public static OverlayLayer getActiveOverlay() {
-        return shell != null ? shell.overlay() : null;
+        return editor != null ? editor.shell().overlay() : null;
     }
 
     /**
      * @return контекст тулкита (команды, тема, оверлей) или {@code null}, если редактор закрыт
      */
     public static EditorContext editorContext() {
-        return shell != null ? shell.context() : null;
+        return editor != null ? editor.context() : null;
     }
 
     /**
      * @return каркас открытого редактора или {@code null}
      */
     public static EditorShell getShell() {
-        return shell;
+        return editor != null ? editor.shell() : null;
     }
 
     public static ShopHierarchyView getHierarchyView() {
@@ -181,6 +192,7 @@ public final class ShopEditorScreen {
     }
 
     public static DockingRoot getDockingRoot() {
+        EditorShell shell = getShell();
         return shell != null ? shell.dock() : null;
     }
 
@@ -213,7 +225,7 @@ public final class ShopEditorScreen {
                         .scaleRange(0.75f, 6.0f)
                         .userScale(1.8f));
 
-        Widget root = buildShell().root();
+        Widget root = buildEditor().root();
         // Не-continuous политика рисует весь экран в кэш-текстуру. На 26.x бэкенд UniGui не умеет рисовать
         // ванильные предметы в offscreen-цель и молча их пропускает, поэтому там рисуем экран напрямую.
         //? if >=26.1 {
@@ -230,7 +242,7 @@ public final class ShopEditorScreen {
         return currentScreen;
     }
 
-    private static EditorShell buildShell() {
+    private static DocumentEditor buildEditor() {
         hierarchyView = new ShopHierarchyView();
         catalogView = new ShopCatalogPreviewView();
         categoryView = new ShopCategoryWorkspaceView();
@@ -247,28 +259,22 @@ public final class ShopEditorScreen {
         changesBadge.color(EditorStyles.WARNING_YELLOW);
         changesBadge.layout(style -> style.height(20.0f).flexShrink(0.0f));
 
-        shell =
-                EditorShell.builder()
-                        .theme(new LocalizedTheme(EditorTheme.dark()))
-                        .title(I18n.get("shop.ui.editor.title", shopIdStr))
-                        .menus(I18n.get("shop.ui.editor.menu.file"), WINDOW_MENU)
-                        .panel(panel(HIERARCHY, "Hierarchy", PanelSlot.LEFT, 0.20f, EditorIcons.HIERARCHY, hierarchyView))
-                        .panel(panel(CATALOG, "Catalog", PanelSlot.CENTER, 0.5f, EditorIcons.VIEWPORT, catalogView))
-                        .panel(panel(CATEGORY, "Category", PanelSlot.CENTER, 0.5f, ShopEditorIcons.CATEGORY, categoryView))
-                        .panel(panel(MONEY, "Money", PanelSlot.CENTER, 0.5f, ShopEditorIcons.COIN, moneyView))
-                        .panel(panel(INSPECTOR, "Inspector", PanelSlot.RIGHT, 0.25f, EditorIcons.INSPECTOR, inspectorView))
-                        .layout(
-                                EditorLayout.named(DEFAULT_LAYOUT)
-                                        .left(0.20f, HIERARCHY)
-                                        .right(0.25f, INSPECTOR)
-                                        .center(CATALOG, CATEGORY, MONEY)
-                                        .active(CATALOG)
-                                        .build())
-                        .command(fileCommand("file.send_changes", I18n.get("shop.ui.tool_panel.button.send_changes"), 0, "Ctrl+S",
+        EditorContext context = new EditorContext();
+        String fileMenu = I18n.get("shop.ui.editor.menu.file");
+        editor =
+                DocumentEditor.builder(context)
+                        .theme(new LocalizedTheme(UiEditorTheme.dark()))
+                        .menus(fileMenu, WINDOW_MENU)
+                        .panel(panel(HIERARCHY, "Hierarchy", EditorWorkspace.Slot.LEFT, 0.20f, EditorIcons.HIERARCHY, hierarchyView))
+                        .panel(panel(CATALOG, "Catalog", EditorWorkspace.Slot.CENTER, 0.5f, EditorIcons.VIEWPORT, catalogView))
+                        .panel(panel(CATEGORY, "Category", EditorWorkspace.Slot.CENTER, 0.5f, ShopEditorIcons.CATEGORY, categoryView))
+                        .panel(panel(MONEY, "Money", EditorWorkspace.Slot.CENTER, 0.5f, ShopEditorIcons.COIN, moneyView))
+                        .panel(panel(INSPECTOR, "Inspector", EditorWorkspace.Slot.RIGHT, 0.25f, EditorIcons.INSPECTOR, inspectorView))
+                        .command(fileCommand(fileMenu, "file.send_changes", I18n.get("shop.ui.tool_panel.button.send_changes"), 0, "Ctrl+S",
                                 () -> ShopEditorState.get().sendChanges()))
-                        .command(fileCommand("file.reset_session", I18n.get("shop.ui.tool_panel.button.reset_session"), 1, null,
+                        .command(fileCommand(fileMenu, "file.reset_session", I18n.get("shop.ui.tool_panel.button.reset_session"), 1, null,
                                 ShopEditorScreen::openResetSessionModal))
-                        .command(fileCommand("file.close", I18n.get("shop.ui.common.close"), 100, null,
+                        .command(fileCommand(fileMenu, "file.close", I18n.get("shop.ui.common.close"), 100, null,
                                 ShopEditorScreen::closeEditor))
                         .command(
                                 EditorCommand.builder("window.layout.default")
@@ -277,17 +283,26 @@ public final class ShopEditorScreen {
                                         .order(1000)
                                         .action(ctx -> restoreDefaultLayout())
                                         .build())
-                        .menuBarLeading(s -> ShopEditorIcons.iconWidget(EditorIcons.LOGO, 14.0f, EditorStyles.TAB_ACCENT))
-                        .menuBarTrailing(s -> changesBadge)
-                        .toolbar(ToolbarSection.LEFT, s -> createButton())
-                        .toolbar(ToolbarSection.RIGHT, s -> toolbarButton(s, "file.reset_session", EditorIcons.UNDO, ToolButton.Variant.SOLID))
-                        .toolbar(ToolbarSection.RIGHT, s -> toolbarButton(s, "file.send_changes", EditorIcons.EXPORT, ToolButton.Variant.ACCENT))
-                        .toolbar(ToolbarSection.RIGHT, s -> toolbarButton(s, "file.close", EditorIcons.CLOSE, ToolButton.Variant.SOLID))
+                        .frame(frame -> frame
+                                .title(I18n.get("shop.ui.editor.title", shopIdStr))
+                                .layout(DEFAULT_LAYOUT, () ->
+                                        new EditorLayout()
+                                                .left(0.20f, HIERARCHY)
+                                                .right(0.25f, INSPECTOR)
+                                                .center(CATALOG, CATEGORY, MONEY)
+                                                .active(CATALOG)
+                                                .build())
+                                .menuBarLeading(s -> ShopEditorIcons.iconWidget(EditorIcons.LOGO, 14.0f, EditorStyles.TAB_ACCENT))
+                                .menuBarTrailing(s -> changesBadge)
+                                .toolbar(EditorShell.Toolbar.LEFT, s -> createButton())
+                                .toolbar(EditorShell.Toolbar.RIGHT, s -> toolbarButton(context, "file.reset_session", EditorIcons.UNDO, ToolButton.Variant.SOLID))
+                                .toolbar(EditorShell.Toolbar.RIGHT, s -> toolbarButton(context, "file.send_changes", EditorIcons.EXPORT, ToolButton.Variant.ACCENT))
+                                .toolbar(EditorShell.Toolbar.RIGHT, s -> toolbarButton(context, "file.close", EditorIcons.CLOSE, ToolButton.Variant.SOLID)))
                         .build();
 
         // Панели не отрываются в плавающие окна: на 26.x плавающие окна рисуются через offscreen-цель,
         // где ванильные предметы не видны.
-        shell.dock().tearOffOnDragOut(false);
+        editor.shell().dock().tearOffOnDragOut(false);
 
         hierarchyView.setOnTabSwitchRequested(ShopEditorScreen::restoreOrFocusPane);
 
@@ -305,11 +320,11 @@ public final class ShopEditorScreen {
                                         changesBadge.text("");
                                     }
                                 });
-        return shell;
+        return editor;
     }
 
     private static EditorPanel panel(
-            String id, String title, PanelSlot slot, float share, UiIcon icon, Widget content) {
+            String id, String title, EditorWorkspace.Slot slot, float share, UiIcon icon, Widget content) {
         return new EditorPanel() {
             @Override
             public String id() {
@@ -332,7 +347,7 @@ public final class ShopEditorScreen {
             }
 
             @Override
-            public PanelSlot slot() {
+            public EditorWorkspace.Slot slot() {
                 return slot;
             }
 
@@ -344,11 +359,11 @@ public final class ShopEditorScreen {
     }
 
     private static EditorCommand fileCommand(
-            String id, String title, int order, String shortcut, Runnable action) {
+            String menu, String id, String title, int order, String shortcut, Runnable action) {
         EditorCommand.Builder builder =
                 EditorCommand.builder(id)
                         .title(title)
-                        .menu(I18n.get("shop.ui.editor.menu.file"))
+                        .menu(menu)
                         .order(order)
                         .action(ctx -> action.run());
         if (shortcut != null) builder.shortcut(shortcut);
@@ -356,11 +371,11 @@ public final class ShopEditorScreen {
     }
 
     private static ToolButton toolbarButton(
-            EditorShell owner, String commandId, UiIcon icon, ToolButton.Variant variant) {
-        EditorCommand command = owner.context().commands().find(commandId).orElseThrow();
+            EditorContext context, String commandId, UiIcon icon, ToolButton.Variant variant) {
+        EditorCommand command = context.commands().find(commandId).orElseThrow();
         ToolButton button = new ToolButton(icon, command.title(), variant);
         button.id("toolbar." + commandId);
-        button.onClick(e -> command.run(owner.context()));
+        button.onClick(e -> command.run(context));
         return button;
     }
 
@@ -380,6 +395,7 @@ public final class ShopEditorScreen {
     }
 
     public static void togglePane(String paneId) {
+        EditorShell shell = getShell();
         if (shell == null) return;
         if (shell.isOpen(paneId)) {
             shell.closePanel(paneId);
@@ -419,6 +435,7 @@ public final class ShopEditorScreen {
      * Открывает панель в её области или выбирает её вкладку, если она уже открыта.
      */
     public static void restoreOrFocusPane(String paneId) {
+        EditorShell shell = getShell();
         if (shell == null || !PANEL_IDS.contains(paneId)) return;
         try {
             shell.openPanel(paneId);
@@ -428,6 +445,7 @@ public final class ShopEditorScreen {
     }
 
     public static void restoreDefaultLayout() {
+        EditorShell shell = getShell();
         if (shell != null) shell.applyLayout(DEFAULT_LAYOUT);
     }
 
@@ -459,6 +477,26 @@ public final class ShopEditorScreen {
         @Override
         public Widget title(String text) {
             return delegate.title(text);
+        }
+
+        @Override
+        public Button toolbarButton(String text) {
+            return delegate.toolbarButton(text);
+        }
+
+        @Override
+        public Label inspectorLabel(String text, boolean sectionHeader) {
+            return delegate.inspectorLabel(text, sectionHeader);
+        }
+
+        @Override
+        public void styleInspectorHeader(Box header, Checkbox activation) {
+            delegate.styleInspectorHeader(header, activation);
+        }
+
+        @Override
+        public NumberField numberField() {
+            return delegate.numberField();
         }
 
         @Override
@@ -495,6 +533,11 @@ public final class ShopEditorScreen {
         @Override
         public void addMenuSeparator(ContextMenu menu, float width) {
             delegate.addMenuSeparator(menu, width);
+        }
+
+        @Override
+        public void addSubmenu(ContextMenu menu, String text, boolean enabled, float width, ContextMenu submenu) {
+            delegate.addSubmenu(menu, text, enabled, width, submenu);
         }
     }
 }

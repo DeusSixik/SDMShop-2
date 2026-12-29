@@ -7,14 +7,14 @@ import dev.sixik.unigui.api.math.MutableRect;
 import dev.sixik.unigui.api.math.RectView;
 import dev.sixik.unigui.api.widget.Widget;
 import dev.sixik.unigui.widgets.containers.Box;
-import dev.sixik.unigui.widgets.interaction.Button;
+import dev.sixik.unigui.widgets.interaction.CompositeButton;
 import org.jetbrains.annotations.Nullable;
 
 /**
  * Button with decorative widget content and a single pointer target for the entire row. The content
  * must not contain interactive controls: its subtree is excluded from hit testing.
  */
-public class ShopContentButton extends Button {
+public class ShopContentButton extends CompositeButton {
     /**
      * Decorative content measured and arranged inside the button padding.
      */
@@ -38,10 +38,12 @@ public class ShopContentButton extends Button {
             // UniGUI hit-tests the deepest enabled child and sends hover only to that target.
             contentHost.enabled(false);
             contentHost.themeEnabled(false);
-            contentHost.boxVisualEnabled(false);
+            contentHost.backgroundVisible(false);
+            contentHost.borderVisible(false);
             contentHost.layout(style -> style.overflow(Overflow.HIDDEN));
             contentHost.addChild(content);
-            addChild(contentHost);
+            contentHost.applyQueuedMutations();
+            replacePart(null, contentHost);
         }
     }
 
@@ -83,8 +85,7 @@ public class ShopContentButton extends Button {
      * @param bounds button rectangle in logical UI coordinates.
      */
     @Override
-    public void arrange(RectView bounds) {
-        super.arrange(bounds);
+    protected void arrangeParts(RectView bounds) {
         if (content == null) return;
         float padX = textPaddingX();
         float padY = textPaddingY();

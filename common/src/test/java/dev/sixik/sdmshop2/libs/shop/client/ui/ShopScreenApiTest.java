@@ -4,7 +4,7 @@ import dev.sixik.sdmshop2.libs.shop.client.ui.api.ShopScreenElement;
 import dev.sixik.sdmshop2.libs.shop.client.ui.api.ShopUiContext;
 import dev.sixik.sdmshop2.libs.shop.register.ShopRegister;
 import dev.sixik.unigui.api.widget.Widget;
-import dev.sixik.unigui.widgets.containers.PanelWidget;
+import dev.sixik.unigui.widgets.containers.ChildContainer;
 import dev.sixik.unigui.widgets.containers.Box;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.BeforeEach;
@@ -59,7 +59,7 @@ class ShopScreenApiTest {
     @Test void mountFailure_releasesContributionsAndDiscardsOverlay() {
         AtomicInteger disposed = new AtomicInteger();
         ShopScreen screen = ShopScreen.builder().element(context -> new ShopScreenElement() {
-            @Override public Widget initWidget(PanelWidget root) { throw new IllegalStateException("failure"); }
+            @Override public Widget initWidget(ChildContainer root) { throw new IllegalStateException("failure"); }
             @Override public void dispose() { disposed.incrementAndGet(); }
         }).build();
         assertThrows(IllegalStateException.class, screen::createScreen);
@@ -69,7 +69,7 @@ class ShopScreenApiTest {
 
     private static ShopScreenElement element(String name, int priority, List<String> operations) {
         return new ShopScreenElement() {
-            @Override public Widget initWidget(PanelWidget root) {
+            @Override public Widget initWidget(ChildContainer root) {
                 operations.add("mount " + name);
                 Box box = new Box(); root.addChild(box); return box;
             }
